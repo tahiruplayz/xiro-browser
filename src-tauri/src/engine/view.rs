@@ -4,7 +4,11 @@ use std::{rc::Rc, time::Instant};
 
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::core::{Interface, HSTRING};
-use xiro_core::{profiles::Profiles, settings::Settings, tabs::TabId};
+use xiro_core::{
+    profiles::Profiles,
+    settings::Settings,
+    tabs::{TabId, TabStatus},
+};
 
 use super::{events::PendingPopup, host::HostWindow, Engine, WindowId};
 use crate::{log_error, log_info};
@@ -30,6 +34,11 @@ pub(super) struct View {
     pub suspended: bool,
     /// A document has been committed (a popup that only downloads never does).
     pub committed: bool,
+    /// The navigation that last brought a document.
+    pub content_id: u64,
+    /// The tab status of the document the WebView shows. It is put back when
+    /// a navigation brings no new document and after an internal page.
+    pub document_status: TabStatus,
     /// Find-in-page events are already subscribed.
     pub find_subscribed: bool,
 }
@@ -66,7 +75,7 @@ impl Engine {
             let Some(parent) = window.hwnd else { return };
             (parent, window.id, tab.url.clone())
         };
-        let host = match HostWindow::create_tab(parent) {
+        let host = match HostWindow::create_tab(parent, self.is_dark(window)) {
             Ok(host) => host,
             Err(e) => {
                 self.view_failed(id, &format!("could not create window: {e}"));
@@ -89,6 +98,8 @@ impl Engine {
             low_memory: false,
             suspended: false,
             committed: false,
+            content_id: 0,
+            document_status: TabStatus::Ok,
             find_subscribed: false,
         };
         self.state.borrow_mut().views.insert(id, view);
@@ -218,7 +229,7 @@ impl Engine {
         let code = message.to_string();
         self.update_tab(id, |t| {
             t.loading = false;
-            t.status = xiro_core::tabs::TabStatus::Error { code };
+            t.status = TabStatus::Error { code };
         });
     }
 
@@ -259,6 +270,11 @@ impl Engine {
         };
         for webview in webviews {
             apply_settings(&webview, &settings);
+        }
+        let windows: Vec<WindowId> =
+            self.state.borrow().windows.values().filter(|w| w.profile == profile).map(|w| w.id).collect();
+        for window in windows {
+            self.recolor(window);
         }
     }
 }

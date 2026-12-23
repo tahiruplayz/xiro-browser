@@ -15,7 +15,7 @@ use std::{
 use tauri::{
     webview::{NewWindowResponse, PlatformWebview},
     window::Color,
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent,
 };
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
@@ -442,6 +442,42 @@ impl Engine {
         }
     }
 
+    /// Whether a window is drawn dark: private windows always, otherwise the
+    /// profile's colour scheme, or Windows' own for "system".
+    pub(super) fn is_dark(&self, window: WindowId) -> bool {
+        let found = self.state.borrow().windows.get(&window).map(|w| (w.private, w.profile.clone()));
+        let Some((private, profile)) = found else { return false };
+        if private {
+            return true;
+        }
+        let scheme = self.stores.get(&profile).settings.borrow().color_scheme;
+        match scheme {
+            ColorScheme::Dark => true,
+            ColorScheme::Light => false,
+            ColorScheme::System => {
+                self.app.get_window(&window.label()).and_then(|w| w.theme().ok()) == Some(Theme::Dark)
+            }
+        }
+    }
+
+    /// Repaints what is behind a window's pages in its colours.
+    pub(super) fn recolor(&self, window: WindowId) {
+        let dark = self.is_dark(window);
+        // Not `get_webview_window`: it finds nothing once the popup is added.
+        if let Some(chrome) = self.chrome_webview(window) {
+            if let Err(e) = chrome.set_background_color(Some(background(dark))) {
+                log_error!("cannot set the window colour: {e}");
+            }
+        }
+        let hosts: Vec<HWND> = {
+            let s = self.state.borrow();
+            s.views.values().filter(|v| v.window == window).map(|v| v.host.hwnd()).collect()
+        };
+        for hwnd in hosts {
+            host::set_dark(hwnd, dark);
+        }
+    }
+
     /// Creates the Tauri window of a window added by `new_window`.
     fn build_window(self: &Rc<Self>, id: WindowId) {
         let found = self
@@ -487,6 +523,7 @@ impl Engine {
             s.focused = Some(id);
         }
         watch_activation(hwnd, id);
+        self.recolor(id);
         if let Err(e) = window.with_webview(move |platform| configure_ui(platform, id, UiKind::Chrome)) {
             log_error!("cannot access the UI WebView: {e}");
         }
@@ -522,7 +559,7 @@ impl Engine {
             .map(|(id, v)| (*id, v.controller.clone()))
             .collect();
         for (id, controller) in moved {
-            let host = HostWindow::create_tab(hwnd);
+            let host = HostWindow::create_tab(hwnd, self.is_dark(window));
             let (Some(controller), Ok(host)) = (controller, host) else {
                 // Still being created (or no window): start over.
                 let view = self.state.borrow_mut().views.remove(&id);
@@ -627,6 +664,7 @@ impl Engine {
         match event {
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.window_resized(id),
             WindowEvent::Moved(_) => self.window_moved(id),
+            WindowEvent::ThemeChanged(_) => self.recolor(id),
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 let weak = Rc::downgrade(self);
@@ -720,10 +758,15 @@ impl Engine {
                     log_error!("cannot save the profile list: {e}");
                 }
             }
-            // Alt+Tab back into the page, not the toolbar. A click decides
-            // the focus itself.
-            if state == WA_ACTIVE && content_focus {
-                engine.focus_window_content(window);
+            // After Alt+Tab or a closed dialog the window itself has the
+            // focus: pass it back to the page or the toolbar. (wry does not
+            // do this for child WebViews.) A click decides the focus itself.
+            if state == WA_ACTIVE {
+                if content_focus {
+                    engine.focus_window_content(window);
+                } else {
+                    engine.focus_chrome(window);
+                }
             }
         });
     }
@@ -921,7 +964,14 @@ impl Engine {
     fn apply_fullscreen(self: &Rc<Self>, window: WindowId) {
         let full = self.state.borrow().windows.get(&window).is_some_and(|w| w.fullscreen != Fullscreen::No);
         if let Some(w) = self.app.get_window(&window.label()) {
-            if let Err(e) = w.set_fullscreen(full) {
+            // Not resizable while full screen: that removes Tauri's strip
+            // along the top, which would cover the page.
+            let result = if full {
+                w.set_resizable(false).and_then(|()| w.set_fullscreen(true))
+            } else {
+                w.set_fullscreen(false).and_then(|()| w.set_resizable(true))
+            };
+            if let Err(e) = result {
                 log_error!("cannot change fullscreen: {e}");
             }
         }

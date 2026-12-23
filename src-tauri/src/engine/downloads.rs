@@ -219,8 +219,8 @@ impl Engine {
                             t.url = url;
                             t.title = title;
                             t.loading = false;
-                            t.status = TabStatus::Ok;
                         });
+                        self.restore_document_status(tab);
                     }
                 }
             }

@@ -529,6 +529,8 @@ impl Engine {
             engine.state.borrow_mut().publish_pending = false;
             let ids: Vec<WindowId> = engine.state.borrow().windows.values().filter(|w| w.hwnd.is_some()).map(|w| w.id).collect();
             for id in ids {
+                // The title shown by the taskbar and Alt+Tab.
+                engine.update_window_title(id);
                 if let Some(snapshot) = engine.snapshot_of(id) {
                     if let Err(e) = engine.app.emit_to(id.label(), "browser://state", snapshot) {
                         log_error!("could not update the UI: {e}");

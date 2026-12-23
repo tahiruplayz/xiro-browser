@@ -7,13 +7,13 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::Manager;
 use windows::Win32::{
-    Foundation::HWND,
+    Foundation::{HWND, LPARAM, WPARAM},
     UI::{
         Input::KeyboardAndMouse::{
-            MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+            MapVirtualKeyW, SendInput, SetFocus, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
             KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, VIRTUAL_KEY, VK_CONTROL, VK_OEM_PLUS, VK_SHIFT, VK_TAB,
         },
-        WindowsAndMessaging::{GetForegroundWindow, IsWindow, WS_CLIPSIBLINGS},
+        WindowsAndMessaging::{GetForegroundWindow, IsWindow, SendMessageW, WA_ACTIVE, WM_ACTIVATE, WS_CLIPSIBLINGS},
     },
 };
 use xiro_core::tabs::{Tab, TabId, TabStatus};
@@ -145,6 +145,13 @@ pub(super) fn independent_webviews(h: &Harness, c: &mut Case, ctx: &mut Ctx) -> 
     });
     c.check("tab model tracks each title", titles.is_ok(), outcome(&titles, "alpha, bravo"));
     c.equals("B opened in the background, A stays active", h.snapshot()?.active, Some(a));
+    // The taskbar and Alt+Tab show the window title.
+    let title = h.wait("the window title", SHORT, || {
+        let window = h.app.get_window(&MAIN.label()).ok_or("no main window")?;
+        let title = window.title().map_err(|e| e.to_string())?;
+        Ok((title == "alpha — XIRO").then_some(title))
+    });
+    c.check("the window is titled after the selected tab", title.is_ok(), outcome(&title, "alpha — XIRO"));
     c.note(format!("both tabs share one browser process: {}", pid_a.is_some() && pid_a == pid_b));
     Ok(())
 }
@@ -484,6 +491,27 @@ pub(super) fn keyboard_shortcuts(h: &Harness, c: &mut Case, ctx: &mut Ctx) -> Ca
     send_keys(&[VK_CONTROL.0, u16::from(b'L')])?;
     let address = wait_address_focus(h);
     c.check("Ctrl+L in web content focuses the address bar", address.is_ok(), outcome(&address, "focused"));
+
+    // What a closed file dialog or Alt+Tab leaves behind while the toolbar
+    // was in use: the window itself has the focus, and no WebView.
+    h.ui(|e| {
+        if let Some(hwnd) = e.window_hwnd(MAIN).map(|w| HWND(w as *mut _)) {
+            // SAFETY: our own window, on its thread.
+            unsafe {
+                let _ = SetFocus(Some(hwnd));
+                SendMessageW(hwnd, WM_ACTIVATE, Some(WPARAM(WA_ACTIVE as usize)), Some(LPARAM(0)));
+            }
+        }
+    })?;
+    sleep_ms(500);
+    send_keys(&[VK_CONTROL.0, u16::from(b'T')])?;
+    let opened = count(start + 1);
+    c.check("shortcuts work after the window itself had the focus", opened.is_ok(), outcome(&opened, "opened"));
+    if opened.is_ok() {
+        sleep_ms(300);
+        send_keys(&[VK_CONTROL.0, u16::from(b'W')])?;
+        count(start)?;
+    }
 
     focus_page()?;
     send_keys(&[VK_CONTROL.0, VK_OEM_PLUS.0])?;

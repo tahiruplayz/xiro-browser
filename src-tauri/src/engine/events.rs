@@ -143,11 +143,17 @@ impl Engine {
 
             let w = weak.clone();
             webview.add_ContentLoading(
-                &ContentLoadingEventHandler::create(Box::new(move |_, _| {
+                &ContentLoadingEventHandler::create(Box::new(move |_, args| {
                     guard("ContentLoading", || {
                         if let Some(engine) = w.upgrade() {
+                            let mut navigation_id = 0u64;
+                            if let Some(args) = &args {
+                                args.NavigationId(&mut navigation_id)?;
+                            }
                             if let Some(view) = engine.state.borrow_mut().views.get_mut(&id) {
                                 view.committed = true;
+                                view.content_id = navigation_id;
+                                view.document_status = TabStatus::Ok;
                             }
                             engine.state.borrow_mut().close_if_download.remove(&id);
                         }
@@ -461,18 +467,39 @@ impl Engine {
         self.publish();
     }
 
-    /// Replaces a failed HTTPS-only upgrade by a warning.
-    fn show_insecure(self: &Rc<Self>, id: TabId, url: String) {
-        self.log_navigation(id, "the secure connection failed");
+    fn set_document_status(&self, id: TabId, status: TabStatus) {
+        if let Some(view) = self.state.borrow_mut().views.get_mut(&id) {
+            view.document_status = status;
+        }
+    }
+
+    /// Shows the status of the document in the tab's WebView again, after a
+    /// navigation that brought no new one or after an internal page.
+    pub(super) fn restore_document_status(self: &Rc<Self>, id: TabId) {
+        if self.showing(id) != Showing::Web {
+            return;
+        }
+        let Some(status) = self.state.borrow().views.get(&id).map(|v| v.document_status.clone()) else {
+            return;
+        };
         self.update_tab(id, |t| {
-            t.loading = false;
-            t.url = url.clone();
-            t.title = "Connection is not secure".into();
-            t.status = TabStatus::Insecure { url };
+            if let TabStatus::Insecure { url } = &status {
+                t.url = url.clone();
+                t.title = "Connection is not secure".into();
+            }
+            t.status = status;
         });
         if let Some(window) = self.window_of(id) {
             self.show_active(window);
         }
+    }
+
+    /// Replaces a failed HTTPS-only upgrade by a warning.
+    fn show_insecure(self: &Rc<Self>, id: TabId, url: String) {
+        self.log_navigation(id, "the secure connection failed");
+        self.set_document_status(id, TabStatus::Insecure { url });
+        self.update_tab(id, |t| t.loading = false);
+        self.restore_document_status(id);
     }
 
     /// Marks a page whose certificate was rejected, so that it never gets a
@@ -624,13 +651,16 @@ fn on_navigation_completed(
     let mut navigation_id = 0u64;
     // SAFETY: UI thread.
     unsafe { args.NavigationId(&mut navigation_id)? };
-    let (current, stopped, upgraded_from) = {
+    let (current, stopped, upgraded_from, loaded) = {
         let mut state = engine.state.borrow_mut();
         match state.views.get_mut(&id) {
-            Some(v) if v.navigation_id == navigation_id => {
-                (true, v.stopped_navigation == Some(navigation_id), v.upgraded_from.take())
-            }
-            _ => (false, false, None),
+            Some(v) if v.navigation_id == navigation_id => (
+                true,
+                v.stopped_navigation == Some(navigation_id),
+                v.upgraded_from.take(),
+                v.content_id == navigation_id,
+            ),
+            _ => (false, false, None, false),
         }
     };
     if !current {
@@ -646,6 +676,10 @@ fn on_navigation_completed(
         let _ = unsafe { args2.HttpStatusCode(&mut http_status) };
     }
     let failed = !success && http_status == 0 && status != COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED && !stopped;
+    // An error page is a document; a download or Stop leaves the old one.
+    if failed && loaded {
+        engine.set_document_status(id, TabStatus::Error { code: error_name(status).to_string() });
+    }
     // An unknown name or being offline would fail the same way over HTTP, so
     // those show the browser's error instead of the insecure-site warning.
     let http_would_help = !matches!(
@@ -672,6 +706,9 @@ fn on_navigation_completed(
             t.status = TabStatus::Error { code: error_name(status).to_string() };
         }
     });
+    if stopped {
+        engine.restore_document_status(id);
+    }
     engine.refresh_trust(id);
     engine.update_history_buttons(id);
     if success {
@@ -753,13 +790,9 @@ fn on_process_failed(
         }
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => {
             let reason = format!("renderer exited (code {exit_code})");
-            engine.update_tab(id, |t| {
-                t.loading = false;
-                t.status = TabStatus::Crashed { reason };
-            });
-            if let Some(window) = engine.window_of(id) {
-                engine.show_active(window);
-            }
+            engine.set_document_status(id, TabStatus::Crashed { reason });
+            engine.update_tab(id, |t| t.loading = false);
+            engine.restore_document_status(id);
         }
         // GPU and utility processes are restarted by WebView2 itself; a hung
         // renderer may recover, and the user can reload or close the tab.

@@ -528,7 +528,7 @@ pub(super) fn permissions(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResu
     Ok(())
 }
 
-pub(super) fn https_only(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult {
+pub(super) fn https_only(h: &Harness, c: &mut Case, ctx: &mut Ctx) -> CaseResult {
     let tab = h.open_and_load(h.url("/page?name=https"))?;
     let status = || {
         h.wait("a failed load", LOAD, || {
@@ -554,6 +554,27 @@ pub(super) fn https_only(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResul
     c.check("a name that does not exist shows an error, not the warning", matches!(t.status, TabStatus::Error { .. }), format!("{:?}", t.status));
     let indicator = h.wait_chrome(MAIN, "no padlock", "document.querySelector('[aria-label=\"Site information\"]').dataset.security === 'none'");
     c.check("a page that did not load gets no padlock", indicator.is_ok(), outcome(&indicator, "none"));
+
+    // Neither a download from that page nor a visit to History and back may
+    // make it count as loaded.
+    let failed = h.tab(tab)?.status;
+    update_settings(h, json!({ "downloadDir": ctx.report_dir.join("downloads").to_string_lossy() }))?;
+    h.navigate(tab, &h.url("/download?name=from-error.txt"))?;
+    h.wait("the download", LOAD, || {
+        let downloads = list(h, json!({ "type": "downloads" }))?;
+        let done = downloads.iter().any(|d| {
+            d["name"].as_str().is_some_and(|n| n.starts_with("from-error")) && d["state"] == "completed"
+        });
+        Ok(done.then_some(()))
+    })?;
+    c.equals("a download from it leaves it marked as failed", h.tab(tab)?.status, failed.clone());
+    update_settings(h, json!({ "downloadDir": "" }))?;
+    h.command(MAIN, json!({ "type": "clearDownloads" }))?;
+    h.command(MAIN, json!({ "type": "navigate", "id": tab, "input": "xiro://history" }))?;
+    wait_url(h, tab, "xiro://history")?;
+    h.command(MAIN, json!({ "type": "goBack", "id": tab }))?;
+    h.wait("the page again", SHORT, || Ok((h.tab(tab)?.url != "xiro://history").then_some(())))?;
+    c.equals("so does coming back to it from History", h.tab(tab)?.status, failed);
     h.close(tab)?;
     Ok(())
 }
@@ -616,6 +637,39 @@ pub(super) fn profiles(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult 
     c.check("it has its own cookies", !cookies.contains("profile_marker"), &cookies);
     let other_profile = h.ui(move |e| e.web_profile(other))?;
     c.check("in a separate WebView2 profile", other_profile.is_some() && other_profile != default_profile, format!("{default_profile:?} vs {other_profile:?}"));
+
+    // With no web page loaded in a profile, its data is cleared through a
+    // temporary WebView.
+    let marked = h.url("/set-cookie?name=clear_marker&value=1&persist=1");
+    h.navigate(other, &marked)?;
+    h.wait_page(other, &marked)?;
+    let cookies = h.eval_str(other, "fetch('/cookies').then((r) => r.text())")?;
+    c.check("a cookie to clear is there", cookies.contains("clear_marker"), &cookies);
+    h.command(window, json!({ "type": "newTab" }))?;
+    h.command(window, json!({ "type": "closeTab", "id": other }))?;
+    h.command(window, json!({ "type": "clearData", "what": { "cookies": true }, "range": "all" }))?;
+    let confirmed = h.wait("the confirmation", SHORT, || {
+        Ok((h.popup(window, "document.body.textContent.includes('Browsing data cleared')")? == json!(true)).then_some(()))
+    });
+    c.check("clearing with no page loaded is confirmed", confirmed.is_ok(), outcome(&confirmed, "toast shown"));
+    h.command(window, json!({ "type": "newTab", "url": h.url("/cookies") }))?;
+    let reader = active(h, window)?;
+    h.wait_page(reader, &h.url("/cookies"))?;
+    let cookies = text_content(h, reader)?;
+    c.check("and removes the cookie", !cookies.contains("clear_marker"), &cookies);
+
+    // With a page loaded, its own WebView2 profile is used.
+    h.eval(reader, "document.cookie = 'clear_marker=2; max-age=600'; 1")?;
+    h.wait("the first confirmation to go", SHORT, || {
+        Ok((h.popup(window, "document.body.textContent.includes('Browsing data cleared')")? == json!(false)).then_some(()))
+    })?;
+    h.command(window, json!({ "type": "clearData", "what": { "cookies": true }, "range": "hour" }))?;
+    let confirmed = h.wait("the confirmation", SHORT, || {
+        Ok((h.popup(window, "document.body.textContent.includes('Browsing data cleared')")? == json!(true)).then_some(()))
+    });
+    c.check("clearing the last hour with a page loaded is confirmed", confirmed.is_ok(), outcome(&confirmed, "toast shown"));
+    let cookies = h.eval_str(reader, "fetch('/cookies').then((r) => r.text())")?;
+    c.check("and removes a new cookie", !cookies.contains("clear_marker"), &cookies);
     h.command(MAIN, json!({ "type": "deleteProfile", "id": id }))?;
     wait_window_gone(h, window)?;
     let left = h.query(MAIN, json!({ "type": "profiles" }))?["profiles"].as_array().map_or(0, Vec::len);

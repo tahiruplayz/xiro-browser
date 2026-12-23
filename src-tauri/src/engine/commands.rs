@@ -31,6 +31,26 @@ use crate::{log_error, log_info};
 const MAX_IMPORT_BYTES: u64 = 20 * 1024 * 1024;
 const SUGGESTIONS: usize = 8;
 
+/// A hidden WebView made only to reach a profile's data. Dropping it closes
+/// it, on a later turn so that this is safe inside its own callbacks.
+struct TemporaryView {
+    controller: Option<ICoreWebView2Controller>,
+    host: Option<HostWindow>,
+}
+
+impl Drop for TemporaryView {
+    fn drop(&mut self) {
+        let (controller, host) = (self.controller.take(), self.host.take());
+        dispatcher::defer(move || {
+            if let Some(controller) = controller {
+                // SAFETY: UI thread.
+                let _ = unsafe { controller.Close() };
+            }
+            drop(host);
+        });
+    }
+}
+
 fn find_node(nodes: &[BookmarkNode], id: i64) -> Option<&BookmarkNode> {
     nodes.iter().find_map(|n| if n.id == id { Some(n) } else { find_node(&n.children, id) })
 }
@@ -780,7 +800,7 @@ impl Engine {
         }
         let kinds = COREWEBVIEW2_BROWSING_DATA_KINDS(kinds);
         let weak = Rc::downgrade(self);
-        self.with_web_profile(window, profile, move |web_profile| {
+        self.with_web_profile(window, profile, move |web_profile, temporary| {
             let done = ClearBrowsingDataCompletedHandler::create(Box::new(move |result| {
                 if let Some(engine) = weak.upgrade() {
                     match result {
@@ -788,6 +808,8 @@ impl Engine {
                         Err(e) => engine.toast(window, format!("Could not clear browsing data: {e}")),
                     }
                 }
+                // A temporary WebView must stay open until the data is gone.
+                drop(temporary);
                 Ok(())
             }));
             let web_profile: ICoreWebView2Profile2 = web_profile.cast()?;
@@ -804,12 +826,13 @@ impl Engine {
     }
 
     /// Runs `task` with the WebView2 profile of a XIRO profile, creating a
-    /// temporary hidden WebView if none of its tabs has one.
+    /// temporary hidden WebView if none of its tabs has one. That WebView is
+    /// closed when `task` drops it, so asynchronous work has to keep it.
     fn with_web_profile(
         self: &Rc<Self>,
         window: WindowId,
         profile: &str,
-        task: impl FnOnce(ICoreWebView2Profile) -> windows::core::Result<()> + 'static,
+        task: impl FnOnce(ICoreWebView2Profile, Option<TemporaryView>) -> windows::core::Result<()> + 'static,
     ) -> Result<(), String> {
         let live = {
             let s = self.state.borrow();
@@ -822,32 +845,28 @@ impl Engine {
         if let Some(web_profile) = live.and_then(|w| w.cast::<ICoreWebView2_13>().ok()) {
             // SAFETY: UI thread.
             let web_profile = unsafe { web_profile.Profile() }.map_err(text)?;
-            return task(web_profile).map_err(text);
+            return task(web_profile, None).map_err(text);
         }
 
         let env = self.environment().ok_or("the browser engine is not ready")?;
         let parent = self.hwnd_of(window).ok_or("no window")?;
-        let host = HostWindow::create_tab(parent).map_err(text)?;
+        // Never shown.
+        let host = HostWindow::create_tab(parent, false).map_err(text)?;
         let hwnd = host.hwnd();
         let handler = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(
             move |result: windows::core::Result<()>, controller: Option<ICoreWebView2Controller>| {
                 let run = || -> windows::core::Result<()> {
+                    // Closes the WebView on failure too.
+                    let view = TemporaryView { controller, host: Some(host) };
                     result?;
-                    let Some(controller) = &controller else { return Ok(()) };
+                    let Some(controller) = &view.controller else { return Ok(()) };
                     // SAFETY: UI thread, controller just created.
                     let web_profile = unsafe { controller.CoreWebView2()?.cast::<ICoreWebView2_13>()?.Profile()? };
-                    task(web_profile)
+                    task(web_profile, Some(view))
                 };
                 if let Err(e) = run() {
                     log_error!("temporary WebView failed: {e}");
                 }
-                dispatcher::defer(move || {
-                    if let Some(controller) = controller {
-                        // SAFETY: UI thread.
-                        let _ = unsafe { controller.Close() };
-                    }
-                    drop(host);
-                });
                 Ok(())
             },
         ));
@@ -893,7 +912,8 @@ impl Engine {
         }
         // Delete the WebView2 profile (cookies, cache, passwords, ...).
         if let Some(window) = host_window {
-            let delete = |web_profile: ICoreWebView2Profile| {
+            // Deleting needs no time, so the temporary WebView can go at once.
+            let delete = |web_profile: ICoreWebView2Profile, _temporary: Option<TemporaryView>| {
                 let web_profile: ICoreWebView2Profile8 = web_profile.cast()?;
                 // SAFETY: UI thread.
                 unsafe { web_profile.Delete() }

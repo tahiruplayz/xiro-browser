@@ -570,8 +570,8 @@ impl Engine {
         });
         self.apply_site_data(id, &url);
         self.update_history_buttons(id);
+        self.restore_document_status(id);
         if let Some(window) = self.window_of(id) {
-            self.show_active(window);
             self.focus_window_content(window);
         }
     }

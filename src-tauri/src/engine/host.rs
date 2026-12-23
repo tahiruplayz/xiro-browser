@@ -9,15 +9,17 @@ use windows::{
     core::{w, BOOL, PCWSTR},
     Win32::{
         Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
-        Graphics::Gdi::{ClientToScreen, CreateRoundRectRgn, CreateSolidBrush, DeleteObject, SetWindowRgn},
+        Graphics::Gdi::{
+            ClientToScreen, CreateRoundRectRgn, CreateSolidBrush, DeleteObject, FillRect, InvalidateRect, SetWindowRgn, HDC,
+        },
         System::LibraryLoader::GetModuleHandleW,
         UI::HiDpi::GetDpiForWindow,
         UI::WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, DestroyWindow, EnumChildWindows, GetClassNameW, GetClientRect, GetParent,
             GetTopWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, IsWindow, RegisterClassW, SetWindowLongPtrW,
-            SetWindowPos, ShowWindow, GWL_STYLE, GW_HWNDNEXT, HWND_TOP, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+            SetWindowPos, ShowWindow, GWLP_USERDATA, GWL_STYLE, GW_HWNDNEXT, HWND_TOP, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
             SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOWNA, WINDOW_EX_STYLE,
-            WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
+            WM_ERASEBKGND, WNDCLASSW, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
         },
     },
 };
@@ -27,7 +29,35 @@ const CLASS: PCWSTR = w!("XiroTabHost");
 static REGISTER: Once = Once::new();
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if msg == WM_ERASEBKGND {
+        erase(hwnd, HDC(wparam.0 as *mut _));
+        return LRESULT(1);
+    }
     DefWindowProcW(hwnd, msg, wparam, lparam)
+}
+
+/// What shows until the page has painted: white like an empty page, or the
+/// dark chrome colour in a dark window.
+fn erase(hwnd: HWND, dc: HDC) {
+    // SAFETY: erasing our own window with the DC Windows passed in.
+    unsafe {
+        let dark = GetWindowLongPtrW(hwnd, GWLP_USERDATA) != 0;
+        let brush = CreateSolidBrush(COLORREF(if dark { 0x000B_0909 } else { 0x00FF_FFFF }));
+        let mut rect = RECT::default();
+        if GetClientRect(hwnd, &mut rect).is_ok() {
+            FillRect(dc, &rect, brush);
+        }
+        let _ = DeleteObject(brush.into());
+    }
+}
+
+/// Sets which of those colours a tab's window uses.
+pub(super) fn set_dark(hwnd: HWND, dark: bool) {
+    // SAFETY: our own window, on its thread.
+    unsafe {
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, isize::from(dark));
+        let _ = InvalidateRect(Some(hwnd), None, true);
+    }
 }
 
 fn instance() -> HINSTANCE {
@@ -38,14 +68,12 @@ fn instance() -> HINSTANCE {
 pub(super) struct HostWindow(HWND);
 
 impl HostWindow {
-    pub(super) fn create_tab(parent: HWND) -> windows::core::Result<Self> {
+    pub(super) fn create_tab(parent: HWND, dark: bool) -> windows::core::Result<Self> {
         REGISTER.call_once(|| {
             let class = WNDCLASSW {
                 lpfnWndProc: Some(wndproc),
                 hInstance: instance(),
                 lpszClassName: CLASS,
-                // Matches the #09090B chrome so resizing never flashes white.
-                hbrBackground: unsafe { CreateSolidBrush(COLORREF(0x000B_0909)) },
                 ..Default::default()
             };
             // SAFETY: registering a window class once.
@@ -69,6 +97,7 @@ impl HostWindow {
                 None,
             )?
         };
+        set_dark(hwnd, dark);
         Ok(HostWindow(hwnd))
     }
 
