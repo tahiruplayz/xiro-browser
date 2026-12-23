@@ -30,6 +30,8 @@ pub fn content_navigation(uri: &str) -> Decision {
         // about:blank / about:srcdoc; blob: is how pages show generated documents.
         // Chromium itself blocks page-initiated top-level data: navigations.
         "about" | "blob" | "data" => Decision::Allow,
+        // "View page source"; Chromium does not let pages open it.
+        "view-source" => content_navigation(url.path()),
         // WebView2 asks the user before launching the handler application.
         "mailto" | "tel" | "sms" | "magnet" => Decision::Allow,
         "file" => Decision::Block { reason: "local files" },
@@ -63,6 +65,7 @@ mod tests {
             "about:srcdoc",
             "blob:https://a.com/123",
             "mailto:a@b.example",
+            "view-source:https://example.com/",
         ] {
             assert_eq!(content_navigation(ok), Decision::Allow, "{ok}");
         }
@@ -80,6 +83,7 @@ mod tests {
             "https://ipc.localhost/plugin",
             "https://xiro.localhost/index.html",
             "xiro://settings",
+            "view-source:file:///C:/x",
             "not a url",
         ] {
             assert!(matches!(content_navigation(bad), Decision::Block { .. }), "{bad}");

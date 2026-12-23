@@ -6,6 +6,7 @@ use rusqlite::{params, params_from_iter, types::Value};
 use serde::Serialize;
 
 use super::{Result, Store};
+use crate::tabs::TabId;
 
 /// A repeat visit within this window does not add a new history entry.
 const DEDUPE_MS: i64 = 10_000;
@@ -46,6 +47,9 @@ pub struct Suggestion {
     pub title: String,
     pub url: String,
     pub score: f64,
+    /// The open tab to switch to, for `Tab` suggestions.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tab: Option<TabId>,
 }
 
 /// `LIKE` pattern matching `word` anywhere, with `\` as the escape character.
@@ -211,7 +215,7 @@ impl Store {
             if display_key(&url).starts_with(&prefix) {
                 score += 100.0;
             }
-            out.push(Suggestion { kind: SuggestionKind::History, title, url, score });
+            out.push(Suggestion { kind: SuggestionKind::History, title, url, score, tab: None });
         }
 
         for node in self.search_bookmarks(&input, 50)? {
@@ -222,7 +226,9 @@ impl Store {
                     existing.kind = SuggestionKind::Bookmark;
                     existing.score += 20.0;
                 }
-                None => out.push(Suggestion { kind: SuggestionKind::Bookmark, title: node.title, url, score: bonus }),
+                None => {
+                    out.push(Suggestion { kind: SuggestionKind::Bookmark, title: node.title, url, score: bonus, tab: None });
+                }
             }
         }
         out.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.url.len().cmp(&b.url.len())));

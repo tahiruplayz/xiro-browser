@@ -1,4 +1,5 @@
-//! One child window per tab, holding that tab's WebView2 controller.
+//! One child window per tab, holding that tab's WebView2 controller, plus a few
+//! window helpers.
 
 use std::sync::Once;
 
@@ -8,10 +9,11 @@ use windows::{
     core::{w, BOOL, PCWSTR},
     Win32::{
         Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
-        Graphics::Gdi::{ClientToScreen, CreateSolidBrush},
+        Graphics::Gdi::{ClientToScreen, CreateRoundRectRgn, CreateSolidBrush, DeleteObject, SetWindowRgn},
         System::LibraryLoader::GetModuleHandleW,
+        UI::HiDpi::GetDpiForWindow,
         UI::WindowsAndMessaging::{
-            CreateWindowExW, DefWindowProcW, DestroyWindow, EnumChildWindows, GetClassNameW, GetParent,
+            CreateWindowExW, DefWindowProcW, DestroyWindow, EnumChildWindows, GetClassNameW, GetClientRect, GetParent,
             GetTopWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, IsWindow, RegisterClassW, SetWindowLongPtrW,
             SetWindowPos, ShowWindow, GWL_STYLE, GW_HWNDNEXT, HWND_TOP, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
             SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_SHOWNA, WINDOW_EX_STYLE,
@@ -36,7 +38,7 @@ fn instance() -> HINSTANCE {
 pub(super) struct HostWindow(HWND);
 
 impl HostWindow {
-    pub(super) fn create(parent: HWND) -> windows::core::Result<Self> {
+    pub(super) fn create_tab(parent: HWND) -> windows::core::Result<Self> {
         REGISTER.call_once(|| {
             let class = WNDCLASSW {
                 lpfnWndProc: Some(wndproc),
@@ -86,6 +88,11 @@ impl Drop for HostWindow {
     }
 }
 
+pub(super) fn parent(hwnd: HWND) -> Option<HWND> {
+    // SAFETY: a read-only query.
+    unsafe { GetParent(hwnd) }.ok()
+}
+
 pub(super) fn set_bounds(hwnd: HWND, rect: RECT) {
     // SAFETY: plain window positioning.
     let _ = unsafe {
@@ -101,7 +108,7 @@ pub(super) fn set_bounds(hwnd: HWND, rect: RECT) {
     };
 }
 
-/// Shows (on top of the chrome WebView's window) or hides a tab host.
+/// Shows (on top of the UI WebView's window) or hides a tab host.
 pub(super) fn show(hwnd: HWND, visible: bool) {
     // SAFETY: plain window operations.
     unsafe {
@@ -110,6 +117,41 @@ pub(super) fn show(hwnd: HWND, visible: bool) {
             let _ = SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     }
+}
+
+/// Moves `hwnd` to the top of its siblings.
+pub(super) fn raise(hwnd: HWND) {
+    // SAFETY: plain window positioning.
+    let _ = unsafe { SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+}
+
+/// Clips a window to a rounded rectangle (the popup's corners).
+pub(super) fn round_corners(hwnd: HWND, width: i32, height: i32, radius: i32) {
+    // SAFETY: the system owns the region after SetWindowRgn succeeds.
+    unsafe {
+        let region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius);
+        if SetWindowRgn(hwnd, Some(region), true) == 0 {
+            let _ = DeleteObject(region.into());
+        }
+    }
+}
+
+/// Current DPI scale factor of a window.
+pub(super) fn scale(hwnd: HWND) -> f64 {
+    // SAFETY: reading the DPI of a window.
+    let dpi = unsafe { GetDpiForWindow(hwnd) };
+    if dpi == 0 {
+        1.0
+    } else {
+        f64::from(dpi) / 96.0
+    }
+}
+
+pub(super) fn client_rect(hwnd: HWND) -> RECT {
+    let mut rect = RECT::default();
+    // SAFETY: reading window geometry.
+    let _ = unsafe { GetClientRect(hwnd, &mut rect) };
+    rect
 }
 
 /// Stops `hwnd` from drawing into sibling windows stacked above it.

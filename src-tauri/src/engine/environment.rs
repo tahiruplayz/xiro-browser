@@ -5,9 +5,15 @@ use std::{rc::Rc, time::Instant};
 
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::core::{HSTRING, PCWSTR, PWSTR};
-use xiro_core::tabs::{TabId, TabStatus};
+use xiro_core::{
+    internal::InternalPage,
+    tabs::{TabId, TabStatus},
+};
 
-use super::{current, Engine, EngineStatus, MAX_BROWSER_RECOVERIES_PER_MINUTE, MIN_RUNTIME_VERSION};
+use super::{
+    current, dispatcher, Engine, EngineStatus, Fullscreen, WindowId, MAX_BROWSER_RECOVERIES_PER_MINUTE,
+    MIN_RUNTIME_VERSION,
+};
 use crate::{log_error, log_info};
 
 const RUNTIME_HELP: &str =
@@ -35,7 +41,7 @@ impl Engine {
         ));
 
         let runtime_dir = self.config.runtime_dir.as_ref().map(|p| HSTRING::from(p.as_os_str()));
-        let user_data = HSTRING::from(self.config.user_data_dir.as_os_str());
+        let user_data = HSTRING::from(self.config.webview_data_dir().as_os_str());
         // SAFETY: UI thread (STA); all strings outlive the call.
         let started = unsafe {
             CreateCoreWebView2EnvironmentWithOptions(
@@ -77,16 +83,17 @@ impl Engine {
             let mut s = self.state.borrow_mut();
             s.env = Some(env);
             s.status = EngineStatus::Ready { runtime_version: version };
-            s.strip
-                .tabs()
-                .iter()
-                .map(|t| t.id)
-                .filter(|id| s.views.get(id).is_some_and(|v| v.controller.is_none()))
-                .collect()
+            s.views.iter().filter(|(_, v)| v.controller.is_none()).map(|(id, _)| *id).collect()
         };
-        for id in waiting {
-            self.create_controller(id);
-        }
+        // Creating a controller inside this completion handler is allowed, but
+        // keeps the handler short.
+        let weak = Rc::downgrade(self);
+        dispatcher::defer(move || {
+            let Some(engine) = weak.upgrade() else { return };
+            for id in waiting {
+                engine.create_controller(id);
+            }
+        });
         self.publish();
     }
 
@@ -97,11 +104,12 @@ impl Engine {
         self.publish();
     }
 
-    /// The shared browser process exited, taking every WebView with it. Build a
-    /// new environment and re-open each tab at its last URL. Back/forward
-    /// history of the old WebViews cannot be recovered.
+    /// The browser process showing web pages exited, taking every tab's
+    /// WebView with it. Build a new environment and reload the selected tab of
+    /// each window; other tabs reload when selected. Back/forward history of
+    /// the old WebViews cannot be recovered.
     pub(super) fn recover_browser_process(self: &Rc<Self>, generation: u32) {
-        let (views, tabs, new_generation) = {
+        let (views, prompts, new_generation) = {
             let mut s = self.state.borrow_mut();
             // Every tab reports the same crash; only the first one acts.
             if s.shutting_down || s.generation != generation {
@@ -122,25 +130,43 @@ impl Engine {
             s.generation += 1;
             s.env = None;
             s.status = EngineStatus::Starting;
-
-            let tabs: Vec<(TabId, String)> =
-                s.strip.tabs().iter().map(|t| (t.id, t.url.clone())).collect();
-            for (id, _) in &tabs {
-                if let Some(tab) = s.strip.get_mut(*id) {
-                    tab.loading = false;
-                    tab.can_go_back = false;
-                    tab.can_go_forward = false;
-                    tab.status = TabStatus::Ok;
+            for window in s.windows.values_mut() {
+                window.find = None;
+                if let Fullscreen::Element { user, .. } = window.fullscreen {
+                    window.fullscreen = if user { Fullscreen::User } else { Fullscreen::No };
+                }
+                let active = window.strip.active();
+                let ids: Vec<TabId> = window.strip.tabs().iter().map(|t| t.id).collect();
+                for id in ids {
+                    if let Some(tab) = window.strip.get_mut(id) {
+                        if InternalPage::parse(&tab.url).is_none() {
+                            tab.loading = false;
+                            tab.audible = false;
+                            tab.can_go_back = false;
+                            tab.can_go_forward = false;
+                            tab.status = TabStatus::Ok;
+                            tab.asleep = Some(id) != active;
+                        }
+                    }
                 }
             }
-            (std::mem::take(&mut s.views), tabs, s.generation)
+            s.extras.clear();
+            s.detached.clear();
+            for download in &mut s.downloads {
+                download.process_lost();
+            }
+            (std::mem::take(&mut s.views), std::mem::take(&mut s.prompts), s.generation)
         };
-        log_error!("browser process exited; restoring {} tab(s)", tabs.len());
+        log_error!("the browser process exited; restoring {} tab(s)", views.len());
+        drop(prompts);
         drop(views);
-        for (id, url) in tabs {
-            self.create_view(id, Some(url), None);
+        let windows: Vec<WindowId> = self.window_ids();
+        for window in windows {
+            if let Some(active) = self.active_tab(window) {
+                self.wake(active);
+            }
+            self.show_active(window);
         }
-        self.show_active();
         self.publish();
 
         // Give the dead browser's child processes a moment to release the

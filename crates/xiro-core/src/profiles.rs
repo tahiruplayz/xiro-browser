@@ -23,6 +23,10 @@ pub struct Profile {
 pub struct Profiles {
     pub profiles: Vec<Profile>,
     pub last_used: String,
+    /// Number of the next profile. Ids are never reused, so a new profile can
+    /// never see the data of a deleted one.
+    #[serde(default)]
+    pub next: u32,
 }
 
 impl Default for Profiles {
@@ -30,6 +34,7 @@ impl Default for Profiles {
         Profiles {
             profiles: vec![Profile { id: DEFAULT_ID.into(), name: "Personal".into(), color: COLORS[0].into() }],
             last_used: DEFAULT_ID.into(),
+            next: 1,
         }
     }
 }
@@ -92,8 +97,10 @@ impl Profiles {
             return Err(format!("XIRO supports up to {MAX_PROFILES} profiles"));
         }
         let name = clean_name(name)?;
-        let n = self.profiles.iter().filter_map(|p| p.id.strip_prefix('p')?.parse::<u32>().ok()).max();
-        let id = format!("p{}", n.unwrap_or(0) + 1);
+        let highest = self.profiles.iter().filter_map(|p| p.id.strip_prefix('p')?.parse::<u32>().ok()).max();
+        let number = self.next.max(highest.map_or(1, |n| n + 1));
+        self.next = number + 1;
+        let id = format!("p{number}");
         self.profiles.push(Profile { id: id.clone(), name, color: clean_color(color) });
         Ok(id)
     }
@@ -129,6 +136,14 @@ impl Profiles {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ids_are_not_reused() {
+        let mut p = Profiles::default();
+        let first = p.create("A", "#22c55e").unwrap();
+        p.delete(&first).unwrap();
+        assert_ne!(p.create("B", "#22c55e").unwrap(), first);
+    }
 
     #[test]
     fn create_update_delete_and_reload() {

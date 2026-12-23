@@ -90,6 +90,32 @@ pub enum Align {
     Right,
 }
 
+/// Where to put a popup of `width`×`height` in a window of size `window` (CSS
+/// pixels): below the anchor, else above, shrunk to fit the window. Returns
+/// `(x, y, width, height)`.
+pub fn place_popup(anchor: Anchor, align: Align, width: f64, height: f64, window: (f64, f64)) -> (f64, f64, f64, f64) {
+    const MARGIN: f64 = 6.0;
+    let width = width.min(window.0 - 2.0 * MARGIN).max(1.0);
+    let x = match align {
+        Align::Left => anchor.x,
+        Align::Right => anchor.x + anchor.width - width,
+    };
+    let x = x.min(window.0 - width - MARGIN).max(MARGIN);
+    let below = anchor.y + anchor.height;
+    let room_below = window.1 - below - MARGIN;
+    let room_above = anchor.y - MARGIN;
+    let (y, height) = if height <= room_below {
+        (below, height)
+    } else if height <= room_above {
+        (anchor.y - height, height)
+    } else if room_below >= room_above {
+        (below, room_below)
+    } else {
+        (MARGIN, room_above)
+    };
+    (x, y.max(0.0), width, height.max(1.0))
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {
@@ -246,12 +272,8 @@ pub enum Command {
     HideOverlay,
     /// Sent by the popup once it has measured its content (CSS pixels).
     OverlaySize { width: f64, height: f64 },
-    /// Sent by the popup: an item was chosen in a page context menu.
-    ContextMenuResult {
-        request: u64,
-        #[serde(default)]
-        command_id: Option<i32>,
-    },
+    /// Sent by the popup to the window's UI (selection in a list, ...).
+    ToChrome { event: Value },
     // --------------------------------------------------------------- chrome
     SetChromeHeight { height: f64 },
 }
@@ -277,6 +299,8 @@ pub enum Query {
     ClosedTabs,
     SiteInfo { id: TabId },
     About,
+    /// The popup's current content, asked for when it loads.
+    OverlayContent,
 }
 
 #[cfg(test)]
@@ -304,6 +328,18 @@ mod tests {
             serde_json::from_value::<Query>(json!({"type": "siteInfo", "id": 1})).unwrap(),
             Query::SiteInfo { id: TabId(1) }
         );
+    }
+
+    #[test]
+    fn popups_stay_inside_the_window() {
+        let window = (1000.0, 700.0);
+        let button = Anchor { x: 960.0, y: 44.0, width: 30.0, height: 28.0 };
+        assert_eq!(place_popup(button, Align::Right, 260.0, 400.0, window), (730.0, 72.0, 260.0, 400.0));
+        assert_eq!(place_popup(button, Align::Left, 260.0, 400.0, window).0, 734.0, "pushed back inside");
+        let low = Anchor { x: 0.0, y: 650.0, width: 0.0, height: 0.0 };
+        assert_eq!(place_popup(low, Align::Left, 200.0, 300.0, window), (6.0, 350.0, 200.0, 300.0), "flips above");
+        let tall = place_popup(button, Align::Right, 260.0, 2000.0, window);
+        assert_eq!((tall.1, tall.3), (72.0, 622.0), "shrunk to the room below");
     }
 
     #[test]

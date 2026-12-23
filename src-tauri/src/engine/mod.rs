@@ -1,57 +1,103 @@
-//! Native WebView2 tab engine.
+//! Native WebView2 browser engine.
 //!
-//! Every tab is its own `ICoreWebView2Controller` hosted in its own child window
-//! of the Tauri main window. All controllers come from one
-//! `ICoreWebView2Environment` (one user data folder), so tabs share cookies and
-//! storage like tabs in any browser while keeping separate documents, history
-//! and (with site isolation) renderer processes. Tabs are deliberately **not**
-//! Tauri WebViews: web content gets no Tauri IPC and no injected scripts.
+//! Every web tab is its own `ICoreWebView2Controller` hosted in its own child
+//! window of a XIRO window. All controllers come from one
+//! `ICoreWebView2Environment` (one user data folder); XIRO profiles map to
+//! WebView2 profiles inside it, private windows to InPrivate profiles. Tabs are
+//! deliberately **not** Tauri WebViews: web content gets no Tauri IPC and no
+//! injected host objects. XIRO's own pages (`xiro://…`) are drawn by the
+//! trusted UI and need no web WebView at all.
 //!
 //! Threading: WebView2 is single-threaded-apartment COM. Everything here runs on
 //! the UI thread. Other threads go through `AppHandle::run_on_main_thread` and
-//! [`current`]. No `RefCell` borrow is held across a WebView2 call, because
-//! WebView2 may call back into us.
+//! [`current`]. No `RefCell` borrow is held across a WebView2 or Tauri call,
+//! because they may call back into us.
 
-mod dispatcher;
+mod commands;
+mod context_menu;
+mod data;
+pub mod dispatcher;
+mod downloads;
 mod environment;
 mod events;
+mod find;
 mod host;
+mod memory;
+pub mod native;
+mod overlay;
+mod permissions;
 pub mod process;
+mod tabs;
+mod view;
+mod window;
 
-use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, time::Instant};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, HashMap, HashSet, VecDeque},
+    path::PathBuf,
+    rc::Rc,
+    time::Instant,
+};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
-use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
-// The glob above exports its own one-parameter `Result`; keep the standard one.
-use std::result::Result;
-use windows::{
-    core::{w, Interface, HSTRING},
-    Win32::{
-        Foundation::{HWND, RECT},
-        UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::GetClientRect},
-    },
+use webview2_com::Microsoft::Web::WebView2::Win32::*;
+use windows::Win32::Foundation::HWND;
+use xiro_core::{
+    internal::InternalPage,
+    profiles::Profile,
+    settings::ColorScheme,
+    tabs::{Group, Tab, TabId, TabStrip},
 };
-use xiro_core::tabs::{NewTab, Tab, TabId, TabStatus, TabStrip};
 
-use self::events::PendingPopup;
+pub use self::tabs::OpenTab;
+pub use self::window::{WindowSpec, WindowTabs};
+use self::{data::ProfileStores, view::View, window::BuildTask};
 use crate::{log_error, log_info};
 
 /// Oldest WebView2 Runtime the engine accepts (Dec 2023). Newer interfaces are
 /// obtained with `cast()` and degrade gracefully.
 pub const MIN_RUNTIME_VERSION: &str = "120.0.2210.55";
-pub const BLANK: &str = "about:blank";
-/// Height of the React chrome in CSS pixels until the UI reports its own.
-const DEFAULT_CHROME_HEIGHT: f64 = 84.0;
+/// The address of the new tab page.
+pub const NEW_TAB: &str = "xiro://newtab";
+/// Height of the UI above web content, in CSS pixels, until the UI reports it.
+const DEFAULT_CHROME_HEIGHT: f64 = 88.0;
 const MAX_BROWSER_RECOVERIES_PER_MINUTE: usize = 3;
 
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
-    /// Profile folder for web content (cookies, storage, cache).
-    pub user_data_dir: PathBuf,
+    /// Holds `profiles.json`, one database per profile and the WebView2 data.
+    pub data_dir: PathBuf,
     /// Fixed Version runtime folder; `None` uses the installed Evergreen runtime.
     pub runtime_dir: Option<PathBuf>,
     pub additional_browser_args: String,
+    /// Closing the last tab closes the window (off in self-tests).
+    pub close_window_with_last_tab: bool,
+}
+
+impl EngineConfig {
+    /// User data of the WebViews showing web pages.
+    pub fn webview_data_dir(&self) -> PathBuf {
+        self.data_dir.join("webview2")
+    }
+
+    /// User data of XIRO's own UI.
+    pub fn ui_data_dir(&self) -> PathBuf {
+        self.data_dir.join("ui")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+pub struct WindowId(pub u32);
+
+impl WindowId {
+    pub fn label(self) -> String {
+        format!("w{}", self.0)
+    }
+
+    pub fn from_label(label: &str) -> Option<WindowId> {
+        label.strip_prefix('w')?.parse().ok().map(WindowId)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -67,11 +113,89 @@ pub enum EngineStatus {
     },
 }
 
+/// Settings the UI needs on every render.
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiSettings {
+    pub show_home_button: bool,
+    pub show_bookmarks_bar: bool,
+    pub window_buttons_left: bool,
+    pub search_engine_name: String,
+    pub reduce_motion: bool,
+    pub homepage: String,
+    pub color_scheme: ColorScheme,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowInfo {
+    pub id: u32,
+    pub private: bool,
+    pub profile: Profile,
+    pub profile_count: usize,
+    pub maximized: bool,
+    /// The UI is hidden (F11 or a page element in fullscreen).
+    pub fullscreen: bool,
+    pub settings: UiSettings,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FindInfo {
+    pub tab: TabId,
+    pub text: String,
+    pub match_case: bool,
+    pub matches: i32,
+    /// 1-based; 0 when nothing is selected.
+    pub active: i32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PromptInfo {
+    pub request: u64,
+    pub origin: String,
+    pub kind: xiro_core::permissions::PermissionKind,
+    pub phrase: &'static str,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadSummary {
+    pub active: usize,
+    /// 0..1 over active downloads with known sizes.
+    pub progress: Option<f64>,
+    /// A download finished since the list was last looked at.
+    pub attention: bool,
+}
+
+/// Counters that tell the UI which lists to reload.
+#[derive(Debug, Clone, Copy, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Versions {
+    pub bookmarks: u64,
+    pub history: u64,
+    pub downloads: u64,
+    pub settings: u64,
+    pub profiles: u64,
+    pub permissions: u64,
+    pub closed: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub engine: EngineStatus,
+    pub window: WindowInfo,
     pub tabs: Vec<Tab>,
+    pub groups: Vec<Group>,
     pub active: Option<TabId>,
+    /// The active tab's address is bookmarked.
+    pub bookmarked: bool,
+    pub find: Option<FindInfo>,
+    pub prompt: Option<PromptInfo>,
+    pub downloads: DownloadSummary,
+    pub versions: Versions,
 }
 
 impl Snapshot {
@@ -80,70 +204,156 @@ impl Snapshot {
     }
 }
 
-#[derive(Debug, Default, Clone)]
-pub struct OpenTab {
-    /// Already-resolved URL; `None` opens a blank tab.
-    pub url: Option<String>,
-    pub private: bool,
-    pub background: bool,
+/// Which part of a tab's history is on screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Showing {
+    /// The WebView (or the tab has no web history).
+    #[default]
+    Web,
+    /// The internal page before the web history.
+    Before,
+    /// An internal page visited after the web history.
+    After,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Shortcut {
-    NewTab,
-    CloseTab,
-    NextTab,
-    PreviousTab,
-    FocusAddress,
+/// Internal pages around a tab's web history.
+#[derive(Debug, Clone, Default)]
+struct TabExtra {
+    /// Internal page the web history started from ("Back" returns to it).
+    before: Option<String>,
+    /// Internal page visited after the web history ("Forward" returns to it).
+    after: Option<String>,
+    showing: Showing,
 }
 
-struct View {
-    host: host::HostWindow,
-    controller: Option<ICoreWebView2Controller>,
-    webview: Option<ICoreWebView2>,
-    navigate_when_ready: Option<String>,
-    popup: Option<PendingPopup>,
-    /// Id of the latest allowed top-level navigation.
-    navigation_id: u64,
-    /// Navigation the user stopped. WebView2 reports it as a failed
-    /// connection, which must not be shown as an error.
-    stopped_navigation: Option<u64>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Fullscreen {
+    #[default]
+    No,
+    /// F11.
+    User,
+    /// A page element (video player, ...), remembering the F11 state.
+    Element { tab: TabId, user: bool },
 }
 
-impl Drop for View {
-    fn drop(&mut self) {
-        // Completes a half-created popup so its opener is not left hanging.
-        self.popup.take();
-        self.webview.take();
-        if let Some(controller) = self.controller.take() {
-            // SAFETY: called on the UI thread that created the controller.
-            if let Err(e) = unsafe { controller.Close() } {
-                log_error!("closing WebView failed: {e}");
-            }
+struct BrowserWindow {
+    id: WindowId,
+    profile: String,
+    private: bool,
+    strip: TabStrip,
+    /// Set once the Tauri window exists.
+    hwnd: Option<HWND>,
+    chrome_height: f64,
+    visible: bool,
+    maximized: bool,
+    fullscreen: Fullscreen,
+    overlay: Option<overlay::Overlay>,
+    find: Option<FindInfo>,
+    /// Restored (not maximised) bounds, saved with the session.
+    bounds: Option<xiro_core::session::Bounds>,
+    /// The page (rather than the UI) has the keyboard.
+    content_focus: bool,
+    /// Title shown in the taskbar.
+    title: String,
+    /// The UI has loaded and receives events.
+    ui_ready: bool,
+    pending_ui: Vec<serde_json::Value>,
+}
+
+impl BrowserWindow {
+    fn new(id: WindowId, profile: String, private: bool) -> BrowserWindow {
+        BrowserWindow {
+            id,
+            profile,
+            private,
+            strip: TabStrip::default(),
+            hwnd: None,
+            chrome_height: DEFAULT_CHROME_HEIGHT,
+            visible: true,
+            maximized: false,
+            fullscreen: Fullscreen::No,
+            overlay: None,
+            find: None,
+            bounds: None,
+            content_focus: false,
+            title: String::new(),
+            ui_ready: false,
+            pending_ui: Vec::new(),
         }
-        // `host` is dropped afterwards and destroys the child window.
     }
 }
 
 struct State {
     status: EngineStatus,
     env: Option<ICoreWebView2Environment>,
-    strip: TabStrip,
+    windows: BTreeMap<WindowId, BrowserWindow>,
     views: HashMap<TabId, View>,
-    chrome_height: f64,
-    window_visible: bool,
+    extras: HashMap<TabId, TabExtra>,
+    /// Views of closed tabs that are kept until their downloads end.
+    detached: HashSet<TabId>,
+    prompts: Vec<permissions::Prompt>,
+    downloads: Vec<downloads::Download>,
+    /// Tabs that close if their first load is a download.
+    close_if_download: HashSet<TabId>,
+    /// Tabs whose next recorded visit was typed.
+    typed: HashSet<TabId>,
+    /// Hosts the user chose to open without HTTPS (this run only).
+    insecure_allowed: HashSet<String>,
+    next_tab: u64,
+    next_window: u32,
+    next_request: u64,
+    focused: Option<WindowId>,
     /// Incremented when the environment is replaced after a browser crash.
     generation: u32,
     recoveries: Vec<Instant>,
     total_recoveries: u32,
+    versions: Versions,
     publish_pending: bool,
+    session_dirty: bool,
+    downloads_attention: bool,
     shutting_down: bool,
+    /// Profiles whose windows have been opened this run.
+    started: HashSet<String>,
+    /// A window or popup WebView is being created (which pumps messages).
+    building: bool,
+    build_queue: VecDeque<BuildTask>,
+}
+
+impl State {
+    fn window_of(&self, tab: TabId) -> Option<WindowId> {
+        self.windows.values().find(|w| w.strip.index_of(tab).is_some()).map(|w| w.id)
+    }
+
+    fn tab(&self, id: TabId) -> Option<&Tab> {
+        self.windows.values().find_map(|w| w.strip.get(id))
+    }
+
+    fn tab_mut(&mut self, id: TabId) -> Option<&mut Tab> {
+        self.windows.values_mut().find_map(|w| w.strip.get_mut(id))
+    }
+
+    fn new_tab_id(&mut self) -> TabId {
+        self.next_tab += 1;
+        TabId(self.next_tab)
+    }
+
+    fn request_id(&mut self) -> u64 {
+        self.next_request += 1;
+        self.next_request
+    }
+
+    /// The window to act on when none is given.
+    fn primary(&self) -> Option<WindowId> {
+        self.focused
+            .filter(|id| self.windows.contains_key(id))
+            .or_else(|| self.windows.keys().next().copied())
+    }
 }
 
 pub struct Engine {
     app: AppHandle,
-    parent: HWND,
     config: EngineConfig,
+    stores: ProfileStores,
     state: RefCell<State>,
 }
 
@@ -151,625 +361,404 @@ thread_local! {
     static ENGINE: RefCell<Option<Rc<Engine>>> = const { RefCell::new(None) };
 }
 
+/// Milliseconds since the Unix epoch.
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+}
+
 /// The engine of this (UI) thread.
 pub fn current() -> Option<Rc<Engine>> {
     ENGINE.with(|e| e.borrow().clone())
 }
 
-/// Closes every WebView. Safe to call more than once.
+/// Saves the session and closes every WebView. Safe to call more than once.
 pub fn shutdown() {
     if let Some(engine) = current() {
         engine.shutdown();
     }
 }
 
-/// The chrome WebView fills the window and tab views are stacked on top of it.
-/// wry creates its container without `WS_CLIPSIBLINGS`, which lets toolbar
-/// repaints draw over the tabs.
-pub fn clip_siblings(chrome: HWND) {
-    host::clip_siblings(chrome);
-}
-
-/// Calls a DevTools Protocol method on a WebView (used by diagnostics/tests).
-pub fn cdp(
-    webview: &ICoreWebView2,
-    method: &str,
-    params: &str,
-    done: impl FnOnce(Result<String, String>) + 'static,
-) {
-    let done = Rc::new(RefCell::new(Some(done)));
-    let done_in_handler = done.clone();
-    let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
-        move |result: windows::core::Result<()>, json: String| {
-            if let Some(done) = done_in_handler.borrow_mut().take() {
-                done(result.map(|()| json).map_err(|e| e.to_string()));
-            }
-            Ok(())
-        },
-    ));
-    // SAFETY: UI thread; strings outlive the call.
-    let started = unsafe {
-        webview.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params), &handler)
-    };
-    if let Err(e) = started {
-        if let Some(done) = done.borrow_mut().take() {
-            done(Err(e.to_string()));
-        }
-    }
-}
-
 impl Engine {
     /// Creates the engine and starts the (asynchronous) environment creation.
-    pub fn start(app: AppHandle, parent: HWND, config: EngineConfig) -> Rc<Engine> {
-        dispatcher::install();
+    pub fn start(app: AppHandle, config: EngineConfig) -> Result<Rc<Engine>, String> {
+        dispatcher::install(&crate::instance::window_name(&config.data_dir));
+        let stores = ProfileStores::open(&config.data_dir)?;
         let engine = Rc::new(Engine {
             app,
-            parent,
             config,
+            stores,
             state: RefCell::new(State {
                 status: EngineStatus::Starting,
                 env: None,
-                strip: TabStrip::new(),
+                windows: BTreeMap::new(),
                 views: HashMap::new(),
-                chrome_height: DEFAULT_CHROME_HEIGHT,
-                window_visible: true,
+                extras: HashMap::new(),
+                detached: HashSet::new(),
+                prompts: Vec::new(),
+                downloads: Vec::new(),
+                close_if_download: HashSet::new(),
+                typed: HashSet::new(),
+                insecure_allowed: HashSet::new(),
+                next_tab: 0,
+                next_window: 0,
+                next_request: 0,
+                focused: None,
                 generation: 0,
                 recoveries: Vec::new(),
                 total_recoveries: 0,
+                versions: Versions::default(),
                 publish_pending: false,
+                session_dirty: false,
+                downloads_attention: false,
                 shutting_down: false,
+                started: HashSet::new(),
+                building: false,
+                build_queue: VecDeque::new(),
             }),
         });
         ENGINE.with(|e| *e.borrow_mut() = Some(engine.clone()));
-        engine.create_environment();
-        engine
-    }
-
-    // ---------------------------------------------------------------- tabs
-
-    pub fn open_tab(self: &Rc<Self>, open: OpenTab) -> TabId {
-        let url = open.url.unwrap_or_else(|| BLANK.to_string());
-        let id = {
-            let mut s = self.state.borrow_mut();
-            let spec = NewTab { url: url.clone(), private: open.private, opener: None };
-            s.strip.open(spec, !open.background)
-        };
-        self.create_view(id, Some(url), None);
-        self.show_active();
-        self.publish();
-        id
-    }
-
-    /// Closes a tab and releases its WebView. Closing the last tab opens a
-    /// blank one so the window always has content.
-    pub fn close_tab(self: &Rc<Self>, id: TabId) {
-        let (view, activated, now_empty) = {
-            let mut s = self.state.borrow_mut();
-            let Some(closed) = s.strip.close(id) else { return };
-            let now_empty = s.strip.is_empty() && !s.shutting_down;
-            (s.views.remove(&id), closed.activated, now_empty)
-        };
-        if now_empty {
-            drop(view);
-            self.open_tab(OpenTab::default());
-            return;
-        }
-        // Show the next tab before destroying this one, so the chrome WebView
-        // underneath is never exposed. Focus comes last: destroying a focused
-        // window moves the focus elsewhere.
-        if activated.is_some() {
-            self.show_active();
-        }
-        drop(view);
-        if activated.is_some() {
-            self.focus_content();
-        }
-        self.publish();
-    }
-
-    pub fn activate_tab(self: &Rc<Self>, id: TabId) -> bool {
-        if !self.state.borrow_mut().strip.activate(id) {
-            return false;
-        }
-        self.show_active();
-        self.focus_content();
-        self.publish();
-        true
-    }
-
-    pub fn cycle_tab(self: &Rc<Self>, forward: bool) {
-        let next = self.state.borrow().strip.neighbour(forward);
-        if let Some(id) = next {
-            self.activate_tab(id);
-        }
-    }
-
-    // ---------------------------------------------------------- navigation
-
-    pub fn navigate(self: &Rc<Self>, id: TabId, url: &str) -> Result<(), String> {
-        let webview = {
-            let mut s = self.state.borrow_mut();
-            let view = s.views.get_mut(&id).ok_or("no such tab")?;
-            if view.webview.is_none() {
-                view.navigate_when_ready = Some(url.to_string());
+        let weak = Rc::downgrade(&engine);
+        dispatcher::set_tick(1000, move || {
+            if let Some(engine) = weak.upgrade() {
+                engine.tick();
             }
-            view.webview.clone()
-        };
-        // Navigations the user asked for may show their target right away.
-        let target = url.to_string();
-        self.update_tab(id, |t| t.url = target);
-        if let Some(webview) = webview {
-            // SAFETY: UI thread; `url` outlives the call.
-            unsafe { webview.Navigate(&HSTRING::from(url)) }.map_err(|e| e.to_string())?;
-        }
-        Ok(())
-    }
-
-    pub fn go_back(&self, id: TabId) {
-        self.with_webview(id, |w| unsafe { w.GoBack() });
-    }
-
-    pub fn go_forward(&self, id: TabId) {
-        self.with_webview(id, |w| unsafe { w.GoForward() });
-    }
-
-    /// Reloads the page; also restarts a crashed renderer.
-    pub fn reload(&self, id: TabId) {
-        self.with_webview(id, |w| unsafe { w.Reload() });
-    }
-
-    pub fn stop(self: &Rc<Self>, id: TabId) {
-        let loading = self.state.borrow().strip.get(id).is_some_and(|t| t.loading);
-        if loading {
-            if let Some(view) = self.state.borrow_mut().views.get_mut(&id) {
-                view.stopped_navigation = Some(view.navigation_id);
-            }
-        }
-        self.with_webview(id, |w| unsafe { w.Stop() });
-        self.update_tab(id, |t| t.loading = false);
-    }
-
-    fn with_webview(&self, id: TabId, f: impl FnOnce(&ICoreWebView2) -> windows::core::Result<()>) {
-        if let Some(webview) = self.webview(id) {
-            if let Err(e) = f(&webview) {
-                log_error!("WebView call failed for tab {}: {e}", id.0);
-            }
-        }
-    }
-
-    pub fn webview(&self, id: TabId) -> Option<ICoreWebView2> {
-        self.state.borrow().views.get(&id).and_then(|v| v.webview.clone())
-    }
-
-    fn controller(&self, id: TabId) -> Option<ICoreWebView2Controller> {
-        self.state.borrow().views.get(&id).and_then(|v| v.controller.clone())
-    }
-
-    fn active_tab(&self) -> Option<Tab> {
-        let s = self.state.borrow();
-        s.strip.active().and_then(|id| s.strip.get(id)).cloned()
-    }
-
-    // ------------------------------------------------------- views / layout
-
-    fn create_view(self: &Rc<Self>, id: TabId, navigate: Option<String>, popup: Option<PendingPopup>) {
-        let host = match host::HostWindow::create(self.parent) {
-            Ok(host) => host,
-            Err(e) => {
-                self.view_failed(id, &format!("could not create window: {e}"));
-                return;
-            }
-        };
-        let view = View {
-            host,
-            controller: None,
-            webview: None,
-            navigate_when_ready: navigate,
-            popup,
-            navigation_id: 0,
-            stopped_navigation: None,
-        };
-        self.state.borrow_mut().views.insert(id, view);
-        self.create_controller(id);
-    }
-
-    /// Starts controller creation. Before the environment exists this is a
-    /// no-op; `on_environment` calls it again.
-    fn create_controller(self: &Rc<Self>, id: TabId) {
-        let (env, host, private, generation) = {
-            let s = self.state.borrow();
-            let Some(env) = s.env.clone() else { return };
-            let Some(view) = s.views.get(&id) else { return };
-            let private = s.strip.get(id).is_some_and(|t| t.private);
-            (env, view.host.hwnd(), private, s.generation)
-        };
-
-        let weak = Rc::downgrade(self);
-        let handler = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(
-            move |result, controller: Option<ICoreWebView2Controller>| {
-                match weak.upgrade() {
-                    Some(engine) => engine.on_controller(id, generation, result, controller),
-                    None => {
-                        if let Some(c) = controller {
-                            let _ = unsafe { c.Close() };
-                        }
-                    }
-                }
-                Ok(())
-            },
-        ));
-
-        // SAFETY: UI thread, `host` is a live window owned by the view.
-        let started = unsafe {
-            (|| -> windows::core::Result<()> {
-                let env10: ICoreWebView2Environment10 = env.cast()?;
-                let options = env10.CreateCoreWebView2ControllerOptions()?;
-                if private {
-                    // Separate in-memory profile: no cookies, cache or storage
-                    // shared with normal tabs, nothing written to disk.
-                    options.SetIsInPrivateModeEnabled(true)?;
-                    options.SetProfileName(w!("xiro-private"))?;
-                }
-                env10.CreateCoreWebView2ControllerWithOptions(host, &options, &handler)
-            })()
-        };
-        if let Err(e) = started {
-            self.view_failed(id, &format!("could not create WebView: {e}"));
-        }
-    }
-
-    fn on_controller(
-        self: &Rc<Self>,
-        id: TabId,
-        generation: u32,
-        result: windows::core::Result<()>,
-        controller: Option<ICoreWebView2Controller>,
-    ) {
-        let stale = {
-            let s = self.state.borrow();
-            s.shutting_down || s.generation != generation || !s.views.contains_key(&id)
-        };
-        if stale {
-            // The tab was closed while its WebView was being created.
-            if let Some(c) = controller {
-                let _ = unsafe { c.Close() };
-            }
-            return;
-        }
-        let controller = match (result, controller) {
-            (Ok(()), Some(c)) => c,
-            (result, _) => {
-                self.view_failed(id, &format!("WebView creation failed: {result:?}"));
-                return;
-            }
-        };
-
-        let setup = || -> windows::core::Result<ICoreWebView2> {
-            // SAFETY: UI thread, controller just created.
-            let webview = unsafe { controller.CoreWebView2()? };
-            events::configure(&webview)?;
-            events::attach(self, id, generation, &controller, &webview)?;
-            Ok(webview)
-        };
-        let webview = match setup() {
-            Ok(webview) => webview,
-            Err(e) => {
-                let _ = unsafe { controller.Close() };
-                self.view_failed(id, &format!("WebView setup failed: {e}"));
-                return;
-            }
-        };
-
-        let (navigate, popup) = {
-            let mut s = self.state.borrow_mut();
-            let Some(view) = s.views.get_mut(&id) else { return };
-            view.controller = Some(controller.clone());
-            view.webview = Some(webview.clone());
-            (view.navigate_when_ready.take(), view.popup.take())
-        };
-        self.layout_tab(id);
-        self.apply_visibility();
-
-        if let Some(popup) = popup {
-            // WebView2 performs the navigation and keeps `window.opener`.
-            popup.complete(Some(&webview));
-            if self.state.borrow().strip.active() == Some(id) {
-                self.focus_content();
-            }
-        } else if let Some(url) = navigate.filter(|u| u != BLANK) {
-            // SAFETY: UI thread.
-            if let Err(e) = unsafe { webview.Navigate(&HSTRING::from(url.as_str())) } {
-                self.view_failed(id, &format!("navigation failed: {e}"));
-                return;
-            }
-            if self.state.borrow().strip.active() == Some(id) {
-                self.focus_content();
-            }
-        }
-        self.publish();
-    }
-
-    fn view_failed(self: &Rc<Self>, id: TabId, message: &str) {
-        log_error!("tab {}: {message}", id.0);
-        let popup = self.state.borrow_mut().views.get_mut(&id).and_then(|v| v.popup.take());
-        drop(popup);
-        let code = message.to_string();
-        self.update_tab(id, |t| {
-            t.loading = false;
-            t.status = TabStatus::Error { code };
         });
-    }
-
-    /// Client area of the main window below the chrome, in physical pixels.
-    fn content_rect(&self) -> RECT {
-        let mut rc = RECT::default();
-        // SAFETY: `parent` is the live Tauri window.
-        let dpi = unsafe {
-            let _ = GetClientRect(self.parent, &mut rc);
-            GetDpiForWindow(self.parent)
-        };
-        let scale = if dpi == 0 { 1.0 } else { f64::from(dpi) / 96.0 };
-        let top = (self.state.borrow().chrome_height * scale).round() as i32;
-        RECT { left: 0, top: top.clamp(0, rc.bottom), right: rc.right, bottom: rc.bottom }
-    }
-
-    fn layout_tab(&self, id: TabId) {
-        let rect = self.content_rect();
-        let Some((hwnd, controller)) =
-            self.state.borrow().views.get(&id).map(|v| (v.host.hwnd(), v.controller.clone()))
-        else {
-            return;
-        };
-        host::set_bounds(hwnd, rect);
-        if let Some(controller) = controller {
-            let inner = RECT { left: 0, top: 0, right: rect.right - rect.left, bottom: rect.bottom - rect.top };
-            // SAFETY: UI thread.
-            if let Err(e) = unsafe { controller.SetBounds(inner) } {
-                log_error!("resize failed for tab {}: {e}", id.0);
+        let weak = Rc::downgrade(&engine);
+        dispatcher::set_message_handler(move |message| {
+            if let Some(engine) = weak.upgrade() {
+                engine.open_from_other_instance(&message);
             }
-        }
+        });
+        engine.create_environment();
+        Ok(engine)
     }
 
-    /// Re-positions the visible tab. Hidden tabs are resized when shown.
-    pub fn layout(&self) {
-        let active = self.state.borrow().strip.active();
-        if let Some(id) = active {
-            self.layout_tab(id);
-        }
-    }
-
-    pub fn set_chrome_height(&self, height: f64) {
-        if !height.is_finite() {
-            return;
-        }
-        self.state.borrow_mut().chrome_height = height.clamp(0.0, 400.0);
-        self.layout();
-    }
-
-    fn show_active(&self) {
-        self.layout();
-        self.apply_visibility();
-    }
-
-    /// Only the active tab is visible. Hidden tabs keep their document, scroll
-    /// position, timers and network connections; nothing is destroyed.
-    fn apply_visibility(&self) {
-        let views: Vec<(HWND, Option<ICoreWebView2Controller>, bool)> = {
-            let s = self.state.borrow();
-            let active = s.strip.active();
-            s.views
-                .iter()
-                .map(|(id, v)| {
-                    (v.host.hwnd(), v.controller.clone(), s.window_visible && Some(*id) == active)
-                })
-                .collect()
-        };
-        // Show the new tab before hiding the old one to avoid a flash.
-        for (hwnd, controller, visible) in views.iter().filter(|v| v.2).chain(views.iter().filter(|v| !v.2)) {
-            if let Some(c) = controller {
-                // SAFETY: UI thread.
-                if let Err(e) = unsafe { c.SetIsVisible(*visible) } {
-                    log_error!("visibility change failed: {e}");
-                }
-            }
-            host::show(*hwnd, *visible);
-        }
-    }
-
-    /// Called when the window is minimised or restored.
-    pub fn set_window_visible(&self, visible: bool) {
-        let changed = {
-            let mut s = self.state.borrow_mut();
-            std::mem::replace(&mut s.window_visible, visible) != visible
-        };
-        if changed {
-            self.apply_visibility();
-        }
-    }
-
-    /// WebView2 needs this to place its own popups (dropdowns, autofill).
-    pub fn parent_moved(&self) {
-        let controllers: Vec<_> =
-            self.state.borrow().views.values().filter_map(|v| v.controller.clone()).collect();
-        for c in controllers {
-            let _ = unsafe { c.NotifyParentWindowPositionChanged() };
-        }
-    }
-
-    pub fn focus_content(&self) {
-        let Some(tab) = self.active_tab() else { return };
-        if tab.url == BLANK && tab.opener.is_none() {
-            return; // keep focus in the address bar on a new tab
-        }
-        if let Some(c) = self.controller(tab.id) {
-            let _ = unsafe { c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC) };
-        }
-    }
-
-    fn focus_address_bar(&self) {
-        if let Some(window) = self.app.get_webview_window("main") {
-            let _ = window.with_webview(|platform| {
-                // SAFETY: `with_webview` runs on the UI thread.
-                let _ = unsafe {
-                    platform.controller().MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)
-                };
-            });
-        }
-        let _ = self.app.emit("browser://focus-address", ());
-    }
-
-    fn run_shortcut(self: &Rc<Self>, shortcut: Shortcut) {
-        let active = self.state.borrow().strip.active();
-        match shortcut {
-            Shortcut::NewTab => {
-                self.open_tab(OpenTab::default());
-                self.focus_address_bar();
-            }
-            Shortcut::CloseTab => {
-                if let Some(id) = active {
-                    self.close_tab(id);
-                }
-            }
-            Shortcut::NextTab => self.cycle_tab(true),
-            Shortcut::PreviousTab => self.cycle_tab(false),
-            Shortcut::FocusAddress => self.focus_address_bar(),
-        }
+    fn tick(self: &Rc<Self>) {
+        self.run_memory_saver(Instant::now());
+        self.save_session_if_dirty();
     }
 
     // ------------------------------------------------------------- state
 
-    fn update_tab(self: &Rc<Self>, id: TabId, f: impl FnOnce(&mut Tab)) {
-        {
-            let mut s = self.state.borrow_mut();
-            let Some(tab) = s.strip.get_mut(id) else { return };
-            f(tab);
-        }
-        self.publish();
+    pub fn primary_window(&self) -> Option<WindowId> {
+        self.state.borrow().primary()
     }
 
+    pub fn window_ids(&self) -> Vec<WindowId> {
+        self.state.borrow().windows.keys().copied().collect()
+    }
+
+    pub fn window_of(&self, tab: TabId) -> Option<WindowId> {
+        self.state.borrow().window_of(tab)
+    }
+
+    pub fn status(&self) -> EngineStatus {
+        self.state.borrow().status.clone()
+    }
+
+    /// The primary window's state.
     pub fn snapshot(&self) -> Snapshot {
-        let s = self.state.borrow();
-        Snapshot { engine: s.status.clone(), tabs: s.strip.tabs().to_vec(), active: s.strip.active() }
+        self.primary_window()
+            .and_then(|id| self.snapshot_of(id))
+            .unwrap_or_else(|| self.empty_snapshot())
     }
 
-    /// Sends the state to the chrome UI once per event-loop turn.
+    fn empty_snapshot(&self) -> Snapshot {
+        let s = self.state.borrow();
+        let profile = self.stores.registry().profiles.first().cloned().expect("one profile");
+        Snapshot {
+            engine: s.status.clone(),
+            window: WindowInfo {
+                id: 0,
+                private: false,
+                profile,
+                profile_count: 1,
+                maximized: false,
+                fullscreen: false,
+                settings: UiSettings {
+                    show_home_button: true,
+                    show_bookmarks_bar: false,
+                    window_buttons_left: true,
+                    search_engine_name: String::new(),
+                    reduce_motion: false,
+                    homepage: String::new(),
+                    color_scheme: ColorScheme::System,
+                },
+            },
+            tabs: Vec::new(),
+            groups: Vec::new(),
+            active: None,
+            bookmarked: false,
+            find: None,
+            prompt: None,
+            downloads: DownloadSummary::default(),
+            versions: s.versions,
+        }
+    }
+
+    pub fn snapshot_of(&self, id: WindowId) -> Option<Snapshot> {
+        let downloads = self.download_summary(id);
+        let s = self.state.borrow();
+        let w = s.windows.get(&id)?;
+        let data = self.stores.get(&w.profile);
+        let registry = self.stores.registry();
+        let profile = registry.get(&w.profile).cloned().unwrap_or_else(|| registry.profiles[0].clone());
+        let profile_count = registry.profiles.len();
+        drop(registry);
+        let settings = data.settings.borrow();
+        let active_url = w.strip.active().and_then(|a| w.strip.get(a)).map(|t| t.url.clone());
+        let bookmarked = active_url.is_some_and(|u| matches!(data.store.bookmark_for(&u), Ok(Some(_))));
+        let active = w.strip.active();
+        let prompt = s.prompts.iter().find(|p| Some(p.tab) == active).map(|p| p.info());
+        Some(Snapshot {
+            engine: s.status.clone(),
+            window: WindowInfo {
+                id: id.0,
+                private: w.private,
+                profile,
+                profile_count,
+                maximized: w.maximized,
+                fullscreen: w.fullscreen != Fullscreen::No,
+                settings: UiSettings {
+                    show_home_button: settings.show_home_button,
+                    show_bookmarks_bar: settings.show_bookmarks_bar,
+                    window_buttons_left: settings.window_buttons_left,
+                    search_engine_name: settings.engine().name().to_string(),
+                    reduce_motion: settings.reduce_motion,
+                    homepage: settings.homepage.clone(),
+                    color_scheme: settings.color_scheme,
+                },
+            },
+            tabs: w.strip.tabs().to_vec(),
+            groups: w.strip.groups().to_vec(),
+            active,
+            bookmarked,
+            find: w.find.clone().filter(|f| Some(f.tab) == active),
+            prompt,
+            downloads,
+            versions: s.versions,
+        })
+    }
+
+    /// Sends the state to every window's UI once per event-loop turn.
     fn publish(self: &Rc<Self>) {
         if std::mem::replace(&mut self.state.borrow_mut().publish_pending, true) {
             return;
         }
         let weak = Rc::downgrade(self);
         dispatcher::defer(move || {
-            if let Some(engine) = weak.upgrade() {
-                engine.state.borrow_mut().publish_pending = false;
-                let snapshot = engine.snapshot();
-                if let Err(e) = engine.app.emit_to("main", "browser://state", snapshot) {
-                    log_error!("could not update the UI: {e}");
+            let Some(engine) = weak.upgrade() else { return };
+            engine.state.borrow_mut().publish_pending = false;
+            let ids: Vec<WindowId> = engine.state.borrow().windows.values().filter(|w| w.hwnd.is_some()).map(|w| w.id).collect();
+            for id in ids {
+                if let Some(snapshot) = engine.snapshot_of(id) {
+                    if let Err(e) = engine.app.emit_to(id.label(), "browser://state", snapshot) {
+                        log_error!("could not update the UI: {e}");
+                    }
                 }
             }
         });
     }
 
-    fn shutdown(&self) {
-        let (views, env) = {
+    /// Tells a window's UI to do something (focus the address bar, ...), after
+    /// any state update already scheduled.
+    fn ui_event(&self, window: WindowId, event: serde_json::Value) {
+        dispatcher::defer(move || {
+            let Some(engine) = current() else { return };
+            {
+                let mut s = engine.state.borrow_mut();
+                let Some(w) = s.windows.get_mut(&window) else { return };
+                if !w.ui_ready {
+                    w.pending_ui.push(event);
+                    return;
+                }
+            }
+            if let Err(e) = engine.app.emit_to(window.label(), "browser://ui", event) {
+                log_error!("could not send a UI event: {e}");
+            }
+        });
+    }
+
+    /// The window's UI has loaded: deliver what was waiting for it.
+    fn ui_ready(&self, window: WindowId) {
+        let pending = match self.state.borrow_mut().windows.get_mut(&window) {
+            Some(w) => {
+                w.ui_ready = true;
+                std::mem::take(&mut w.pending_ui)
+            }
+            None => return,
+        };
+        for event in pending {
+            self.ui_event(window, event);
+        }
+    }
+
+    fn toast(&self, window: WindowId, text: impl Into<String>) {
+        self.ui_event(window, serde_json::json!({ "type": "toast", "text": text.into() }));
+    }
+
+    fn update_tab(self: &Rc<Self>, id: TabId, f: impl FnOnce(&mut Tab)) {
+        {
+            let mut s = self.state.borrow_mut();
+            let Some(tab) = s.tab_mut(id) else { return };
+            f(tab);
+            s.session_dirty = true;
+        }
+        self.publish();
+    }
+
+    fn bump(self: &Rc<Self>, f: impl FnOnce(&mut Versions)) {
+        f(&mut self.state.borrow_mut().versions);
+        self.publish();
+    }
+
+    fn profile_of_window(&self, window: WindowId) -> Option<(String, bool)> {
+        self.state.borrow().windows.get(&window).map(|w| (w.profile.clone(), w.private))
+    }
+
+    fn profile_of_tab(&self, tab: TabId) -> Option<(String, bool)> {
+        let s = self.state.borrow();
+        let window = s.window_of(tab).and_then(|w| s.windows.get(&w))?;
+        let private = window.private || window.strip.get(tab).is_some_and(|t| t.private);
+        Some((window.profile.clone(), private))
+    }
+
+    fn internal_page_of(&self, tab: TabId) -> Option<InternalPage> {
+        self.state.borrow().tab(tab).and_then(|t| InternalPage::parse(&t.url))
+    }
+
+    pub fn focus_content(&self) {
+        if let Some(window) = self.primary_window() {
+            self.focus_window_content(window);
+        }
+    }
+
+    fn focus_window_content(&self, window: WindowId) {
+        let target = {
+            let s = self.state.borrow();
+            let Some(w) = s.windows.get(&window) else { return };
+            let Some(tab) = w.strip.active().and_then(|a| w.strip.get(a)) else { return };
+            if InternalPage::parse(&tab.url).is_some() {
+                None
+            } else {
+                // A popup that has not navigated yet keeps the UI focus.
+                s.views.get(&tab.id).and_then(|v| v.controller.clone())
+            }
+        };
+        match target {
+            Some(c) => {
+                // SAFETY: UI thread.
+                let _ = unsafe { c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC) };
+            }
+            None => self.focus_chrome(window),
+        }
+    }
+
+    fn focus_chrome(&self, window: WindowId) {
+        if let Some(webview) = self.chrome_webview(window) {
+            if let Err(e) = webview.set_focus() {
+                log_error!("cannot focus the UI: {e}");
+            }
+        }
+    }
+
+    fn focus_address_bar(&self, window: WindowId, search: bool) {
+        self.focus_chrome(window);
+        self.ui_event(window, serde_json::json!({ "type": "focusAddress", "search": search }));
+    }
+
+    fn open_from_other_instance(self: &Rc<Self>, message: &str) {
+        let urls: Vec<String> = serde_json::from_str(message).unwrap_or_default();
+        log_info!("another XIRO start asked to open {} page(s)", urls.len());
+        let window = self.primary_window();
+        match window {
+            Some(window) if !urls.is_empty() => {
+                for (i, input) in urls.iter().enumerate() {
+                    self.open_input_in(window, input, i > 0);
+                }
+                self.focus_window(window);
+            }
+            _ => {
+                let profile = self.stores.registry().last_used.clone();
+                self.new_window(WindowSpec { profile, ..Default::default() });
+            }
+        }
+    }
+
+    /// Opens address-bar style input (a URL or search) in a new tab.
+    pub fn open_input_in(self: &Rc<Self>, window: WindowId, input: &str, background: bool) {
+        match self.resolve_in(window, input) {
+            Ok(url) => {
+                self.open_tab(OpenTab { url: Some(url), background, window: Some(window), ..Default::default() });
+            }
+            Err(e) => {
+                log_error!("ignoring start page: {e}");
+                self.toast(window, e);
+            }
+        }
+    }
+
+    /// Resolves address-bar input with the window profile's search engine.
+    fn resolve_in(&self, window: WindowId, input: &str) -> Result<String, String> {
+        let profile = self.profile_of_window(window).map(|(p, _)| p).ok_or("no such window")?;
+        let engine = self.stores.get(&profile).settings.borrow().engine();
+        xiro_core::address::resolve(input, &engine).map(|t| t.as_str()).map_err(|e| e.to_string())
+    }
+
+    fn shutdown(self: &Rc<Self>) {
+        if self.state.borrow().shutting_down {
+            return;
+        }
+        self.save_session_now();
+        for data in self.stores.open_profiles() {
+            if let Err(e) = data.store.delete_meta("running") {
+                log_error!("could not record a clean exit: {e}");
+            }
+        }
+        let (views, env, overlays, prompts, downloads) = {
             let mut s = self.state.borrow_mut();
             s.shutting_down = true;
             let views: Vec<View> = s.views.drain().map(|(_, v)| v).collect();
-            (views, s.env.take())
+            let overlays: Vec<overlay::Overlay> = s.windows.values_mut().filter_map(|w| w.overlay.take()).collect();
+            let prompts = std::mem::take(&mut s.prompts);
+            let downloads = std::mem::take(&mut s.downloads);
+            (views, s.env.take(), overlays, prompts, downloads)
         };
+        drop((prompts, downloads));
         if !views.is_empty() {
             log_info!("closing {} WebView(s)", views.len());
         }
+        drop(overlays);
         drop(views);
         drop(env);
     }
 
     // ------------------------------------------------- diagnostics (tests)
 
-    /// Runs a DevTools Protocol method against one tab.
-    pub fn call_cdp(
-        &self,
-        id: TabId,
-        method: &str,
-        params: &str,
-        done: impl FnOnce(Result<String, String>) + 'static,
-    ) {
-        match self.webview(id) {
-            Some(webview) => cdp(&webview, method, params, done),
-            None => done(Err("tab has no WebView".into())),
-        }
-    }
-
-    /// Position of a tab's host window in main-window client coordinates.
-    pub fn host_rect(&self, id: TabId) -> Option<(i32, i32, i32, i32)> {
-        let hwnd = self.state.borrow().views.get(&id).map(|v| v.host.hwnd())?;
-        host::rect_in_parent(hwnd, self.parent)
-    }
-
     pub fn environment(&self) -> Option<ICoreWebView2Environment> {
         self.state.borrow().env.clone()
-    }
-
-    pub fn browser_process_id(&self, id: TabId) -> Option<u32> {
-        let webview = self.webview(id)?;
-        let mut pid = 0u32;
-        unsafe { webview.BrowserProcessId(&mut pid) }.ok()?;
-        Some(pid)
     }
 
     pub fn recovery_count(&self) -> u32 {
         self.state.borrow().total_recoveries
     }
 
-    pub fn host_window(&self, id: TabId) -> Option<isize> {
-        self.state.borrow().views.get(&id).map(|v| v.host.hwnd().0 as isize)
+    /// Child windows of the primary window, top first: `(handle, class, style)`.
+    pub fn window_stack(&self) -> Vec<(isize, String, u32)> {
+        self.primary_hwnd().map(host::stacking).unwrap_or_default()
+    }
+
+    /// Live tab host windows under the primary window.
+    pub fn host_window_count(&self) -> usize {
+        self.primary_hwnd().map(host::count_children).unwrap_or(0)
+    }
+
+    pub fn primary_hwnd(&self) -> Option<HWND> {
+        let s = self.state.borrow();
+        s.primary().and_then(|w| s.windows.get(&w)).and_then(|w| w.hwnd)
     }
 
     pub fn view_count(&self) -> usize {
         self.state.borrow().views.len()
-    }
-
-    /// `(tab, controller.IsVisible, host window visible)` for every tab.
-    pub fn visibility_report(&self) -> Vec<(TabId, Option<bool>, bool)> {
-        let views: Vec<(TabId, HWND, Option<ICoreWebView2Controller>)> = self
-            .state
-            .borrow()
-            .views
-            .iter()
-            .map(|(id, v)| (*id, v.host.hwnd(), v.controller.clone()))
-            .collect();
-        views
-            .into_iter()
-            .map(|(id, hwnd, controller)| {
-                let controller_visible = controller.and_then(|c| {
-                    let mut visible = Default::default();
-                    unsafe { c.IsVisible(&mut visible) }.ok()?;
-                    Some(visible.as_bool())
-                });
-                (id, controller_visible, host::is_shown(hwnd))
-            })
-            .collect()
-    }
-
-    /// Child windows of the main window, top first: `(handle, class, style)`.
-    pub fn window_stack(&self) -> Vec<(isize, String, u32)> {
-        host::stacking(self.parent)
-    }
-
-    /// Live host child windows under the main window.
-    pub fn host_window_count(&self) -> usize {
-        host::count_children(self.parent)
-    }
-
-    /// `(IsWebMessageEnabled, AreHostObjectsAllowed)` of a tab.
-    pub fn content_channel_settings(&self, id: TabId) -> Option<(bool, bool)> {
-        let webview = self.webview(id)?;
-        unsafe {
-            let settings = webview.Settings().ok()?;
-            let mut web_messages = Default::default();
-            settings.IsWebMessageEnabled(&mut web_messages).ok()?;
-            let mut host_objects = Default::default();
-            settings.AreHostObjectsAllowed(&mut host_objects).ok()?;
-            Some((web_messages.as_bool(), host_objects.as_bool()))
-        }
     }
 }

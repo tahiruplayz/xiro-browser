@@ -1,23 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "chrome-ui",
-  "description": "IPC for the trusted toolbar/tab-strip WebView only. Web content tabs are not Tauri WebViews and have no IPC at all.",
-  "windows": ["main"],
+  "description": "IPC for XIRO's trusted UI WebViews (windows w1, w2, … and their popups). Web content tabs are not Tauri WebViews and have no IPC at all.",
+  "windows": ["w*"],
   "platforms": ["windows"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "allow-get-state",
-    "allow-new-tab",
-    "allow-close-tab",
-    "allow-activate-tab",
-    "allow-cycle-tab",
-    "allow-navigate",
-    "allow-go-back",
-    "allow-go-forward",
-    "allow-reload",
-    "allow-stop",
-    "allow-focus-content",
-    "allow-set-chrome-height"
+    "allow-browser-command",
+    "allow-browser-query"
   ]
 }

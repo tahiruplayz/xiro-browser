@@ -1,96 +1,30 @@
-//! IPC commands for the chrome UI (and nothing else; see capabilities/).
-//!
-//! Each command validates its input and hops to the UI thread, where the engine
-//! lives.
+//! The only IPC the app has: XIRO's own UI (windows `w*` and their popups)
+//! sends commands and queries to the engine. Web pages have no IPC at all.
 
-use std::rc::Rc;
+use serde_json::Value;
+use xiro_core::protocol::{Command, Query};
 
-use tauri::AppHandle;
-use xiro_core::{
-    address::{self, SearchProvider},
-    tabs::TabId,
-};
+use crate::engine::{self, WindowId};
 
-use crate::engine::{self, Engine, OpenTab, Snapshot};
-
-async fn on_ui<T: Send + 'static>(
-    app: &AppHandle,
-    f: impl FnOnce(Rc<Engine>) -> T + Send + 'static,
-) -> Result<T, String> {
-    let (tx, mut rx) = tauri::async_runtime::channel::<T>(1);
-    app.run_on_main_thread(move || {
-        if let Some(engine) = engine::current() {
-            let _ = tx.try_send(f(engine));
-        }
-    })
-    .map_err(|e| e.to_string())?;
-    rx.recv().await.ok_or_else(|| "the browser engine is not running".to_string())
-}
-
-fn resolve(input: &str) -> Result<String, String> {
-    address::resolve(input, SearchProvider::default())
-        .map(|t| t.url().to_string())
-        .map_err(|e| e.to_string())
+/// The window a UI WebView belongs to, and whether it is the popup.
+fn sender(label: &str) -> Result<(WindowId, bool), String> {
+    let (name, popup) = match label.strip_suffix("-overlay") {
+        Some(name) => (name, true),
+        None => (label, false),
+    };
+    WindowId::from_label(name).map(|w| (w, popup)).ok_or_else(|| "unknown sender".into())
 }
 
 #[tauri::command]
-pub async fn get_state(app: AppHandle) -> Result<Snapshot, String> {
-    on_ui(&app, |e| e.snapshot()).await
+pub fn browser_command(webview: tauri::Webview, command: Command) -> Result<Value, String> {
+    let (window, popup) = sender(webview.label())?;
+    let engine = engine::current().ok_or("the engine is not running")?;
+    engine.handle_command(window, popup, command)
 }
 
 #[tauri::command]
-pub async fn new_tab(app: AppHandle, url: Option<String>) -> Result<u64, String> {
-    let url = url.as_deref().map(resolve).transpose()?;
-    on_ui(&app, move |e| e.open_tab(OpenTab { url, ..Default::default() }).0).await
-}
-
-#[tauri::command]
-pub async fn close_tab(app: AppHandle, id: TabId) -> Result<(), String> {
-    on_ui(&app, move |e| e.close_tab(id)).await
-}
-
-#[tauri::command]
-pub async fn activate_tab(app: AppHandle, id: TabId) -> Result<(), String> {
-    on_ui(&app, move |e| e.activate_tab(id)).await?.then_some(()).ok_or_else(|| "no such tab".into())
-}
-
-#[tauri::command]
-pub async fn cycle_tab(app: AppHandle, forward: bool) -> Result<(), String> {
-    on_ui(&app, move |e| e.cycle_tab(forward)).await
-}
-
-#[tauri::command]
-pub async fn navigate(app: AppHandle, id: TabId, input: String) -> Result<(), String> {
-    let url = resolve(&input)?;
-    on_ui(&app, move |e| e.navigate(id, &url)).await?
-}
-
-#[tauri::command]
-pub async fn go_back(app: AppHandle, id: TabId) -> Result<(), String> {
-    on_ui(&app, move |e| e.go_back(id)).await
-}
-
-#[tauri::command]
-pub async fn go_forward(app: AppHandle, id: TabId) -> Result<(), String> {
-    on_ui(&app, move |e| e.go_forward(id)).await
-}
-
-#[tauri::command]
-pub async fn reload(app: AppHandle, id: TabId) -> Result<(), String> {
-    on_ui(&app, move |e| e.reload(id)).await
-}
-
-#[tauri::command]
-pub async fn stop(app: AppHandle, id: TabId) -> Result<(), String> {
-    on_ui(&app, move |e| e.stop(id)).await
-}
-
-#[tauri::command]
-pub async fn focus_content(app: AppHandle) -> Result<(), String> {
-    on_ui(&app, |e| e.focus_content()).await
-}
-
-#[tauri::command]
-pub async fn set_chrome_height(app: AppHandle, height: f64) -> Result<(), String> {
-    on_ui(&app, move |e| e.set_chrome_height(height)).await
+pub fn browser_query(webview: tauri::Webview, query: Query) -> Result<Value, String> {
+    let (window, _) = sender(webview.label())?;
+    let engine = engine::current().ok_or("the engine is not running")?;
+    engine.handle_query(window, query)
 }
