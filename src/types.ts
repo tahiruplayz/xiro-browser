@@ -56,6 +56,7 @@ export interface Tab {
   muted: boolean;
   zoom: number;
   asleep: boolean;
+  untrusted: boolean;
 }
 
 export interface Group {
@@ -342,6 +343,8 @@ export interface SiteInfo {
   origin: string | null;
   host: string | null;
   secure: boolean;
+  failed: boolean;
+  untrusted: boolean;
   private: boolean;
   permissions: { kind: PermissionKind; allow: boolean }[];
 }

@@ -49,6 +49,8 @@ export default function Popup() {
     let height = 0;
     const report = (force: boolean) => {
       const rect = element.getBoundingClientRect();
+      // Still loading: show the popup once, at its real size.
+      if (rect.width < 1 || rect.height < 1) return;
       const w = Math.ceil(rect.width) + 2;
       const h = Math.ceil(rect.height) + 2;
       if (!force && w === width && h === height) return;

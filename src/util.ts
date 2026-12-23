@@ -45,9 +45,15 @@ export function prettyUrl(url: string): { prefix: string; host: string; rest: st
   return { prefix: insecure ? "http://" : "", host: parsed.host, rest: rest === "/" ? "" : rest };
 }
 
-export function securityOf(url: string, status: Tab["status"]): "secure" | "local" | "insecure" | "internal" | "none" {
+export function securityOf(
+  url: string,
+  status: Tab["status"],
+  untrusted: boolean,
+): "secure" | "local" | "insecure" | "internal" | "none" {
   if (parseInternal(url)) return "internal";
-  if (status.kind === "insecure") return "insecure";
+  if (status.kind === "insecure" || untrusted) return "insecure";
+  // No padlock for a page that never loaded.
+  if (status.kind === "error") return "none";
   if (url.startsWith("https://")) return "secure";
   if (url.startsWith("http://")) return isLocal(hostOf(url)) ? "local" : "insecure";
   return "none";

@@ -46,6 +46,8 @@ export default function App() {
   const [pendingGroup, setPendingGroup] = useState<number | null>(null);
   const lastFind = useRef("");
   const address = useRef<AddressHandle>(null);
+  // A focus request that arrived before the address bar was drawn.
+  const pendingFocus = useRef<boolean | null>(null);
   const chrome = useRef<HTMLDivElement>(null);
   const latest = useRef<Snapshot | null>(null);
   latest.current = snapshot;
@@ -149,7 +151,8 @@ export default function App() {
     switch (event.type) {
       case "focusAddress":
         overlay.hide();
-        address.current?.focus(event.search);
+        if (address.current) address.current.focus(event.search);
+        else pendingFocus.current = event.search;
         break;
       case "toast":
         overlay.toast(event.text);
@@ -273,6 +276,12 @@ export default function App() {
       window.removeEventListener("mousedown", onButton);
       window.removeEventListener("mouseup", onButton);
     };
+  });
+
+  useLayoutEffect(() => {
+    if (pendingFocus.current === null || !address.current) return;
+    address.current.focus(pendingFocus.current);
+    pendingFocus.current = null;
   });
 
   // Nothing to draw (and no height to report) until the engine answers.

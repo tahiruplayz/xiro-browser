@@ -552,6 +552,8 @@ pub(super) fn https_only(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResul
     h.navigate(tab, "http://xiro-selftest.invalid/")?;
     let t = status()?;
     c.check("a name that does not exist shows an error, not the warning", matches!(t.status, TabStatus::Error { .. }), format!("{:?}", t.status));
+    let indicator = h.wait_chrome(MAIN, "no padlock", "document.querySelector('[aria-label=\"Site information\"]').dataset.security === 'none'");
+    c.check("a page that did not load gets no padlock", indicator.is_ok(), outcome(&indicator, "none"));
     h.close(tab)?;
     Ok(())
 }

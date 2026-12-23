@@ -48,7 +48,7 @@ export function AddressBar({ ref, snapshot, tab, overlay, onBookmark }: Props) {
   const url = addressText(tab);
   const value = draft ?? url;
   const pretty = !focused && draft === null && tab ? prettyUrl(tab.url) : null;
-  const security = tab ? securityOf(tab.url, tab.status) : "none";
+  const security = tab ? securityOf(tab.url, tab.status, tab.untrusted) : "none";
   const web = !!tab && !parseInternal(tab.url);
   const searchPlaceholder = `Search with ${snapshot.window.settings.searchEngineName} or enter address`;
 
@@ -225,6 +225,7 @@ export function AddressBar({ ref, snapshot, tab, overlay, onBookmark }: Props) {
         type="button"
         className={`icon-button small site-button${security === "insecure" ? " insecure" : ""}`}
         aria-label="Site information"
+        data-security={security}
         title={web ? "Site information" : "XIRO page"}
         onClick={siteInfo}
       >

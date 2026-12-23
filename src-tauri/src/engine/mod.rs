@@ -304,6 +304,8 @@ struct State {
     typed: HashSet<TabId>,
     /// Hosts the user chose to open without HTTPS (this run only).
     insecure_allowed: HashSet<String>,
+    /// Hosts whose certificate was rejected (this run only).
+    certificate_errors: HashSet<String>,
     next_tab: u64,
     next_window: u32,
     next_request: u64,
@@ -409,6 +411,7 @@ impl Engine {
                 close_if_download: HashSet::new(),
                 typed: HashSet::new(),
                 insecure_allowed: HashSet::new(),
+                certificate_errors: HashSet::new(),
                 next_tab: 0,
                 next_window: 0,
                 next_request: 0,
@@ -547,6 +550,10 @@ impl Engine {
                     w.pending_ui.push(event);
                     return;
                 }
+            }
+            // Typing must reach the UI, also when it was not ready earlier.
+            if event["type"] == "focusAddress" {
+                engine.focus_chrome(window);
             }
             if let Err(e) = engine.app.emit_to(window.label(), "browser://ui", event) {
                 log_error!("could not send a UI event: {e}");

@@ -43,6 +43,7 @@ use xiro_core::{
 
 use super::{
     current, dispatcher, events, host, host::HostWindow, BrowserWindow, Engine, Fullscreen, OpenTab, State, WindowId,
+    NEW_TAB,
 };
 use crate::{log_error, log_info};
 
@@ -338,6 +339,13 @@ impl Engine {
             self.open_tab(OpenTab { window: Some(id), ..Default::default() });
         }
         self.schedule_build(BuildTask::Window(id));
+        // A window showing the new tab page is ready for typing an address.
+        let at_new_tab = self.state.borrow().windows.get(&id).is_some_and(|w| {
+            w.strip.active().and_then(|a| w.strip.get(a)).is_some_and(|t| t.url == NEW_TAB)
+        });
+        if at_new_tab {
+            self.focus_address_bar(id, false);
+        }
         id
     }
 

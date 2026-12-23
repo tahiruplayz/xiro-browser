@@ -10,14 +10,18 @@ export function DownloadsPopup({ version, more }: { version: number; more: Comma
   useEffect(() => {
     query({ type: "downloads" })
       .then(setList)
-      .catch((e) => console.error(e));
+      .catch((e) => {
+        console.error(e);
+        setList([]);
+      });
   }, [version]);
 
+  if (!list) return null;
   return (
     <div className="panel downloads-popup">
       <h2>Downloads</h2>
-      {list && list.length === 0 && <p className="hint">Files you download appear here.</p>}
-      {list?.slice(0, 5).map((d) => <DownloadRow key={d.id} download={d} />)}
+      {list.length === 0 && <p className="hint">Files you download appear here.</p>}
+      {list.slice(0, 5).map((d) => <DownloadRow key={d.id} download={d} />)}
       <div className="separator" />
       <button type="button" className="menu-item" onClick={() => void choose(more)}>
         <span className="menu-label">Show all downloads</span>

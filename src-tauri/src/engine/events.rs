@@ -228,6 +228,24 @@ impl Engine {
                 &mut token,
             )?;
 
+            // The default action, Edge's warning page, is left in place.
+            if let Ok(w14) = webview.cast::<ICoreWebView2_14>() {
+                let w = weak.clone();
+                w14.add_ServerCertificateErrorDetected(
+                    &ServerCertificateErrorDetectedEventHandler::create(Box::new(move |_, args| {
+                        guard("ServerCertificateErrorDetected", || {
+                            let (Some(engine), Some(args)) = (w.upgrade(), args) else { return Ok(()) };
+                            let url = string_from(|p| args.RequestUri(p))?;
+                            if let Some(host) = host_of(&url) {
+                                engine.state.borrow_mut().certificate_errors.insert(host);
+                            }
+                            Ok(())
+                        })
+                    })),
+                    &mut token,
+                )?;
+            }
+
             let w = weak.clone();
             webview.add_PermissionRequested(
                 &PermissionRequestedEventHandler::create(Box::new(move |_, args| {
@@ -457,6 +475,19 @@ impl Engine {
         }
     }
 
+    /// Marks a page whose certificate was rejected, so that it never gets a
+    /// padlock, even after the user chose to continue.
+    fn refresh_trust(self: &Rc<Self>, id: TabId) {
+        let untrusted = {
+            let s = self.state.borrow();
+            let Some(tab) = s.tab(id) else { return };
+            matches!(&tab.status, TabStatus::Error { code } if is_certificate_error(code))
+                || (tab.url.starts_with("https:")
+                    && host_of(&tab.url).is_some_and(|h| s.certificate_errors.contains(&h)))
+        };
+        self.update_tab(id, |t| t.untrusted = untrusted);
+    }
+
     fn log_navigation(&self, id: TabId, what: &str) {
         // Never log URLs; they can contain private data.
         log_info!("tab {}: {what}", id.0);
@@ -572,6 +603,7 @@ fn on_source_changed(
         None => true,
     };
     engine.update_tab(id, |t| t.url = url.clone());
+    engine.refresh_trust(id);
     if new_document {
         engine.apply_site_data(id, &url);
     } else {
@@ -640,6 +672,7 @@ fn on_navigation_completed(
             t.status = TabStatus::Error { code: error_name(status).to_string() };
         }
     });
+    engine.refresh_trust(id);
     engine.update_history_buttons(id);
     if success {
         engine.record_visit(id);
@@ -779,6 +812,11 @@ fn on_accelerator(
         }
     });
     Ok(())
+}
+
+/// Whether an `error_name` is about the server's certificate.
+pub(super) fn is_certificate_error(code: &str) -> bool {
+    code.contains("certificate") && !code.starts_with("client")
 }
 
 fn error_name(status: COREWEBVIEW2_WEB_ERROR_STATUS) -> &'static str {

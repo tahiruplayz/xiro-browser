@@ -661,8 +661,12 @@ impl Engine {
 
     fn site_info(&self, window: WindowId, id: TabId) -> Result<Value, String> {
         let (profile, private) = self.profile_of_window(window).ok_or("no such window")?;
-        let (url, status) =
-            self.state.borrow().tab(id).map(|t| (t.url.clone(), t.status.clone())).ok_or("no such tab")?;
+        let (url, status, untrusted) = self
+            .state
+            .borrow()
+            .tab(id)
+            .map(|t| (t.url.clone(), t.status.clone(), t.untrusted))
+            .ok_or("no such tab")?;
         let data = self.stores.get(&profile);
         let origin = origin_of(&url);
         let permissions: Vec<Value> = match &origin {
@@ -676,12 +680,15 @@ impl Engine {
                 .collect(),
             None => Vec::new(),
         };
-        let secure = url.starts_with("https://") && !matches!(status, TabStatus::Insecure { .. });
+        let failed = matches!(status, TabStatus::Error { .. });
+        let secure = url.starts_with("https://") && matches!(status, TabStatus::Ok) && !untrusted;
         Ok(json!({
             "url": url,
             "origin": origin,
             "host": host_of(&url),
             "secure": secure,
+            "failed": failed,
+            "untrusted": untrusted,
             "private": private,
             "permissions": permissions,
         }))

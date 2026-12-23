@@ -15,7 +15,7 @@ export function SiteInfoPopup({ tab, version, more }: { tab: TabId; version: num
       .catch((e) => console.error(e));
   }, [tab, version, changes]);
 
-  if (!info) return <div className="panel site-info" />;
+  if (!info) return null;
 
   const set = (kind: PermissionKind, allow: boolean | null) => {
     if (!info.origin) return;
@@ -26,16 +26,25 @@ export function SiteInfoPopup({ tab, version, more }: { tab: TabId; version: num
 
   // Plain HTTP to this computer never crosses a network.
   const local = !info.secure && !!info.host && isLocal(info.host);
-  const [kind, icon, title, detail] = info.secure
-    ? (["secure", "lock", "Connection is secure", "Information you send to this site is encrypted."] as const)
-    : local
-      ? (["local", "info", "Local connection", "This page comes from your own computer."] as const)
-      : ([
-          "insecure",
-          "warning",
-          "Connection is not secure",
-          "Don't enter passwords or card details on this site.",
-        ] as const);
+  const [kind, icon, title, detail] = info.untrusted
+    ? ([
+        "insecure",
+        "warning",
+        "Connection is not secure",
+        "This site's certificate is not valid. Don't enter passwords or card details.",
+      ] as const)
+    : info.failed
+      ? (["local", "info", "Page not loaded", "XIRO could not open this page."] as const)
+      : info.secure
+        ? (["secure", "lock", "Connection is secure", "Information you send to this site is encrypted."] as const)
+        : local
+          ? (["local", "info", "Local connection", "This page comes from your own computer."] as const)
+          : ([
+              "insecure",
+              "warning",
+              "Connection is not secure",
+              "Don't enter passwords or card details on this site.",
+            ] as const);
 
   return (
     <div className="panel site-info">

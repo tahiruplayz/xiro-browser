@@ -394,8 +394,9 @@
   text-overflow: ellipsis;
 }
 
-.site-button.insecure {
+.icon-button.site-button.insecure {
   width: auto;
+  white-space: nowrap;
   display: inline-flex;
   gap: 5px;
   padding: 0 8px;

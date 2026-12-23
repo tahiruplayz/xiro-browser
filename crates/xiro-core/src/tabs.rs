@@ -89,6 +89,9 @@ pub struct Tab {
     pub zoom: f64,
     /// Discarded to save memory (or not loaded yet after a restart).
     pub asleep: bool,
+    /// The site's certificate was rejected; no padlock, even if the user
+    /// chose to continue.
+    pub untrusted: bool,
 }
 
 impl Tab {
@@ -111,6 +114,7 @@ impl Tab {
             muted: false,
             zoom: 1.0,
             asleep: false,
+            untrusted: false,
         }
     }
 }
