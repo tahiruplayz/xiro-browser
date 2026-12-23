@@ -9,9 +9,9 @@ be used to judge speed or memory use on Windows.** Measure again there with the
 
 | File | Size |
 |---|---|
-| `xiro-browser.exe` | 12.95 MiB |
+| `xiro-browser.exe` | 12.97 MiB |
 | Installer | 3.53 MiB |
-| Interface bundle (JavaScript / CSS, gzipped) | 95 KB / 5 KB |
+| Interface bundle (JavaScript / CSS, gzipped) | 91 KiB / 5 KiB |
 
 The WebView2 Runtime is not included.
 
@@ -37,11 +37,11 @@ These cover only the web-page environment.
 
 | Measure | Value |
 |---|---|
-| Closing one tab | renderer exits; 7 → 6 processes; private memory 471 → 416 MiB |
+| Closing one tab | renderer exits; 7 → 6 processes; private memory 472 → 417 MiB |
 | 30 create/close cycles | process count 6 → 6 |
-| Host private memory trend | +29 KB per cycle (limit 256) |
-| Host + WebView2 private memory trend | −7 KB per cycle (limit 1,024) |
-| Start-up of the WebView2 environment and first window | 3.3 s (2.3–3.3 s across runs) |
+| Host private memory trend | +45 KB per cycle (limit 256) |
+| Host + WebView2 private memory trend | −11 KB per cycle (limit 1,024) |
+| Start-up of the WebView2 environment and first window | 3.5 s (2.3–3.5 s across runs) |
 
 Handle, GDI and USER object counts were **not** checked: Wine reports zero.
 

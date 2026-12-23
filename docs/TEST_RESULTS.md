@@ -5,13 +5,13 @@ Windows; the tests ran it under Wine with the changes listed in
 [tools/wine/README.md](../tools/wine/README.md). Run the
 [Windows test procedure](WINDOWS_TEST_PROCEDURE.md) before relying on them.
 
-Date: 2026-12-22. Source: commit `9484fb2`. Binaries, cross-compiled with
+Date: 2026-12-22. Source: commit `fb6d020`. Binaries, cross-compiled with
 cargo-xwin and Rust 1.100.1:
 
 | File | SHA-256 |
 |---|---|
-| `artifacts/xiro-browser.exe` | `c1fff698bbc2aaba985bdecd284c99f823a5409ee6e0f3571f5fc3e6ea5f9a9c` |
-| `artifacts/XIRO BROWSER_0.1.0_x64-setup.exe` | `bcec68f87967f0ee2a563408a538471bd257e81d32bbeea8a5822e75f47a726a` |
+| `artifacts/xiro-browser.exe` | `c6abdbd9fa0c5b03674a82377d2b280f30aa9dede35d84e0505aae8836fb8fc6` |
+| `artifacts/XIRO BROWSER_0.1.0_x64-setup.exe` | `8642a838895e90479938bd77bc42f8307ddde851d5330061f6d0132ccf84a6cd` |
 
 Host: Debian 13, Wine 10.0, 2 logical processors, 2 GB RAM, virtual display at
 100 % scale. WebView2 Runtime 135.0.3179.98, without the Chromium sandbox or GPU.
@@ -20,7 +20,7 @@ Host: Debian 13, Wine 10.0, 2 logical processors, 2 GB RAM, virtual display at
 
 | Check | Result |
 |---|---|
-| In-app self-test of the shipped exe (33 cases, 237 checks, 30 create/close cycles) | **33 passed, 0 failed, 0 skipped** |
+| In-app self-test of the shipped exe (33 cases, 240 checks, 30 create/close cycles) | **33 passed, 0 failed, 0 skipped** |
 | Restart test (tabs and profile data) | **2 passed, 0 failed** |
 | `xiro-core` unit tests | **57 passed** |
 | Clippy, `-D warnings`, Windows MSVC target and core | **clean** |
@@ -37,7 +37,7 @@ Host: Debian 13, Wine 10.0, 2 logical processors, 2 GB RAM, virtual display at
 - **Features:** keyboard shortcuts inside a page; interface drives the engine;
   XIRO pages in tab history; duplicate, pin, mute, groups, closed tabs, moving
   tabs; private windows; bookmarks; history and suggestions; find; per-site zoom;
-  downloads; permission prompts; settings; separate profiles and clearing their
+  downloads, including pause and resume; permission prompts; settings; separate profiles and clearing their
   data; memory saver.
 - **Robustness:** closing a tab releases it; no leak over 30 create/close cycles;
   renderer and browser-process crash recovery.
