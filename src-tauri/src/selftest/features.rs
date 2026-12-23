@@ -19,7 +19,7 @@ use super::{
     cases::{history_flags, outcome, text_content, wait_address_focus},
     harness::{sleep_ms, Harness, LOAD, MAIN, SHORT},
     report::Case,
-    server::{DOWNLOAD_BODY, PORT},
+    server::{DOWNLOAD_BODY, PORT, SLOW_DOWNLOAD_SIZE},
     CaseResult, Ctx,
 };
 use crate::engine::{self, WindowId};
@@ -434,6 +434,29 @@ pub(super) fn downloads(h: &Harness, c: &mut Case, ctx: &mut Ctx) -> CaseResult 
     h.navigate(tab, &h.url("/download?name=selftest.txt"))?;
     let second = done("selftest (1).txt");
     c.check("an existing file is not overwritten", second.is_ok(), outcome(&second, "selftest (1).txt"));
+    // A download that is still running can be paused and resumed.
+    h.navigate(tab, &h.url("/slow-download"))?;
+    let slow = || Ok::<_, String>(downloads()?.into_iter().find(|d| d["name"] == "slow.bin"));
+    let state_is = |state: &str| {
+        h.wait(&format!("the slow download to be {state}"), SHORT, || {
+            Ok(slow()?.filter(|d| d["state"] == state && d["received"].as_i64() > Some(0)))
+        })
+    };
+    let running = state_is("inProgress")?;
+    let control = |action: &str| h.command(MAIN, json!({ "type": "download", "id": running["id"], "action": action }));
+    control("pause")?;
+    let paused = state_is("paused");
+    c.check("a running download can be paused", paused.is_ok(), outcome(&paused, "paused"));
+    sleep_ms(500);
+    let before = slow()?.map(|d| d["received"].clone());
+    sleep_ms(2000);
+    let after = slow()?.map(|d| (d["state"].clone(), d["received"].clone()));
+    c.equals("nothing more arrives while it is paused", after, before.map(|received| (json!("paused"), received)));
+    control("resume")?;
+    let resumed = done("slow.bin")?;
+    let size = std::fs::metadata(path_of(&resumed)).map(|m| m.len()).map_err(|e| e.to_string())?;
+    c.equals("resuming completes the file", size, SLOW_DOWNLOAD_SIZE as u64);
+
     // SmartScreen judges programs by reputation, which needs Microsoft's
     // service; this checks XIRO's own warning, so it is off for this file.
     update_settings(h, json!({ "smartscreen": false }))?;

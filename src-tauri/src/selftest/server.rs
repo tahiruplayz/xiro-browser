@@ -51,9 +51,33 @@ fn handle(mut stream: TcpStream) {
         .map(|(_, v)| v.trim().to_string())
         .unwrap_or_default();
 
+    if target == "/slow-download" {
+        return slow_download(&mut stream);
+    }
     let response = respond(target, &cookie);
     let _ = stream.write_all(response.as_bytes());
     let _ = stream.flush();
+}
+
+const SLOW_CHUNK: usize = 16 * 1024;
+/// Served by `/slow-download`, in pieces over about six seconds, so that there
+/// is time to pause it.
+pub const SLOW_DOWNLOAD_SIZE: usize = 64 * SLOW_CHUNK;
+
+fn slow_download(stream: &mut TcpStream) {
+    let head = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {SLOW_DOWNLOAD_SIZE}\r\n\
+         Content-Disposition: attachment; filename=\"slow.bin\"\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+    );
+    if stream.write_all(head.as_bytes()).is_err() {
+        return;
+    }
+    for _ in 0..SLOW_DOWNLOAD_SIZE / SLOW_CHUNK {
+        if stream.write_all(&[b'x'; SLOW_CHUNK]).is_err() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 fn respond(target: &str, cookie: &str) -> String {
