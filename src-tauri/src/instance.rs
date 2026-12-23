@@ -7,10 +7,10 @@ use std::{
 };
 
 use windows::{
-    core::HSTRING,
+    core::{HSTRING, PCWSTR},
     Win32::{
-        Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, WPARAM},
-        System::{DataExchange::COPYDATASTRUCT, Threading::CreateMutexW},
+        Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, WPARAM},
+        System::DataExchange::COPYDATASTRUCT,
         UI::WindowsAndMessaging::{
             AllowSetForegroundWindow, FindWindowExW, SendMessageTimeoutW, ASFW_ANY, HWND_MESSAGE, SMTO_ABORTIFHUNG,
             WM_COPYDATA,
@@ -19,6 +19,13 @@ use windows::{
 };
 
 use crate::{engine::dispatcher, log_error, log_info};
+
+// Declared here: the `windows` crate version needs its large Security bindings
+// only for the attributes pointer, which is null.
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn CreateMutexW(attributes: *const core::ffi::c_void, initial_owner: i32, name: PCWSTR) -> HANDLE;
+}
 
 /// Name shared by all starts with the same data folder.
 pub fn window_name(data_dir: &Path) -> String {
@@ -34,12 +41,12 @@ pub fn forward_to_running(data_dir: &Path, urls: &[String]) -> bool {
     let mutex_name = HSTRING::from(format!("Local\\{name}"));
     // SAFETY: a named mutex; the handle is intentionally kept until exit.
     let existing = unsafe {
-        match CreateMutexW(None, false, &mutex_name) {
-            Ok(_handle) => GetLastError() == ERROR_ALREADY_EXISTS,
-            Err(e) => {
-                log_error!("cannot create the instance mutex: {e}");
-                false
-            }
+        let handle = CreateMutexW(core::ptr::null(), 0, PCWSTR(mutex_name.as_ptr()));
+        if handle.is_invalid() {
+            log_error!("cannot create the instance mutex: {}", windows::core::Error::from_thread());
+            false
+        } else {
+            GetLastError() == ERROR_ALREADY_EXISTS
         }
     };
     if !existing {

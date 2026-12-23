@@ -4,6 +4,7 @@
 use std::{path::PathBuf, rc::Rc};
 
 use serde_json::{json, Value};
+use std::result::Result;
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::core::{Interface, HSTRING, PCWSTR};
 use xiro_core::{
@@ -447,11 +448,6 @@ impl Engine {
         }
         self.focus_chrome(window);
         self.ui_event(window, json!({ "type": "find", "tab": id }));
-    }
-
-    pub(super) fn focus_address_bar(&self, window: WindowId, search: bool) {
-        self.focus_chrome(window);
-        self.ui_event(window, json!({ "type": "focusAddress", "search": search }));
     }
 
     fn close_other_tabs(self: &Rc<Self>, id: TabId, only_right: bool) {

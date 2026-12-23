@@ -10,7 +10,6 @@ use super::{events::PendingPopup, host::HostWindow, Engine, WindowId};
 use crate::{log_error, log_info};
 
 pub(super) struct View {
-    pub tab: TabId,
     pub window: WindowId,
     pub host: HostWindow,
     pub controller: Option<ICoreWebView2Controller>,
@@ -33,8 +32,6 @@ pub(super) struct View {
     pub committed: bool,
     /// Find-in-page events are already subscribed.
     pub find_subscribed: bool,
-    /// Zoom changes made by XIRO itself are not "user" changes.
-    pub zoom_applied: Option<f64>,
 }
 
 impl Drop for View {
@@ -78,7 +75,6 @@ impl Engine {
         };
         let navigate = (popup.is_none()).then_some(url);
         let view = View {
-            tab: id,
             window,
             host,
             controller: None,
@@ -94,7 +90,6 @@ impl Engine {
             suspended: false,
             committed: false,
             find_subscribed: false,
-            zoom_applied: None,
         };
         self.state.borrow_mut().views.insert(id, view);
         self.update_tab(id, |t| t.asleep = false);

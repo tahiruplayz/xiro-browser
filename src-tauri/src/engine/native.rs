@@ -4,15 +4,15 @@
 use std::{os::windows::process::CommandExt, path::PathBuf};
 
 use windows::{
-    core::{w, HSTRING, PCWSTR, PWSTR},
+    core::{w, IUnknown, IUnknown_Vtbl, Interface, HRESULT, HSTRING, PCWSTR, PWSTR},
     Win32::{
         Foundation::HWND,
         System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER},
         UI::{
             Shell::{
-                Common::COMDLG_FILTERSPEC, FOLDERID_Downloads, FileOpenDialog, FileSaveDialog, IFileOpenDialog,
-                IFileSaveDialog, IShellItem, SHCreateItemFromParsingName, SHGetKnownFolderPath, ShellExecuteW,
-                FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, KF_FLAG_DEFAULT, SIGDN_FILESYSPATH,
+                FOLDERID_Downloads, FileOpenDialog, FileSaveDialog, IFileOpenDialog, IFileSaveDialog, IShellItem,
+                SHCreateItemFromParsingName, SHGetKnownFolderPath, ShellExecuteW, FOS_FORCEFILESYSTEM,
+                FOS_PICKFOLDERS, KF_FLAG_DEFAULT, SIGDN_FILESYSPATH,
             },
             WindowsAndMessaging::SW_SHOWNORMAL,
         },
@@ -86,17 +86,39 @@ pub fn pick_folder(owner: Option<HWND>) -> Option<PathBuf> {
     }
 }
 
-const HTML_FILTER: [COMDLG_FILTERSPEC; 2] = [
-    COMDLG_FILTERSPEC { pszName: w!("Bookmark files"), pszSpec: w!("*.html;*.htm") },
-    COMDLG_FILTERSPEC { pszName: w!("All files"), pszSpec: w!("*.*") },
-];
+/// `COMDLG_FILTERSPEC`.
+#[repr(C)]
+struct FileFilter {
+    name: PCWSTR,
+    pattern: PCWSTR,
+}
+
+/// The first two methods of `IFileDialog`, enough to set the file types
+/// without the large `Win32_UI_Shell_Common` bindings.
+#[allow(non_snake_case)]
+mod com {
+    use super::{FileFilter, IUnknown, IUnknown_Vtbl, HRESULT, HWND};
+
+    #[windows::core::interface("42f85136-db7e-439c-85f1-e4075d135fc8")]
+    pub unsafe trait IFileTypes: IUnknown {
+        pub unsafe fn Show(&self, owner: HWND) -> HRESULT;
+        pub unsafe fn SetFileTypes(&self, count: u32, filters: *const FileFilter) -> HRESULT;
+    }
+}
+use com::IFileTypes;
 
 /// Picks an existing bookmark file.
 pub fn pick_bookmark_file(owner: Option<HWND>) -> Option<PathBuf> {
     // SAFETY: as above; the filter strings are static.
     unsafe {
         let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
-        dialog.SetFileTypes(&HTML_FILTER).ok()?;
+        let filters = [
+            FileFilter { name: w!("Bookmark files"), pattern: w!("*.html;*.htm") },
+            FileFilter { name: w!("All files"), pattern: w!("*.*") },
+        ];
+        if let Ok(types) = dialog.cast::<IFileTypes>() {
+            let _ = types.SetFileTypes(filters.len() as u32, filters.as_ptr());
+        }
         dialog.Show(owner).ok()?;
         result_path(dialog.GetResult())
     }

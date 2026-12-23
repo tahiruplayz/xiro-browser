@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
+use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows::core::Interface;
 use xiro_core::{
     permissions::{origin_of, PermissionKind},

@@ -13,10 +13,10 @@ use std::{
 };
 
 use tauri::{
-    webview::NewWindowResponse,
+    webview::{NewWindowResponse, PlatformWebview},
     window::Color,
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, PlatformWebview, Theme, Url, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
 };
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::{
@@ -158,7 +158,7 @@ fn read_bounds(hwnd: HWND) -> Option<Bounds> {
     // SAFETY: reading window geometry.
     unsafe { GetWindowRect(hwnd, &mut outer) }.ok()?;
     let client = host::client_rect(hwnd);
-    (client.right > 0 && client.bottom > 0).then(|| Bounds {
+    (client.right > 0 && client.bottom > 0).then_some(Bounds {
         x: outer.left,
         y: outer.top,
         width: client.right as u32,

@@ -7,6 +7,7 @@ use std::{
 };
 
 use serde_json::{json, Value};
+use std::result::Result;
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::core::HSTRING;
 use xiro_core::{
@@ -475,7 +476,7 @@ impl Engine {
                 None => records.push((record, can_change)),
             }
         }
-        records.sort_by(|a, b| b.0.started.cmp(&a.0.started));
+        records.sort_by_key(|a| std::cmp::Reverse(a.0.started));
         records
     }
 

@@ -40,7 +40,7 @@ use std::{
 };
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use windows::Win32::Foundation::HWND;
 use xiro_core::{
@@ -450,6 +450,11 @@ impl Engine {
 
     pub fn window_of(&self, tab: TabId) -> Option<WindowId> {
         self.state.borrow().window_of(tab)
+    }
+
+    /// Changes when the browser process is replaced after a crash.
+    fn generation(&self) -> u32 {
+        self.state.borrow().generation
     }
 
     pub fn status(&self) -> EngineStatus {
