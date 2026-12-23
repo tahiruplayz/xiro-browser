@@ -1,7 +1,7 @@
 # XIRO Browser: Windows test procedure
 
 All results so far come from Wine. This procedure turns them into Windows
-results. Allow about 45 minutes.
+results.
 
 ## 0. Setup
 
