@@ -60,6 +60,7 @@ content covering the toolbar.
       History, Bookmarks and Settings.
 - [ ] Open the menu, downloads popup, site information and address suggestions,
       including while a download is running.
+- [ ] No black line along the top edge of the window, in either theme.
 - [ ] `F11` in and out, and full screen from a video: no strip along any edge.
 - [ ] Minimise and restore, maximise and restore, drag-resize quickly.
 - [ ] Display scale 150 %, and a second monitor with another scale.

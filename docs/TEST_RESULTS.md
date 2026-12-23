@@ -55,8 +55,8 @@ suggestions popup; zoom message; `F11` and page-requested full screen, then
 `Escape`; `Ctrl+P` preview with "Save as PDF"; `Ctrl+D`; bookmark delete, HTML
 export and import; clear browsing data; certificate error ("Not secure");
 unreachable host; shortcuts after cancelling a file dialog; all processes exit
-after the last window closes. Context menu and 404 page were checked on an
-earlier build.
+after the last window closes; context menu; 404 page. Many of these were done on
+builds from before the last fixes.
 
 ## Defects found by hand and fixed in the last round
 
@@ -67,7 +67,7 @@ earlier build.
 | Window title did not follow the tab | It was never set | Yes |
 | Shortcuts stopped working after a file dialog or `Alt+Tab` | Keyboard focus stayed on the window; it is now passed on | Likely |
 | A strip along the top of full-screen pages | Tauri's resize strip; the window is now not resizable while full screen | Likely |
-| Window edge and loading tabs dark in the light theme | Background colours did not follow the theme | Likely |
+| Loading tabs showed dark in the light theme | Background colours did not follow the theme | Likely |
 | Toolbar went blank after selecting a tab that had not loaded | Caused by the new window title; the window is now repainted after it | Probably not |
 
 The self-test now checks the clear-data, padlock, title and focus fixes.

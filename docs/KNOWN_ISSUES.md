@@ -26,9 +26,12 @@
 
 These are probably due to how Wine draws windows (inference):
 
+- The top 4 pixels of the window are often black (visible in the screenshots).
+  That is where Tauri's invisible resize border lies, and it paints nothing.
+  Setting the window's background colour did not cure it.
 - After `F11` the page can take up to about 20 seconds to repaint at full width.
 - Earlier builds occasionally showed black strips after a pop-up message, an XIRO
   page still displaying the previous web page, and a downloads popup with only its
-  heading. None came back on the final build in one or two attempts each.
+  heading. None came back after the last fix, in one or two attempts each.
 
 If any of these appear on Windows, treat them as real bugs.
