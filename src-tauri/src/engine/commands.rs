@@ -67,6 +67,10 @@ impl Engine {
             C::CloseTabsToRight { id } => self.close_other_tabs(id, true),
             C::ActivateTab { id } => {
                 self.activate_tab(id);
+                // An open tab picked from the suggestions can be in another window.
+                if let Some(other) = self.window_of(id).filter(|&other| other != window) {
+                    self.focus_window(other);
+                }
             }
             C::CycleTab { forward } => self.cycle_tab(window, forward),
             C::DuplicateTab { id } => self.duplicate_tab(id),

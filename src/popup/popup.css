@@ -1,0 +1,283 @@
+html.popup-view,
+.popup-view body,
+.popup-view #root {
+  background: var(--surface);
+}
+
+.popup {
+  height: 100%;
+  overflow: hidden auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* Its natural size decides the size of the popup. */
+.popup-inner {
+  width: max-content;
+}
+
+.menu {
+  width: 308px;
+  padding: 6px;
+  outline: none;
+}
+
+.menu-item,
+.zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+
+.menu-item:disabled {
+  opacity: 0.4;
+}
+
+.menu-item.danger {
+  color: var(--accent);
+}
+
+.menu-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  flex: none;
+  color: var(--muted);
+}
+
+.menu-label {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.shortcut {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.separator {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--border);
+}
+
+.menu-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+}
+
+.menu-header span {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: normal;
+}
+
+.zoom-row {
+  gap: 4px;
+}
+
+.zoom-row .menu-label {
+  margin-left: 6px;
+}
+
+.zoom-value {
+  min-width: 48px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-value:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.suggestions {
+  padding: 6px;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+
+.suggestion:hover {
+  background: var(--hover);
+}
+
+.suggestion[aria-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.suggestion-title {
+  flex: 0 1 auto;
+  max-width: 60%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+.suggestion-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  padding: 12px;
+  gap: 8px;
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.panel .separator {
+  margin: 2px 0;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.field .text-input {
+  color: var(--text);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.actions .spacer {
+  flex: 1;
+}
+
+.popup .hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: normal;
+}
+
+.group-editor {
+  width: 250px;
+}
+
+.group-editor .colors {
+  display: flex;
+  justify-content: space-between;
+}
+
+.group-editor .colors button {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  outline: 2px solid transparent;
+}
+
+.group-editor .colors button[aria-checked="true"] {
+  outline-color: var(--text);
+}
+
+.downloads-popup {
+  width: 360px;
+  gap: 2px;
+}
+
+.downloads-popup h2 {
+  padding: 0 6px 6px;
+}
+
+.downloads-popup > .hint {
+  padding: 4px 6px 8px;
+}
+
+.security {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.security div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.security span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.security.secure .icon {
+  color: var(--ok);
+}
+
+.security.insecure .icon,
+.security.insecure strong {
+  color: var(--warn);
+}
+
+.permission {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.permission .text-input {
+  height: 28px;
+}
+
+.toast-text {
+  max-width: 420px;
+  padding: 10px 16px;
+  white-space: normal;
+}

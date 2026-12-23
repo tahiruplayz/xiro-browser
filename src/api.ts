@@ -1,52 +1,25 @@
-// Typed wrapper around the commands exposed in src-tauri/src/commands.rs.
-// Only the trusted chrome WebView can call these; web content has no IPC.
+// IPC with the engine. Only XIRO's own UI can use it; web pages have none.
+
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import type { Command, Query, QueryResults } from "./types";
 
-export type TabStatus =
-  | { kind: "ok" }
-  | { kind: "error"; code: string }
-  | { kind: "crashed"; reason: string };
-
-export interface Tab {
-  id: number;
-  url: string;
-  title: string;
-  loading: boolean;
-  canGoBack: boolean;
-  canGoForward: boolean;
-  status: TabStatus;
-  private: boolean;
-  opener: number | null;
-  blockedPopups: number;
+export function command<T = null>(command: Command): Promise<T> {
+  return invoke<T>("browser_command", { command });
 }
 
-export type EngineStatus =
-  | { state: "starting" }
-  | { state: "ready"; runtimeVersion: string }
-  | { state: "failed"; message: string };
-
-export interface Snapshot {
-  engine: EngineStatus;
-  tabs: Tab[];
-  active: number | null;
+export function query<Q extends Query>(query: Q): Promise<QueryResults[Q["type"]]> {
+  return invoke<QueryResults[Q["type"]]>("browser_query", { query });
 }
 
-export const api = {
-  getState: () => invoke<Snapshot>("get_state"),
-  newTab: (url?: string) => invoke<number>("new_tab", { url: url ?? null }),
-  closeTab: (id: number) => invoke<void>("close_tab", { id }),
-  activateTab: (id: number) => invoke<void>("activate_tab", { id }),
-  cycleTab: (forward: boolean) => invoke<void>("cycle_tab", { forward }),
-  navigate: (id: number, input: string) => invoke<void>("navigate", { id, input }),
-  goBack: (id: number) => invoke<void>("go_back", { id }),
-  goForward: (id: number) => invoke<void>("go_forward", { id }),
-  reload: (id: number) => invoke<void>("reload", { id }),
-  stop: (id: number) => invoke<void>("stop", { id }),
-  focusContent: () => invoke<void>("focus_content"),
-  setChromeHeight: (height: number) => invoke<void>("set_chrome_height", { height }),
-  onState: (cb: (s: Snapshot) => void): Promise<UnlistenFn> =>
-    listen<Snapshot>("browser://state", (e) => cb(e.payload)),
-  onFocusAddress: (cb: () => void): Promise<UnlistenFn> =>
-    listen("browser://focus-address", () => cb()),
-};
+/** Events sent to this WebView only (the engine addresses them by label). */
+export function listen<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
+  return getCurrentWebview().listen<T>(event, (e) => handler(e.payload));
+}
+
+export const webviewLabel: string = getCurrentWebview().label;
+
+/** Runs a command and ignores a failure after logging it. */
+export function run(c: Command): void {
+  command(c).catch((e) => console.error(c.type, e));
+}

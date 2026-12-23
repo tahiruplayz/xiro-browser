@@ -1,0 +1,142 @@
+.page-column.settings {
+  max-width: 760px;
+}
+
+.page-column.settings > h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+
+.settings-group h2 {
+  margin: 14px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.settings-group .card {
+  padding: 4px 0;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  padding: 8px 16px;
+}
+
+.setting + .setting {
+  border-top: 1px solid var(--border);
+}
+
+.setting.block {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.setting.block .button {
+  align-self: flex-start;
+}
+
+.setting.checkbox {
+  gap: 12px;
+  min-height: 40px;
+  padding-block: 6px;
+}
+
+.setting.checkbox input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.setting-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.setting-text small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.setting select.text-input {
+  min-width: 180px;
+}
+
+.text-input.wide {
+  width: 280px;
+}
+
+textarea.text-input {
+  height: auto;
+  padding: 8px 10px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.row-actions select.text-input {
+  min-width: 100px;
+}
+
+.setting .colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setting .colors button {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  outline: 2px solid transparent;
+}
+
+.setting .colors button[aria-checked="true"] {
+  outline-color: var(--text);
+}
+
+.profile-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+kbd {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--field);
+  font: 11.5px "Segoe UI", system-ui, sans-serif;
+  color: var(--muted);
+}
+
+.about-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.about-brand h2 {
+  margin: 0;
+}
+
+.about-brand p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
