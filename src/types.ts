@@ -421,7 +421,7 @@ export interface FolderOption {
   label: string;
 }
 
-export type OverlayContent = { private: boolean } & (
+export type OverlayContent = { private: boolean; theme: WindowTheme } & (
   | { kind: "menu"; items: MenuItem[]; width?: number }
   | { kind: "suggestions"; items: Suggestion[]; selected: number; width: number; tab: TabId }
   | {

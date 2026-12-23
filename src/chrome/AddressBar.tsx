@@ -41,6 +41,8 @@ export function AddressBar({ ref, snapshot, tab, overlay, onBookmark }: Props) {
   const sequence = useRef(0);
   const focusedRef = useRef(false);
   const selectOnMouseUp = useRef(false);
+  const pressing = useRef(false);
+  const focusedAt = useRef(0);
   const blurTimer = useRef(0);
 
   const url = addressText(tab);
@@ -209,6 +211,8 @@ export function AddressBar({ ref, snapshot, tab, overlay, onBookmark }: Props) {
       <Logo size={15} />
     ) : security === "secure" ? (
       <Icon name="lock" size={14} />
+    ) : security === "local" ? (
+      <Icon name="info" size={14} />
     ) : security === "insecure" ? (
       <Icon name="warning" size={14} />
     ) : (
@@ -240,8 +244,10 @@ export function AddressBar({ ref, snapshot, tab, overlay, onBookmark }: Props) {
           onFocus={(e) => {
             window.clearTimeout(blurTimer.current);
             focusedRef.current = true;
+            focusedAt.current = performance.now();
             setFocused(true);
-            e.currentTarget.select();
+            // A mouse press places the caret after this: select on release.
+            if (!pressing.current) e.currentTarget.select();
           }}
           onBlur={() => {
             focusedRef.current = false;
@@ -251,8 +257,17 @@ export function AddressBar({ ref, snapshot, tab, overlay, onBookmark }: Props) {
               if (!focusedRef.current) overlay.hide("suggest");
             }, 250);
           }}
-          onMouseDown={() => {
-            selectOnMouseUp.current = !focusedRef.current;
+          onMouseDown={(e) => {
+            pressing.current = true;
+            window.addEventListener("mouseup", () => (pressing.current = false), { once: true });
+            // A click back from the page focuses the input before `mousedown`.
+            selectOnMouseUp.current = !focusedRef.current || performance.now() - focusedAt.current < 200;
+            // A press inside a selection (even one kept while unfocused) only
+            // places the caret after `mouseup`, undoing `select()`: clear it.
+            if (selectOnMouseUp.current) {
+              if (focusedRef.current) e.currentTarget.setSelectionRange(0, 0);
+              else window.getSelection()?.removeAllRanges();
+            }
           }}
           onMouseUp={(e) => {
             const element = e.currentTarget;

@@ -14,7 +14,7 @@ use xiro_core::{
     downloads::{is_dangerous, unique_path},
     protocol::DownloadAction,
     store::{DownloadRecord, DownloadState},
-    tabs::TabId,
+    tabs::{TabId, TabStatus},
 };
 
 use super::{dispatcher, events::string_from, native, now_ms, tabs::OpenTab, DownloadSummary, Engine, WindowId, NEW_TAB};
@@ -76,7 +76,9 @@ impl Engine {
         let suggested = PathBuf::from(string_from(|p| unsafe { args.ResultFilePath(p) })?);
         let settings = self.stores.get(&profile).settings.borrow().clone();
         let dir = if settings.download_dir.is_empty() {
-            suggested.parent().map(Path::to_path_buf).or_else(native::downloads_folder).unwrap_or_default()
+            // WebView2 suggests the folder used last, even after the setting
+            // went back to the default.
+            native::downloads_folder().or_else(|| suggested.parent().map(Path::to_path_buf)).unwrap_or_default()
         } else {
             PathBuf::from(&settings.download_dir)
         };
@@ -104,6 +106,11 @@ impl Engine {
         };
         let id = self.add_download(tab, profile, private, record, operation.clone());
         self.subscribe_download(id, &operation)?;
+        // The navigation that turned into this download ends as "aborted";
+        // that is not a failed load.
+        if let Some(view) = self.state.borrow_mut().views.get_mut(&tab) {
+            view.stopped_navigation = Some(view.navigation_id);
+        }
 
         if settings.ask_download_location {
             // A dialog cannot run inside this event.
@@ -212,6 +219,7 @@ impl Engine {
                             t.url = url;
                             t.title = title;
                             t.loading = false;
+                            t.status = TabStatus::Ok;
                         });
                     }
                 }
@@ -225,7 +233,9 @@ impl Engine {
                 t.url = NEW_TAB.into();
                 t.title = "New Tab".into();
                 t.loading = false;
+                t.status = TabStatus::Ok;
             });
+            self.update_history_buttons(tab);
             if let Some(window) = self.window_of(tab) {
                 self.show_active(window);
             }

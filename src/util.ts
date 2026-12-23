@@ -1,4 +1,4 @@
-import type { Anchor, PermissionKind, Tab } from "./types";
+import type { Anchor, PermissionKind, Tab, WindowTheme } from "./types";
 
 export type InternalName = "newtab" | "history" | "bookmarks" | "downloads" | "settings";
 
@@ -26,7 +26,7 @@ export function isWeb(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
 
-function isLocal(host: string): boolean {
+export function isLocal(host: string): boolean {
   const name = host.replace(/:\d+$/, "");
   return name === "localhost" || name.endsWith(".localhost") || name === "127.0.0.1" || name === "[::1]";
 }
@@ -45,12 +45,18 @@ export function prettyUrl(url: string): { prefix: string; host: string; rest: st
   return { prefix: insecure ? "http://" : "", host: parsed.host, rest: rest === "/" ? "" : rest };
 }
 
-export function securityOf(url: string, status: Tab["status"]): "secure" | "insecure" | "internal" | "none" {
+export function securityOf(url: string, status: Tab["status"]): "secure" | "local" | "insecure" | "internal" | "none" {
   if (parseInternal(url)) return "internal";
   if (status.kind === "insecure") return "insecure";
   if (url.startsWith("https://")) return "secure";
-  if (url.startsWith("http://")) return isLocal(hostOf(url)) ? "secure" : "insecure";
+  if (url.startsWith("http://")) return isLocal(hostOf(url)) ? "local" : "insecure";
   return "none";
+}
+
+export function setTheme(theme: WindowTheme) {
+  const root = document.documentElement;
+  if (theme === "system") delete root.dataset.theme;
+  else root.dataset.theme = theme;
 }
 
 export function formatBytes(bytes: number): string {

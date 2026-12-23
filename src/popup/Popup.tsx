@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listen, query, run } from "../api";
 import type { OverlayContent } from "../types";
+import { setTheme } from "../util";
 import { BookmarkEditor } from "./BookmarkEditor";
 import { DownloadsPopup } from "./DownloadsPopup";
 import { GroupEditor } from "./GroupEditor";
@@ -37,7 +38,8 @@ export default function Popup() {
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("private", !!content?.private);
-  }, [content?.private]);
+    setTheme(content?.theme ?? "system");
+  }, [content?.private, content?.theme]);
 
   // Ask to be placed whenever new content is drawn, and when it grows.
   useLayoutEffect(() => {

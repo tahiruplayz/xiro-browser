@@ -16,6 +16,7 @@
 mod commands;
 mod context_menu;
 mod data;
+mod diagnostics;
 pub mod dispatcher;
 mod downloads;
 mod environment;
@@ -42,7 +43,10 @@ use std::{
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::{
+    Foundation::HWND,
+    System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED},
+};
 use xiro_core::{
     internal::InternalPage,
     profiles::Profile,
@@ -50,6 +54,7 @@ use xiro_core::{
     tabs::{Group, Tab, TabId, TabStrip},
 };
 
+pub use self::diagnostics::cdp;
 pub use self::tabs::OpenTab;
 pub use self::window::{WindowSpec, WindowTabs};
 use self::{data::ProfileStores, view::View, window::BuildTask};
@@ -381,6 +386,11 @@ pub fn shutdown() {
 impl Engine {
     /// Creates the engine and starts the (asynchronous) environment creation.
     pub fn start(app: AppHandle, config: EngineConfig) -> Result<Rc<Engine>, String> {
+        // WebView2 and the file dialogs need a single-threaded apartment, and
+        // no Tauri window (which would set one up) exists yet.
+        // SAFETY: first COM use on the UI thread; S_FALSE (already done) is fine.
+        let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        com.ok().map_err(|e| format!("cannot initialise COM: {e}"))?;
         dispatcher::install(&crate::instance::window_name(&config.data_dir));
         let stores = ProfileStores::open(&config.data_dir)?;
         let engine = Rc::new(Engine {
@@ -459,46 +469,6 @@ impl Engine {
 
     pub fn status(&self) -> EngineStatus {
         self.state.borrow().status.clone()
-    }
-
-    /// The primary window's state.
-    pub fn snapshot(&self) -> Snapshot {
-        self.primary_window()
-            .and_then(|id| self.snapshot_of(id))
-            .unwrap_or_else(|| self.empty_snapshot())
-    }
-
-    fn empty_snapshot(&self) -> Snapshot {
-        let s = self.state.borrow();
-        let profile = self.stores.registry().profiles.first().cloned().expect("one profile");
-        Snapshot {
-            engine: s.status.clone(),
-            window: WindowInfo {
-                id: 0,
-                private: false,
-                profile,
-                profile_count: 1,
-                maximized: false,
-                fullscreen: false,
-                settings: UiSettings {
-                    show_home_button: true,
-                    show_bookmarks_bar: false,
-                    window_buttons_left: true,
-                    search_engine_name: String::new(),
-                    reduce_motion: false,
-                    homepage: String::new(),
-                    color_scheme: ColorScheme::System,
-                },
-            },
-            tabs: Vec::new(),
-            groups: Vec::new(),
-            active: None,
-            bookmarked: false,
-            find: None,
-            prompt: None,
-            downloads: DownloadSummary::default(),
-            versions: s.versions,
-        }
     }
 
     pub fn snapshot_of(&self, id: WindowId) -> Option<Snapshot> {
@@ -632,12 +602,6 @@ impl Engine {
         self.state.borrow().tab(tab).and_then(|t| InternalPage::parse(&t.url))
     }
 
-    pub fn focus_content(&self) {
-        if let Some(window) = self.primary_window() {
-            self.focus_window_content(window);
-        }
-    }
-
     fn focus_window_content(&self, window: WindowId) {
         let target = {
             let s = self.state.borrow();
@@ -746,21 +710,6 @@ impl Engine {
 
     pub fn recovery_count(&self) -> u32 {
         self.state.borrow().total_recoveries
-    }
-
-    /// Child windows of the primary window, top first: `(handle, class, style)`.
-    pub fn window_stack(&self) -> Vec<(isize, String, u32)> {
-        self.primary_hwnd().map(host::stacking).unwrap_or_default()
-    }
-
-    /// Live tab host windows under the primary window.
-    pub fn host_window_count(&self) -> usize {
-        self.primary_hwnd().map(host::count_children).unwrap_or(0)
-    }
-
-    pub fn primary_hwnd(&self) -> Option<HWND> {
-        let s = self.state.borrow();
-        s.primary().and_then(|w| s.windows.get(&w)).and_then(|w| w.hwnd)
     }
 
     pub fn view_count(&self) -> usize {

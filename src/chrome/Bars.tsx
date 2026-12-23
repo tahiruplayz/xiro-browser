@@ -166,10 +166,10 @@ export function FindBar({ tab, snapshot, initial, focusKey, onText, onClose }: F
         {!text || !info ? "" : info.matches === 0 ? "No matches" : `${info.active} of ${info.matches}`}
       </span>
       <button className="icon-button small" aria-label="Previous match" title="Previous (Shift+Enter)" onClick={() => next(false)}>
-        <Icon name="chevronDown" size={14} />
+        <Icon name="chevronUp" size={14} />
       </button>
       <button className="icon-button small" aria-label="Next match" title="Next (Enter)" onClick={() => next(true)}>
-        <Icon name="chevronRight" size={14} />
+        <Icon name="chevronDown" size={14} />
       </button>
       <label className="check-label">
         <input

@@ -15,7 +15,7 @@ use std::{
 use tauri::{
     webview::{NewWindowResponse, PlatformWebview},
     window::Color,
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent,
 };
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
@@ -109,14 +109,6 @@ pub(super) fn background(dark: bool) -> Color {
     }
 }
 
-fn theme(scheme: ColorScheme) -> Option<Theme> {
-    match scheme {
-        ColorScheme::System => None,
-        ColorScheme::Light => Some(Theme::Light),
-        ColorScheme::Dark => Some(Theme::Dark),
-    }
-}
-
 /// Creates the frameless window and its UI WebView, hidden.
 fn build_chrome_window(
     app: &AppHandle,
@@ -132,7 +124,8 @@ fn build_chrome_window(
         .center()
         .decorations(false)
         .visible(false)
-        .theme(if private { Some(Theme::Dark) } else { theme(scheme) })
+        // No native theme: WebView2 keeps it per browser profile, which all UI
+        // WebViews share. The UI draws each window's colours itself.
         .background_color(background(private || scheme != ColorScheme::Light))
         .on_navigation(is_app_url)
         .on_new_window(|_, _| NewWindowResponse::Deny)
@@ -969,17 +962,6 @@ impl Engine {
         };
         if let Some(w) = self.app.get_window(&window.label()) {
             let _ = w.set_title(&title);
-        }
-    }
-
-    pub(super) fn apply_theme(&self, profile: &str) {
-        let scheme = self.stores.get(profile).settings.borrow().color_scheme;
-        let windows: Vec<WindowId> =
-            self.state.borrow().windows.values().filter(|w| w.profile == profile && !w.private).map(|w| w.id).collect();
-        for id in windows {
-            if let Some(w) = self.app.get_window(&id.label()) {
-                let _ = w.set_theme(theme(scheme));
-            }
         }
     }
 

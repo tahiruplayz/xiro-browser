@@ -44,12 +44,6 @@ pub struct OpenTab {
     pub typed: bool,
 }
 
-impl OpenTab {
-    pub fn url(url: impl Into<String>) -> Self {
-        OpenTab { url: Some(url.into()), ..Default::default() }
-    }
-}
-
 impl Engine {
     pub fn open_tab(self: &Rc<Self>, open: OpenTab) -> TabId {
         let window = open.window.or_else(|| self.primary_window());
@@ -449,13 +443,15 @@ impl Engine {
         let has_content = self.state.borrow().views.get(&id).is_some_and(|v| v.committed);
         let (position, drop_view) = {
             let mut s = self.state.borrow_mut();
+            // Closing a WebView would cancel its downloads.
+            let downloading = s.downloads.iter().any(|d| d.tab == id && d.is_active());
             let extra = s.extras.entry(id).or_default();
             match extra.showing {
                 Showing::Web if has_content => (Showing::After, false),
                 Showing::Web => {
                     extra.before = None;
                     extra.after = None;
-                    (Showing::Web, true)
+                    (Showing::Web, !downloading)
                 }
                 other => (other, false),
             }
@@ -513,8 +509,9 @@ impl Engine {
             let mut s = self.state.borrow_mut();
             let current = s.tab(id).ok_or("no such tab")?.url.clone();
             let has_view = s.views.contains_key(&id);
+            let committed = s.views.get(&id).is_some_and(|v| v.committed);
             let extra = s.extras.entry(id).or_default();
-            if !has_view && InternalPage::parse(&current).is_some() {
+            if !committed && InternalPage::parse(&current).is_some() {
                 extra.before = Some(current);
             }
             if extra.showing == Showing::After || !has_view {

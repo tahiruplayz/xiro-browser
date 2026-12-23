@@ -642,11 +642,8 @@ impl Engine {
         let mut next: Settings = data.settings.borrow().clone();
         next.apply_patch(patch)?;
         data.store.save_settings(&next).map_err(text)?;
-        let previous = data.settings.replace(next.clone());
+        data.settings.replace(next.clone());
         self.reapply_settings(profile);
-        if previous.color_scheme != next.color_scheme {
-            self.apply_theme(profile);
-        }
         self.bump(|v| v.settings += 1);
         Ok(())
     }

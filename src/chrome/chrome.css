@@ -362,6 +362,12 @@
   color: transparent;
 }
 
+/* Without this, an unfocused selection shows through the formatted address. */
+.address input.ghost::selection {
+  background: transparent;
+  color: transparent;
+}
+
 .address input::placeholder {
   color: var(--muted);
 }

@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { run } from "../api";
 import type { Anchor, OverlayContent } from "../types";
 
-type Body = OverlayContent extends infer C ? (C extends OverlayContent ? Omit<C, "private"> : never) : never;
+type Body = OverlayContent extends infer C ? (C extends OverlayContent ? Omit<C, "private" | "theme"> : never) : never;
 
 export interface OverlayOptions {
   focus?: boolean;
@@ -30,14 +30,16 @@ export interface OverlayController {
 
 const TOAST_MS = 3500;
 
-export function useOverlay(isPrivate: () => boolean): OverlayController {
+export type Appearance = Pick<OverlayContent, "private" | "theme">;
+
+export function useOverlay(appearance: () => Appearance): OverlayController {
   const current = useRef<{ key: string; anchor: Anchor; options: OverlayOptions } | null>(null);
   const blurred = useRef<{ key: string; at: number } | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef(0);
   const recent = useRef<Anchor | null>(null);
-  const privateRef = useRef(isPrivate);
-  privateRef.current = isPrivate;
+  const appearanceRef = useRef(appearance);
+  appearanceRef.current = appearance;
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const controller = useMemo(() => {
@@ -47,7 +49,7 @@ export function useOverlay(isPrivate: () => boolean): OverlayController {
       run({
         type: "showOverlay",
         anchor: open.anchor,
-        content: { ...body, private: privateRef.current() } as OverlayContent,
+        content: { ...body, ...appearanceRef.current() } as OverlayContent,
         focus: open.options.focus ?? false,
         align: open.options.align ?? "left",
       });

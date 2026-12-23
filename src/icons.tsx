@@ -29,6 +29,7 @@ const PATHS = {
   shield: <path d="M12 3.5 19 6v5.5c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z" />,
   chevronRight: <path d="m10 6 6 6-6 6" />,
   chevronDown: <path d="m6 10 6 6 6-6" />,
+  chevronUp: <path d="m6 14 6-6 6 6" />,
   chevronsRight: <path d="m7 6 6 6-6 6M13 6l6 6-6 6" />,
   external: <path d="M14 4h6v6m0-6-9 9M10 5H5v14h14v-5" />,
   trash: <path d="M5 7h14M10 4h4m-7 3 1 13h8l1-13M10 11v5m4-5v5" />,

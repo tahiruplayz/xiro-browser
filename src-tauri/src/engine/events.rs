@@ -614,7 +614,13 @@ fn on_navigation_completed(
         let _ = unsafe { args2.HttpStatusCode(&mut http_status) };
     }
     let failed = !success && http_status == 0 && status != COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED && !stopped;
-    if failed {
+    // An unknown name or being offline would fail the same way over HTTP, so
+    // those show the browser's error instead of the insecure-site warning.
+    let http_would_help = !matches!(
+        status,
+        COREWEBVIEW2_WEB_ERROR_STATUS_HOST_NAME_NOT_RESOLVED | COREWEBVIEW2_WEB_ERROR_STATUS_DISCONNECTED
+    );
+    if failed && http_would_help {
         if let Some(original) = upgraded_from {
             engine.show_insecure(id, original);
             return Ok(());

@@ -74,19 +74,30 @@ fn setup(app: &AppHandle, options: Options) -> Result<(), Box<dyn std::error::Er
     logging::open(&data_root.join("xiro.log"));
     log_info!("XIRO {} starting", env!("CARGO_PKG_VERSION"));
 
+    let mut browser_args = options.browser_args.clone();
+    if options.self_test.is_some() {
+        // The self-test serves `*.xirotest` from its loopback server.
+        browser_args.push_str(" --host-resolver-rules=\"MAP *.xirotest 127.0.0.1\"");
+    }
     let engine = Engine::start(
         app.clone(),
         engine::EngineConfig {
             data_dir: data_dir.clone(),
             runtime_dir: options.runtime_dir.clone(),
-            additional_browser_args: options.browser_args.clone(),
+            additional_browser_args: browser_args,
             close_window_with_last_tab: options.self_test.is_none(),
         },
     )?;
 
     match options.self_test {
         Some(mode) => {
-            engine.new_window(engine::WindowSpec::default());
+            // Verifying persistence starts like a normal launch, restoring tabs.
+            match mode {
+                cli::SelfTest::All => {
+                    engine.new_window(engine::WindowSpec::default());
+                }
+                cli::SelfTest::PersistVerify => engine.open_startup(Vec::new()),
+            }
             let report_dir = options.report_dir.clone().unwrap_or_else(|| data_root.join("selftest-report"));
             selftest::spawn(app.clone(), mode, report_dir);
         }

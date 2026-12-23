@@ -12,7 +12,7 @@ import { Settings } from "../pages/settings/Settings";
 import { Crashed, EngineState, Insecure } from "../pages/StatusPages";
 import { useQuery } from "../pages/useQuery";
 import type { BookmarkNode, FolderOption, Group, OverlayEvent, Snapshot, Tab, TabId, UiEvent } from "../types";
-import { parseInternal, rectOf } from "../util";
+import { parseInternal, rectOf, setTheme } from "../util";
 import type { AddressHandle } from "./AddressBar";
 import { BookmarksBar, FindBar, PermissionBar } from "./Bars";
 import { folderMenu, mainMenu, openPage } from "./menus";
@@ -49,7 +49,10 @@ export default function App() {
   const chrome = useRef<HTMLDivElement>(null);
   const latest = useRef<Snapshot | null>(null);
   latest.current = snapshot;
-  const overlay = useOverlay(() => !!latest.current?.window.private);
+  const overlay = useOverlay(() => ({
+    private: !!latest.current?.window.private,
+    theme: latest.current?.window.settings.colorScheme ?? "system",
+  }));
 
   const tab: Tab | undefined = snapshot?.tabs.find((t) => t.id === snapshot.active);
   const settings = snapshot?.window.settings;
@@ -211,7 +214,13 @@ export default function App() {
     root.toggle("private", snapshot.window.private);
     root.toggle("fullscreen", snapshot.window.fullscreen);
     root.toggle("reduce-motion", snapshot.window.settings.reduceMotion);
-  }, [snapshot?.window.private, snapshot?.window.fullscreen, snapshot?.window.settings.reduceMotion]);
+    setTheme(snapshot.window.settings.colorScheme);
+  }, [
+    snapshot?.window.private,
+    snapshot?.window.fullscreen,
+    snapshot?.window.settings.reduceMotion,
+    snapshot?.window.settings.colorScheme,
+  ]);
 
   // Keep open popups in step with what they show.
   useEffect(() => {

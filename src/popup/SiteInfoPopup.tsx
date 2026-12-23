@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { command, query, run } from "../api";
 import { Icon } from "../icons";
 import type { Command, PermissionKind, SiteInfo, TabId } from "../types";
-import { PERMISSION_LABELS } from "../util";
+import { isLocal, PERMISSION_LABELS } from "../util";
 import { choose } from "./choose";
 
 export function SiteInfoPopup({ tab, version, more }: { tab: TabId; version: number; more: Command }) {
@@ -24,18 +24,27 @@ export function SiteInfoPopup({ tab, version, more }: { tab: TabId; version: num
       .catch((e) => console.error(e));
   };
 
+  // Plain HTTP to this computer never crosses a network.
+  const local = !info.secure && !!info.host && isLocal(info.host);
+  const [kind, icon, title, detail] = info.secure
+    ? (["secure", "lock", "Connection is secure", "Information you send to this site is encrypted."] as const)
+    : local
+      ? (["local", "info", "Local connection", "This page comes from your own computer."] as const)
+      : ([
+          "insecure",
+          "warning",
+          "Connection is not secure",
+          "Don't enter passwords or card details on this site.",
+        ] as const);
+
   return (
     <div className="panel site-info">
       <h2 className="selectable">{info.host ?? info.url}</h2>
-      <div className={`security ${info.secure ? "secure" : "insecure"}`}>
-        <Icon name={info.secure ? "lock" : "warning"} size={18} />
+      <div className={`security ${kind}`}>
+        <Icon name={icon} size={18} />
         <div>
-          <strong>{info.secure ? "Connection is secure" : "Connection is not secure"}</strong>
-          <span>
-            {info.secure
-              ? "Information you send to this site is encrypted."
-              : "Don't enter passwords or card details on this site."}
-          </span>
+          <strong>{title}</strong>
+          <span>{detail}</span>
         </div>
       </div>
       {info.private && <p className="hint">Private window: permissions and cookies are forgotten when it closes.</p>}
