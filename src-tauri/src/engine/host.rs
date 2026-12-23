@@ -10,7 +10,8 @@ use windows::{
     Win32::{
         Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM},
         Graphics::Gdi::{
-            ClientToScreen, CreateRoundRectRgn, CreateSolidBrush, DeleteObject, FillRect, InvalidateRect, SetWindowRgn, HDC,
+            ClientToScreen, CreateRoundRectRgn, CreateSolidBrush, DeleteObject, FillRect, InvalidateRect, RedrawWindow,
+            SetWindowRgn, HDC, RDW_ALLCHILDREN, RDW_INVALIDATE,
         },
         System::LibraryLoader::GetModuleHandleW,
         UI::HiDpi::GetDpiForWindow,
@@ -57,6 +58,14 @@ pub(super) fn set_dark(hwnd: HWND, dark: bool) {
     unsafe {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, isize::from(dark));
         let _ = InvalidateRect(Some(hwnd), None, true);
+    }
+}
+
+/// Asks a window and everything in it to draw itself again.
+pub(super) fn repaint(hwnd: HWND) {
+    // SAFETY: only marks our own window as needing paint.
+    unsafe {
+        let _ = RedrawWindow(Some(hwnd), None, None, RDW_INVALIDATE | RDW_ALLCHILDREN);
     }
 }
 

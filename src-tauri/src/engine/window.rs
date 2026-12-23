@@ -463,6 +463,13 @@ impl Engine {
     /// Repaints what is behind a window's pages in its colours.
     pub(super) fn recolor(&self, window: WindowId) {
         let dark = self.is_dark(window);
+        // The window behind the WebViews, seen while resizing and before they
+        // paint. Changing the WebView's colour does not change it.
+        if let Some(native) = self.app.get_window(&window.label()) {
+            if let Err(e) = native.set_background_color(Some(background(dark))) {
+                log_error!("cannot set the window colour: {e}");
+            }
+        }
         // Not `get_webview_window`: it finds nothing once the popup is added.
         if let Some(chrome) = self.chrome_webview(window) {
             if let Err(e) = chrome.set_background_color(Some(background(dark))) {
@@ -1002,6 +1009,7 @@ impl Engine {
 
     /// The taskbar title follows the selected tab.
     pub(super) fn update_window_title(&self, window: WindowId) {
+        let hwnd = self.state.borrow().windows.get(&window).and_then(|w| w.hwnd);
         let title = {
             let mut s = self.state.borrow_mut();
             let Some(w) = s.windows.get_mut(&window) else { return };
@@ -1020,6 +1028,11 @@ impl Engine {
         };
         if let Some(w) = self.app.get_window(&window.label()) {
             let _ = w.set_title(&title);
+            // Under Wine, a new title while a tab was loading left the toolbar
+            // blank except for the parts that changed afterwards.
+            if let Some(hwnd) = hwnd {
+                host::repaint(hwnd);
+            }
         }
     }
 
