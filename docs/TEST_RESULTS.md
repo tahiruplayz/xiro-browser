@@ -1,79 +1,85 @@
-# XIRO Browser M1: test results
+# XIRO Browser: test results
 
-**These are Wine results, not Windows results.** WebView2 only exists for
+**These are Wine results, not Windows results.** WebView2 exists only for
 Windows; the tests ran it under Wine with the changes listed in
 [tools/wine/README.md](../tools/wine/README.md). Run the
 [Windows test procedure](WINDOWS_TEST_PROCEDURE.md) before relying on them.
 
-Date: 2026-12-22. Binary: `artifacts/xiro-browser.exe` (x64, cross-compiled with
-cargo-xwin, Rust 1.100.1). Host: Debian 13, Wine 10.0, 2 logical processors, 2 GB
-RAM, virtual display at 100 % scale. WebView2 Runtime 135.0.3179.98.
+Date: 2026-12-22. Source: commit `9484fb2`. Binaries, cross-compiled with
+cargo-xwin and Rust 1.100.1:
+
+| File | SHA-256 |
+|---|---|
+| `artifacts/xiro-browser.exe` | `c1fff698bbc2aaba985bdecd284c99f823a5409ee6e0f3571f5fc3e6ea5f9a9c` |
+| `artifacts/XIRO BROWSER_0.1.0_x64-setup.exe` | `bcec68f87967f0ee2a563408a538471bd257e81d32bbeea8a5822e75f47a726a` |
+
+Host: Debian 13, Wine 10.0, 2 logical processors, 2 GB RAM, virtual display at
+100 % scale. WebView2 Runtime 135.0.3179.98, without the Chromium sandbox or GPU.
 
 ## Summary
 
 | Check | Result |
 |---|---|
-| In-app self-test (21 cases, 30 create/close cycles) | **21 passed, 0 failed** |
-| Profile persistence after restart | **2 passed, 0 failed** |
-| `xiro-core` unit tests | **17 passed** |
+| In-app self-test of the shipped exe (33 cases, 237 checks, 30 create/close cycles) | **33 passed, 0 failed, 0 skipped** |
+| Restart test (tabs and profile data) | **2 passed, 0 failed** |
+| `xiro-core` unit tests | **57 passed** |
 | Clippy, `-D warnings`, Windows MSVC target and core | **clean** |
-| 16 tab switches by mouse, checking painting | **0 blank** (9 and 11 of 16 in two runs before the fix) |
+| Installer: silent install, start, silent uninstall | **worked**; user data kept |
 
-## What the self-test showed
+## Self-test cases (all passed)
 
-- Separate controllers and native windows per tab; different sites in different
-  renderer processes.
-- Switching tabs keeps each page's JavaScript state, form input, scroll and
-  history; hidden tabs keep running (throttled).
-- Cookies and storage are shared between normal tabs and isolated for private
-  tabs; private data is gone after the last private tab closes.
-- `window.open` and `target=_blank` open tabs; popups without a user gesture are
-  blocked.
-- Web content has no IPC or host objects, and cannot open `file:` or app origins.
-- Shortcuts work with focus inside a page; the React toolbar drives the engine.
-- A crashed renderer is contained; after a browser process crash, tabs return in
-  the same order with the same active tab. The persistent cookie survived, the
-  session cookie did not.
-- `example.com` and `wikipedia.org` load.
+- **Engine:** start-up; independent WebViews; separate renderer per site; tab
+  switching keeps page state; per-tab history; shared cookies and storage;
+  redirects, errors, reload and stop.
+- **Security:** no access to local files or app origins; no IPC or host objects
+  for pages; user-gesture popups open as tabs, others are blocked; HTTPS-only
+  mode.
+- **Features:** keyboard shortcuts inside a page; interface drives the engine;
+  XIRO pages in tab history; duplicate, pin, mute, groups, closed tabs, moving
+  tabs; private windows; bookmarks; history and suggestions; find; per-site zoom;
+  downloads; permission prompts; settings; separate profiles and clearing their
+  data; memory saver.
+- **Robustness:** closing a tab releases it; no leak over 30 create/close cycles;
+  renderer and browser-process crash recovery.
+- **Real websites:** `example.com` and `wikipedia.org` loaded.
 
-By real mouse and keyboard input, outside the self-test: tab click, `Ctrl+T`,
-typing an address and the close button.
+The self-test does **not** cover full screen, printing, bookmark import/export or
+the light/dark backgrounds; those were only checked by hand.
 
-## Resource figures (Wine; not representative of Windows)
+## Checked by hand (mouse and keyboard input)
 
-| Measure | Value |
-|---|---|
-| Processes across 30 create/close cycles | 6 → 6 |
-| Host private memory trend | +8 KB per cycle (limit 256) |
-| Host + WebView2 private memory trend | +120 KB per cycle (limit 1024) |
-| Closing a tab | renderer exits; 7 → 6 processes; WebView2 468 → 412 MiB |
-| Host process private memory | about 35 MiB |
+Address bar selects all on click and is focused in new windows; tab close button
+and drag to reorder; `target=_blank` link; find bar with its arrows; downloads
+popup and page; bookmarks, history and settings pages; light and dark themes;
+suggestions popup; zoom message; `F11` and page-requested full screen, then
+`Escape`; `Ctrl+P` preview with "Save as PDF"; `Ctrl+D`; bookmark delete, HTML
+export and import; clear browsing data; certificate error ("Not secure");
+unreachable host; shortcuts after cancelling a file dialog; all processes exit
+after the last window closes. Context menu and 404 page were checked on an
+earlier build.
 
-Process and memory figures cover the web-content environment, not the toolbar's
-separate WebView2 processes.
+## Defects found by hand and fixed in the last round
 
-## Defects found and fixed during testing
-
-| Symptom | Cause and fix | Expected on Windows too? (inference) |
+| Symptom | Cause and fix | On Windows too? (inference) |
 |---|---|---|
-| Crash at start-up | Fault in Wine's `RevokeDragDrop` via wry's drag-drop handler. Handler disabled, which also leaves HTML5 drag and drop to WebView2. | Probably not |
-| Crash when listing processes | A temporary COM frame collection was dropped while being iterated. | Likely |
-| Stop showed an error | Wine's WebView2 reports a stopped load as "connection aborted". Now suppressed for stopped navigations. | Unknown |
-| Typed address could be lost | The toolbar dropped the draft when the page URL changed. A focused draft is now kept. | Possibly |
-| Pages blank after switching tabs | wry's toolbar window lacks `WS_CLIPSIBLINGS` and painted over the tab. Style added; the self-test now checks it. | Unknown; GPU compositing may hide it |
-| Toolbar exposed for a moment on close | The old tab was destroyed before the next was shown. Order swapped. | Possibly, as a flicker |
+| "Clear data" left cookies and cache in place when no page of the profile was open | A temporary WebView was closed before clearing finished | Likely |
+| A page that failed to load still showed a padlock | The previous page's status was kept | Likely |
+| Window title did not follow the tab | It was never set | Yes |
+| Shortcuts stopped working after a file dialog or `Alt+Tab` | Keyboard focus stayed on the window; it is now passed on | Likely |
+| A strip along the top of full-screen pages | Tauri's resize strip; the window is now not resizable while full screen | Likely |
+| Window edge and loading tabs dark in the light theme | Background colours did not follow the theme | Likely |
+| Toolbar went blank after selecting a tab that had not loaded | Caused by the new window title; the window is now repainted after it | Probably not |
+
+The self-test now checks the clear-data, padlock, title and focus fixes.
 
 ## Not verified
 
 - **Anything on real Windows.**
-- **Host handle, GDI and USER object leaks:** Wine reports zero, so the self-test
-  marks them "NOT checked".
-- Running with the Chromium sandbox and GPU compositing.
-- Display scaling other than 100 %, multiple monitors.
-- Painting after minimise, maximise or resize.
-- Downloads, file dialogs, permission prompts, sign-in popups on real sites.
-- The missing-runtime message box.
-- The installer (`npm run tauri build`): never built.
-
-Also noted: Wine reports a refused connection as error "unknown"; Windows should
-give a more specific reason.
+- Host handle, GDI and USER object leaks: Wine does not report them.
+- The Chromium sandbox, GPU compositing, display scaling other than 100 %,
+  multiple monitors, minimise/maximise/resize.
+- Camera, microphone and location with real devices; sign-in popups and file
+  uploads on real sites; printing to a printer; developer tools.
+- Dragging a tab out into a new window.
+- The installer downloading the WebView2 Runtime; the missing-runtime message.
+- SmartScreen: with it on, an `.exe` download never finished under Wine.

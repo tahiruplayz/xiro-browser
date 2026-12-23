@@ -2,70 +2,116 @@
 
 *Browse beyond ordinary.*
 
-Milestone **M1**: a multi-WebView2 browser proof of concept for Windows, built
-with Rust, Tauri 2 and a minimal React toolbar.
+A Windows desktop browser built on Microsoft Edge WebView2, with a Rust/Tauri 2
+host and a React interface.
 
-**Status:** builds, and passes its self-test under Wine. It has **not yet been
-run on real Windows**; see [docs/WINDOWS_TEST_PROCEDURE.md](docs/WINDOWS_TEST_PROCEDURE.md).
+> **Not yet run on real Windows.** It was cross-compiled on Linux and tested under
+> Wine only. The binaries are unsigned. Before relying on it, follow the
+> [Windows test procedure](docs/WINDOWS_TEST_PROCEDURE.md) and read the
+> [known issues](docs/KNOWN_ISSUES.md).
 
-![Three tabs, running under Wine](docs/screenshots/three-tabs.png)
+![The new tab page, running under Wine](docs/screenshots/new-tab.png)
 
-## Run the prebuilt binary
+More screenshots: [find in page](docs/screenshots/find-in-page.png) ·
+[downloads](docs/screenshots/downloads-popup.png) ·
+[privacy settings](docs/screenshots/privacy-settings.png) ·
+[dark theme menu](docs/screenshots/dark-menu.png) ·
+[private window](docs/screenshots/private-window.png) ·
+[history](docs/screenshots/history.png) ·
+[certificate warning](docs/screenshots/certificate-warning.png) ·
+[print preview](docs/screenshots/print-preview.png)
 
-`artifacts\xiro-browser.exe` (x64, unsigned, cross-compiled on Linux; SHA-256 in
-the `.sha256` file). It needs the Microsoft Edge WebView2 Runtime 120.0.2210.55
-or newer.
+## Get it
 
-## Build from source (Windows)
+Both files are in `artifacts\`, x64, each with a `.sha256` file.
 
-Prerequisites: Rust with the MSVC toolchain (tested with 1.100.1), Visual Studio
-Build Tools with "Desktop development with C++", and Node.js 20.19 or newer.
+- **`XIRO BROWSER_0.1.0_x64-setup.exe`** installs for the current user, adds Start
+  Menu and Desktop shortcuts, and is set up to download the WebView2 Runtime if it
+  is missing (that download has not been tested).
+- **`xiro-browser.exe`** runs without installing. It needs the WebView2 Runtime
+  120.0.2210.55 or newer, which Windows 11 includes.
 
-```powershell
-npm ci
-npm run build
-cargo build --release -p xiro-browser --features tauri/custom-protocol
-.\target\release\xiro-browser.exe
+Windows will probably warn about an unknown publisher.
+
+## Features
+
+- **Tabs:** pin, group, drag to reorder, duplicate, mute, reopen closed; each tab
+  is its own WebView2.
+- **Windows:** several windows, private windows, separate profiles.
+- **Address bar:** suggestions from history and bookmarks; Brave (default),
+  Google, Bing, DuckDuckGo, Startpage, Ecosia or a custom search engine.
+- **Library:** bookmarks with folders, bookmarks bar and HTML import/export;
+  history; downloads with pause and resume.
+- **On pages:** find, per-site zoom, full screen, print, context menu, developer
+  tools.
+- **Privacy and security:** HTTPS-only mode (on by default), tracking prevention,
+  Defender SmartScreen, site permissions, pop-up blocking, clear browsing data.
+- **Memory saver:** suspends and later unloads tabs you have not looked at.
+- **Look:** light and dark themes, window buttons on the left or right.
+- **Session restore** after closing or a browser-process crash.
+
+## Keyboard shortcuts
+
+| Action | Keys |
+|---|---|
+| New tab / close tab / reopen closed | `Ctrl+T` / `Ctrl+W`, `Ctrl+F4` / `Ctrl+Shift+T` |
+| Next / previous tab, tab 1–8, last tab | `Ctrl+Tab` / `Ctrl+Shift+Tab`, `Ctrl+1`–`8`, `Ctrl+9` |
+| New window / private window / close window | `Ctrl+N` / `Ctrl+Shift+N` / `Ctrl+Shift+W` |
+| Address bar / search | `Ctrl+L`, `Alt+D`, `F6` / `Ctrl+K`, `Ctrl+E` |
+| Back / forward / home | `Alt+Left` / `Alt+Right` / `Alt+Home` |
+| Reload / ignoring cache | `Ctrl+R`, `F5` / `Ctrl+Shift+R`, `Ctrl+F5` |
+| Find / next / previous | `Ctrl+F` / `Ctrl+G`, `F3` / `Ctrl+Shift+G`, `Shift+F3` |
+| Zoom in / out / reset | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` |
+| Full screen / print / mute tab | `F11` / `Ctrl+P` / `Ctrl+M` |
+| Bookmark page / all tabs | `Ctrl+D` / `Ctrl+Shift+D` |
+| Bookmarks bar / bookmarks / history / downloads | `Ctrl+Shift+B` / `Ctrl+Shift+O` / `Ctrl+H` / `Ctrl+J` |
+| Settings / clear browsing data / developer tools | `Ctrl+,` / `Ctrl+Shift+Delete` / `F12`, `Ctrl+Shift+I` |
+
+## Data and command line
+
+Data is stored in `%LOCALAPPDATA%\com.xiro.browser`: `profiles.json`,
+`profiles\<id>\xiro.db` (settings, history, bookmarks, downloads), `webview2\`
+(cookies, cache and passwords of web pages), `ui\` and `xiro.log`. The log does
+not record page addresses. Uninstalling keeps this folder.
+
 ```
-
-`--features tauri/custom-protocol` embeds the built UI; without it the app looks
-for the Vite dev server. These steps were run as a cross-build on Linux
-(`cargo xwin build`), not natively. `npm run tauri build`, which would also make
-an NSIS installer, has not been tried.
-
-## Command line
-
-```
-xiro-browser [URL]... [--url URL] [--data-dir DIR] [--runtime-dir DIR]
+xiro-browser [URL]... [--url URL]... [--data-dir DIR] [--runtime-dir DIR]
              [--self-test[=all|persist-verify]] [--report-dir DIR]
              [--browser-args ARGS]
 ```
 
-Without a URL it opens `example.com` and `wikipedia.org`. Data lives in
-`%LOCALAPPDATA%\com.xiro.browser` (web profile in `profiles\default`, log in
-`xiro.log`). `--runtime-dir` selects a Fixed Version runtime.
+A second start with the same data folder opens its URLs in the running XIRO.
+`--runtime-dir` selects a Fixed Version runtime.
 
-The release build has no console: in PowerShell use `Start-Process -Wait` to wait
-for it.
+## Build from source (Windows)
 
-## Shortcuts
+Prerequisites: Rust 1.92 or newer with the MSVC toolchain, Visual Studio Build
+Tools with "Desktop development with C++", and Node.js 20.19 or newer.
 
-`Ctrl+T` new tab, `Ctrl+W` close, `Ctrl+L` address bar, `Ctrl+Tab` /
-`Ctrl+Shift+Tab` next / previous.
+```powershell
+npm ci
+npm run tauri build
+```
+
+This should produce the exe and the NSIS installer under `target\release\`. The
+released files were instead cross-built on Linux with
+`--runner cargo-xwin --target x86_64-pc-windows-msvc`; a native Windows build has
+not been tried.
 
 ## Tests
 
-- `cargo test`: unit tests of the platform-independent core (any OS).
-- `xiro-browser --self-test`: end-to-end checks inside the real app (Windows).
+- `cargo test`: 57 unit tests of the platform-independent core (any OS).
+- `xiro-browser --self-test`: 33 end-to-end cases inside the real app.
 
-Results so far: [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
+Results: [test results](docs/TEST_RESULTS.md),
+[performance](docs/PERFORMANCE.md).
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `crates/xiro-core/` | Tab strip, address resolution, navigation policy |
+| `crates/xiro-core/` | Tabs, address bar, navigation policy, settings, database |
 | `src-tauri/` | Host app, WebView2 engine, self-test |
-| `src/` | React toolbar |
-| `docs/` | [Architecture](docs/ARCHITECTURE.md), results, Windows procedure |
-| `tools/wine/` | How the sandbox testing was done |
+| `src/` | React interface |
+| `docs/` | [Architecture](docs/ARCHITECTURE.md), results, known issues |
+| `tools/wine/` | How the Wine testing was done |
