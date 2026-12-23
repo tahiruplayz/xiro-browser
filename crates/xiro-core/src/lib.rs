@@ -5,5 +5,15 @@
 //! the native WebViews and keeps them in sync with [`tabs::TabStrip`].
 
 pub mod address;
+pub mod bookmarks_html;
+pub mod downloads;
+pub mod internal;
+pub mod permissions;
 pub mod policy;
+pub mod profiles;
+pub mod protocol;
+pub mod session;
+pub mod settings;
+pub mod shortcuts;
+pub mod store;
 pub mod tabs;

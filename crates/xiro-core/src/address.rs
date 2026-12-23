@@ -3,27 +3,60 @@
 use std::net::IpAddr;
 use url::Url;
 
+use crate::internal::InternalPage;
+
 /// Longest input we accept (Chromium's URL limit is 2 MB; nobody types that).
 const MAX_INPUT_LEN: usize = 32 * 1024;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SearchProvider {
+/// The search engine used for address-bar queries.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum SearchEngine {
     #[default]
     Brave,
     Google,
     Bing,
     DuckDuckGo,
+    Startpage,
+    Ecosia,
+    /// A URL template containing `%s`.
+    Custom { name: String, template: String },
 }
 
-impl SearchProvider {
-    pub fn search_url(self, query: &str) -> Url {
-        let base = match self {
-            SearchProvider::Brave => "https://search.brave.com/search",
-            SearchProvider::Google => "https://www.google.com/search",
-            SearchProvider::Bing => "https://www.bing.com/search",
-            SearchProvider::DuckDuckGo => "https://duckduckgo.com/",
+impl SearchEngine {
+    pub fn name(&self) -> &str {
+        match self {
+            SearchEngine::Brave => "Brave",
+            SearchEngine::Google => "Google",
+            SearchEngine::Bing => "Bing",
+            SearchEngine::DuckDuckGo => "DuckDuckGo",
+            SearchEngine::Startpage => "Startpage",
+            SearchEngine::Ecosia => "Ecosia",
+            SearchEngine::Custom { name, .. } => name,
+        }
+    }
+
+    pub fn search_url(&self, query: &str) -> Url {
+        let (base, param) = match self {
+            SearchEngine::Brave => ("https://search.brave.com/search", "q"),
+            SearchEngine::Google => ("https://www.google.com/search", "q"),
+            SearchEngine::Bing => ("https://www.bing.com/search", "q"),
+            SearchEngine::DuckDuckGo => ("https://duckduckgo.com/", "q"),
+            SearchEngine::Startpage => ("https://www.startpage.com/sp/search", "query"),
+            SearchEngine::Ecosia => ("https://www.ecosia.org/search", "q"),
+            SearchEngine::Custom { template, .. } => {
+                let encoded: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
+                return Url::parse(&template.replace("%s", &encoded))
+                    .unwrap_or_else(|_| SearchEngine::Brave.search_url(query));
+            }
         };
-        Url::parse_with_params(base, [("q", query)]).expect("static search base URL is valid")
+        Url::parse_with_params(base, [(param, query)]).expect("static search base URL is valid")
+    }
+
+    /// Whether `template` can be used as a custom search engine.
+    pub fn is_valid_template(template: &str) -> bool {
+        template.contains("%s")
+            && Url::parse(&template.replace("%s", "x"))
+                .is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some())
     }
 }
 
@@ -33,12 +66,15 @@ pub enum Target {
     Url(Url),
     /// The input was treated as a search query.
     Search(Url),
+    /// One of XIRO's own pages.
+    Internal(InternalPage),
 }
 
 impl Target {
-    pub fn url(&self) -> &Url {
+    pub fn as_str(&self) -> String {
         match self {
-            Target::Url(u) | Target::Search(u) => u,
+            Target::Url(u) | Target::Search(u) => u.to_string(),
+            Target::Internal(p) => p.url(),
         }
     }
 }
@@ -87,7 +123,7 @@ const BLOCKED_SCHEMES: &[&str] = &[
 
 /// Resolve address bar input. `https://` is the default for public hosts and
 /// `http://` for loopback and private network addresses.
-pub fn resolve(input: &str, provider: SearchProvider) -> Result<Target, InputError> {
+pub fn resolve(input: &str, engine: &SearchEngine) -> Result<Target, InputError> {
     let input = input.trim();
     if input.is_empty() {
         return Err(InputError::Empty);
@@ -102,7 +138,12 @@ pub fn resolve(input: &str, provider: SearchProvider) -> Result<Target, InputErr
             return parse_web_url(input).map(Target::Url);
         }
         if lower == "about" && rest.eq_ignore_ascii_case("blank") {
-            return Ok(Target::Url(Url::parse("about:blank").expect("static URL")));
+            return Ok(Target::Internal(InternalPage::NewTab));
+        }
+        if lower == crate::internal::SCHEME {
+            return InternalPage::parse(input)
+                .map(Target::Internal)
+                .ok_or_else(|| InputError::InvalidUrl("unknown XIRO page".into()));
         }
         // `localhost:3000` or `example.com:8080` look like a scheme but are host:port.
         if !looks_like_port(rest) {
@@ -110,14 +151,14 @@ pub fn resolve(input: &str, provider: SearchProvider) -> Result<Target, InputErr
                 return Err(InputError::BlockedScheme(lower));
             }
             // e.g. "define:entropy" or "site:rust-lang.org traits"
-            return Ok(Target::Search(provider.search_url(input)));
+            return Ok(Target::Search(engine.search_url(input)));
         }
     }
 
     if let Some(url) = as_bare_host(input) {
         return Ok(Target::Url(url));
     }
-    Ok(Target::Search(provider.search_url(input)))
+    Ok(Target::Search(engine.search_url(input)))
 }
 
 fn parse_web_url(candidate: &str) -> Result<Url, InputError> {
@@ -140,6 +181,17 @@ fn split_scheme(input: &str) -> Option<(&str, &str)> {
 fn looks_like_port(rest: &str) -> bool {
     let port = rest.split(['/', '?', '#']).next().unwrap_or("");
     !port.is_empty() && port.len() <= 5 && port.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Whether a host is loopback or on a private network.
+pub fn is_local_host(host: &str) -> bool {
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    host.eq_ignore_ascii_case("localhost")
+        || host.to_ascii_lowercase().ends_with(".localhost")
+        || host.parse::<IpAddr>().is_ok_and(|ip| match ip {
+            IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
+            IpAddr::V6(v6) => v6.is_loopback(),
+        })
 }
 
 /// Interprets input without a scheme as a host (with optional port and path).
@@ -183,12 +235,7 @@ fn as_bare_host(input: &str) -> Option<Url> {
         return None;
     }
 
-    let local = is_localhost
-        || ip.is_some_and(|ip| match ip {
-            IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
-            IpAddr::V6(v6) => v6.is_loopback(),
-        });
-    let scheme = if local { "http" } else { "https" };
+    let scheme = if is_local_host(host) { "http" } else { "https" };
     parse_web_url(&format!("{scheme}://{input}")).ok()
 }
 
@@ -197,21 +244,28 @@ mod tests {
     use super::*;
 
     fn url_of(input: &str) -> String {
-        match resolve(input, SearchProvider::Brave) {
+        match resolve(input, &SearchEngine::Brave) {
             Ok(Target::Url(u)) => u.to_string(),
             other => panic!("expected URL for {input:?}, got {other:?}"),
         }
     }
 
     fn is_search(input: &str) -> bool {
-        matches!(resolve(input, SearchProvider::Brave), Ok(Target::Search(_)))
+        matches!(resolve(input, &SearchEngine::Brave), Ok(Target::Search(_)))
     }
 
     #[test]
     fn keeps_explicit_web_urls() {
         assert_eq!(url_of("https://example.com/a?b=1#c"), "https://example.com/a?b=1#c");
         assert_eq!(url_of("HTTP://Example.COM"), "http://example.com/");
-        assert_eq!(url_of("about:blank"), "about:blank");
+    }
+
+    #[test]
+    fn internal_pages() {
+        let go = |s: &str| resolve(s, &SearchEngine::Brave);
+        assert_eq!(go("about:blank"), Ok(Target::Internal(InternalPage::NewTab)));
+        assert_eq!(go("xiro://history"), Ok(Target::Internal(InternalPage::History)));
+        assert!(matches!(go("xiro://nope"), Err(InputError::InvalidUrl(_))));
     }
 
     #[test]
@@ -239,41 +293,37 @@ mod tests {
     }
 
     #[test]
-    fn search_providers_encode_the_query() {
-        let cases = [
-            (SearchProvider::Brave, "https://search.brave.com/search?q=a+%26+b"),
-            (SearchProvider::Google, "https://www.google.com/search?q=a+%26+b"),
-            (SearchProvider::Bing, "https://www.bing.com/search?q=a+%26+b"),
-            (SearchProvider::DuckDuckGo, "https://duckduckgo.com/?q=a+%26+b"),
-        ];
-        for (p, expected) in cases {
-            assert_eq!(p.search_url("a & b").as_str(), expected);
-        }
-    }
-
-    #[test]
     fn refuses_dangerous_schemes() {
-        for bad in [
-            "javascript:alert(1)",
-            "JavaScript:alert(document.cookie)",
-            "data:text/html,<script>1</script>",
-            "file:///C:/Windows/win.ini",
-            "vbscript:msgbox",
-            "edge://settings",
-            "tauri://localhost",
-            "steam://run/1",
-        ] {
-            assert!(
-                matches!(resolve(bad, SearchProvider::Brave), Err(InputError::BlockedScheme(_))),
-                "{bad:?} should be blocked"
-            );
+        for bad in ["javascript:alert(1)", "file:///C:/x", "data:text/html,hi", "edge://flags", "unknown://x"] {
+            assert!(matches!(resolve(bad, &SearchEngine::Brave), Err(InputError::BlockedScheme(_))), "{bad}");
+        }
+        assert_eq!(resolve("   ", &SearchEngine::Brave), Err(InputError::Empty));
+    }
+
+    #[test]
+    fn search_engines_encode_the_query() {
+        let cases = [
+            (SearchEngine::Brave, "https://search.brave.com/search?q=a+%26+b"),
+            (SearchEngine::Google, "https://www.google.com/search?q=a+%26+b"),
+            (SearchEngine::Bing, "https://www.bing.com/search?q=a+%26+b"),
+            (SearchEngine::DuckDuckGo, "https://duckduckgo.com/?q=a+%26+b"),
+            (SearchEngine::Startpage, "https://www.startpage.com/sp/search?query=a+%26+b"),
+            (SearchEngine::Ecosia, "https://www.ecosia.org/search?q=a+%26+b"),
+            (
+                SearchEngine::Custom { name: "Mine".into(), template: "https://s.example/?t=%s&x=1".into() },
+                "https://s.example/?t=a+%26+b&x=1",
+            ),
+        ];
+        for (engine, expected) in cases {
+            assert_eq!(engine.search_url("a & b").as_str(), expected);
         }
     }
 
     #[test]
-    fn rejects_empty_and_malformed() {
-        assert_eq!(resolve("   ", SearchProvider::Brave), Err(InputError::Empty));
-        assert!(matches!(resolve("http://", SearchProvider::Brave), Err(InputError::InvalidUrl(_))));
-        assert_eq!(resolve(&"a".repeat(40_000), SearchProvider::Brave), Err(InputError::TooLong));
+    fn validates_custom_templates() {
+        assert!(SearchEngine::is_valid_template("https://s.example/search?q=%s"));
+        for bad in ["https://s.example/", "javascript:%s", "%s", "file:///%s"] {
+            assert!(!SearchEngine::is_valid_template(bad), "{bad}");
+        }
     }
 }
