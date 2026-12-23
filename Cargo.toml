@@ -1,0 +1,20 @@
+[workspace]
+members = ["crates/xiro-core", "src-tauri"]
+# `cargo test` on a non-Windows machine only builds the platform-independent core.
+# On Windows use `cargo test --workspace`.
+default-members = ["crates/xiro-core"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+publish = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+# Keep unwinding so a panic is reported by the panic hook instead of a silent abort.
+panic = "unwind"

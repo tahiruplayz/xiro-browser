@@ -1,0 +1,11 @@
+[package]
+name = "xiro-core"
+description = "Platform-independent browser logic for XIRO Browser: tab model, address bar, navigation policy."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+url = "2"

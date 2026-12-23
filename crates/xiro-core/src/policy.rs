@@ -1,0 +1,65 @@
+//! Which top-level navigations web content is allowed to make.
+//!
+//! Applied from WebView2's `NavigationStarting` event, so it also covers links,
+//! redirects and `location = ...`, not only what the user types.
+
+use url::Url;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decision {
+    Allow,
+    Block { reason: &'static str },
+}
+
+/// Hosts that belong to the application itself. Web content must never load
+/// them (they are only meaningful inside the trusted chrome WebView).
+const APP_HOSTS: &[&str] = &["tauri.localhost", "ipc.localhost"];
+
+pub fn content_navigation(uri: &str) -> Decision {
+    let Ok(url) = Url::parse(uri) else {
+        return Decision::Block { reason: "unparseable URL" };
+    };
+    match url.scheme() {
+        "http" | "https" => {
+            if url.host_str().is_some_and(|h| APP_HOSTS.contains(&h)) {
+                Decision::Block { reason: "application origin" }
+            } else {
+                Decision::Allow
+            }
+        }
+        // about:blank / about:srcdoc; blob: is how pages show generated documents.
+        // Chromium itself blocks page-initiated top-level data: navigations.
+        "about" | "blob" | "data" => Decision::Allow,
+        "file" => Decision::Block { reason: "local files" },
+        "edge" | "chrome" | "devtools" => Decision::Block { reason: "browser internal page" },
+        _ => Decision::Block { reason: "external protocol" },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allows_web_content() {
+        for ok in ["https://example.com/", "http://127.0.0.1:9/x", "about:blank", "about:srcdoc", "blob:https://a.com/123"] {
+            assert_eq!(content_navigation(ok), Decision::Allow, "{ok}");
+        }
+    }
+
+    #[test]
+    fn blocks_local_internal_and_external() {
+        for bad in [
+            "file:///C:/secret.txt",
+            "edge://settings",
+            "chrome://gpu",
+            "ms-msdt:/id",
+            "search-ms:query=x",
+            "http://tauri.localhost/index.html",
+            "https://ipc.localhost/plugin",
+            "not a url",
+        ] {
+            assert!(matches!(content_navigation(bad), Decision::Block { .. }), "{bad}");
+        }
+    }
+}
