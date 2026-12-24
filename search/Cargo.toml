@@ -7,7 +7,6 @@ publish = false
 [dependencies]
 anyhow = "1"
 axum = "0.8"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "deflate"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 scraper = "0.20"
 serde = { version = "1", features = ["derive"] }
@@ -16,3 +15,12 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signa
 url = "2"
 
 [workspace]
+
+# TLS backend: Windows uses SChannel through the system (no bundled C crypto,
+# and it honours the Windows certificate store and proxy settings); other
+# platforms use rustls so the crawler works on machines without OpenSSL.
+[target.'cfg(windows)'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["native-tls", "gzip", "brotli", "deflate"] }
+
+[target.'cfg(not(windows))'.dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "deflate"] }

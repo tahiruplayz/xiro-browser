@@ -12,6 +12,14 @@ host and a React interface.
 
 ![The new tab page, running under Wine](docs/screenshots/new-tab.png)
 
+[XIRO Search](docs/XIRO_SEARCH.md) is the browser's own search engine: crawler,
+SQLite full-text index, ranking and API in `search/`, with 854 real pages indexed
+at the time of writing. Screenshots: [homepage](docs/screenshots/search-home.png) ·
+[results](docs/screenshots/search-results.png) ·
+[suggestions](docs/screenshots/search-suggestions.png) ·
+[spelling](docs/screenshots/search-spelling.png) ·
+[about the index](docs/screenshots/search-about.png).
+
 More screenshots: [find in page](docs/screenshots/find-in-page.png) ·
 [downloads](docs/screenshots/downloads-popup.png) ·
 [privacy settings](docs/screenshots/privacy-settings.png) ·

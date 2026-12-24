@@ -5,7 +5,7 @@ Windows; the tests ran it under Wine with the changes listed in
 [tools/wine/README.md](../tools/wine/README.md). Run the
 [Windows test procedure](WINDOWS_TEST_PROCEDURE.md) before relying on them.
 
-Date: 2026-12-22. Source: commit `fb6d020`. Binaries, cross-compiled with
+Date: December 2026. Browser source: commit `fb6d020`; XIRO Search: commit `4d16009`. Binaries, cross-compiled with
 cargo-xwin and Rust 1.100.1:
 
 | File | SHA-256 |
@@ -55,8 +55,30 @@ suggestions popup; zoom message; `F11` and page-requested full screen, then
 `Escape`; `Ctrl+P` preview with "Save as PDF"; `Ctrl+D`; bookmark delete, HTML
 export and import; clear browsing data; certificate error ("Not secure");
 unreachable host; shortcuts after cancelling a file dialog; all processes exit
-after the last window closes; context menu; 404 page. Many of these were done on
-builds from before the last fixes.
+after the last window closes. Many of these were done on builds from before the
+last fixes. The context menu and a website's own 404 page were never checked by
+hand, so they are not claimed here.
+
+
+## XIRO Search (own engine)
+
+These ran in the **Linux build sandbox** (2 vCPU, 2 GB RAM) against the engine in
+`search/`; they are not Wine or Windows results, because the engine is a plain
+Rust program that does not need WebView2.
+
+| Check | Result |
+|---|---|
+| `cargo test` in `search/` | **21 passed, 0 failed** |
+| `cargo test -p xiro-core` | **60 passed, 0 failed** (3 new: default engine, moved address, address-bar resolution) |
+| `tsc --noEmit` and `vite build` of the UI | clean |
+| Crawl of the seed lists (two passes, 26 hosts) | 854 pages, 1,573,736 words, 113,341 links; robots.txt obeyed; 17 near-duplicates dropped |
+| Ranking evaluation, 39 labelled queries (`eval/queries.tsv`) | hit@1 0.744 · hit@3 0.846 · hit@10 0.949 · MRR@10 0.812 · nDCG@10 0.882 · 0 zero-result queries; 2 misses are pages that are not in the index |
+| Query latency | 15–25 ms mean (`bench` 60 queries, `eval` over the labelled set) |
+| Pages and API | homepage, results, image/video/news filters, pagination, spelling correction, suggestions, related searches and the favicon proxy all verified through the running service; screenshots in `docs/screenshots/search-*.png` |
+| Politeneess/robots | per-agent groups, wildcards, `Allow` overrides and `Crawl-delay` covered by unit tests; a real crawl honoured them |
+
+What is **not** tested: the engine on Windows, a crawl at a scale where SQLite
+stops being the right store, and any site that needs JavaScript to render.
 
 ## Defects found by hand and fixed in the last round
 

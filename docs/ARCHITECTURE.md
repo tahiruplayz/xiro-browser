@@ -108,6 +108,25 @@ WebView2 is single-threaded COM, so the engine lives on the UI thread.
 | Browser process dies | New environment; tabs reload. Back/forward history is lost. Gives up after 3 recoveries in a minute. |
 | Profile database cannot be opened | An in-memory database is used and the error logged. |
 
+## XIRO Search
+
+The search engine is a second, independent Rust program (`search/`), not part of
+the Tauri binary: a crawler writes an SQLite FTS5 index, and an HTTP server
+answers queries from it. Keeping the two apart means the engine can be restarted,
+moved to another machine or replaced without touching the browser, and that a
+crawl never blocks the UI.
+
+- `xiro-core` gained `SearchEngine::Xiro { base }`, which is the default engine;
+  the address bar therefore resolves words to `http://127.0.0.1:8720/search?q=…`
+  and leaves real URLs alone. `xiro-core` tests cover both cases.
+- The New Tab page asks `/api/suggest` for a live suggestion list and
+  `/api/stats` for the real page count. Both are plain HTTP to loopback, allowed
+  by the app's CSP `connect-src http://127.0.0.1:*`.
+- Nothing in the browser falls back to another engine when XIRO Search is down:
+  the New Tab says it is offline and the settings section says why.
+- The ranking and indexing details are in [XIRO Search](XIRO_SEARCH.md) and
+  `search/README.md`.
+
 ## Limits
 
 - Windows only: WebView2 has no Linux or macOS version.
