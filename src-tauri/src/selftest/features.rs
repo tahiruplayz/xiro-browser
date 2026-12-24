@@ -632,6 +632,15 @@ pub(super) fn settings(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult 
     update_settings(h, json!({ "searchEngine": "duckDuckGo" }))?;
     let first = list(h, json!({ "type": "suggest", "input": "two words" }))?.first().cloned().unwrap_or_default();
     c.check("the chosen search engine is used", first["url"].as_str().is_some_and(|u| u.starts_with("https://duckduckgo.com/")), &first);
+    update_settings(h, json!({ "searchEngine": "xiro" }))?;
+    let own = list(h, json!({ "type": "suggest", "input": "rust memory" }))?.first().cloned().unwrap_or_default();
+    c.check(
+        "XIRO Search is used when chosen",
+        own["url"].as_str().is_some_and(|u| u.starts_with("http://127.0.0.1:8720/search?q=")),
+        &own,
+    );
+    let moved = update_settings(h, json!({ "searchEngine": "xiro", "xiroSearchUrl": "not a url" }));
+    c.check("so is a bad XIRO Search address", moved.is_err(), format!("{moved:?}"));
     update_settings(h, json!({ "searchEngine": "brave" }))?;
     c.check("unknown settings are refused", update_settings(h, json!({ "nonsense": true })).is_err(), "");
     let custom = update_settings(h, json!({ "searchEngine": "custom", "customSearchUrl": "no-placeholder" }));

@@ -3,3 +3,5 @@ target/
 dist/
 artifacts/
 src-tauri/gen/schemas/
+search/data/
+search/target/

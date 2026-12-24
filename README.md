@@ -38,8 +38,9 @@ Windows will probably warn about an unknown publisher.
 - **Tabs:** pin, group, drag to reorder, duplicate, mute, reopen closed; each tab
   is its own WebView2.
 - **Windows:** several windows, private windows, separate profiles.
-- **Address bar:** suggestions from history and bookmarks; Brave (default),
-  Google, Bing, DuckDuckGo, Startpage, Ecosia or a custom search engine.
+- **Address bar:** suggestions from history and bookmarks, searching **XIRO
+  Search** — the browser's own crawler and index — by default, or Brave, Google,
+  Bing, DuckDuckGo, Startpage, Ecosia or a custom engine if you ask for one.
 - **Library:** bookmarks with folders, bookmarks bar and HTML import/export;
   history; downloads with pause and resume.
 - **On pages:** find, per-site zoom, full screen, print, context menu, developer

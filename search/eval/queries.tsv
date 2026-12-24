@@ -1,0 +1,43 @@
+# Labelled query set for `xiro-search eval`.
+# query <TAB> expected URL prefix (prefix match, whitespace separates alternatives)
+# Written from what a person would expect to land on, not from the ranking output.
+
+rust ownership	https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html https://doc.rust-lang.org/book/ch04
+what is a web browser	https://en.wikipedia.org/wiki/Web_browser
+sqlite full text search	https://sqlite.org/fts5.html
+python tutorial	https://docs.python.org/3/tutorial
+kubernetes concepts overview	https://kubernetes.io/docs/concepts/overview
+javascript mdn	https://developer.mozilla.org/en-US/docs/Web/JavaScript
+typescript handbook	https://www.typescriptlang.org/docs/handbook/intro.html
+vite guide	https://vite.dev/guide
+tauri documentation	https://tauri.app/
+git book	https://git-scm.com/book/en/v2
+free software definition	https://www.gnu.org/philosophy/free-sw.html
+apache http server documentation	https://httpd.apache.org/docs/2.4
+rust programming language	https://en.wikipedia.org/wiki/Rust_(programming_language)
+when to use sqlite	https://sqlite.org/whentouse.html
+postgresql documentation	https://www.postgresql.org/docs/current/index.html
+react learn	https://react.dev/learn
+node.js learn	https://nodejs.org/en/learn
+go documentation	https://go.dev/doc
+web.dev learn	https://web.dev/learn
+nasa solar system	https://science.nasa.gov/solar-system
+linux kernel documentation	https://www.kernel.org/doc/html/latest
+chrome developer blog	https://developer.chrome.com/blog
+rust blog	https://blog.rust-lang.org/
+w3c standards	https://www.w3.org/standards
+web crawler	https://en.wikipedia.org/wiki/Web_crawler
+pagerank	https://en.wikipedia.org/wiki/PageRank
+http cookies	https://en.wikipedia.org/wiki/HTTP_cookie
+webassembly	https://en.wikipedia.org/wiki/WebAssembly
+full-text search	https://en.wikipedia.org/wiki/Full-text_search
+sqlite	https://en.wikipedia.org/wiki/SQLite https://sqlite.org/
+bash manual	https://www.gnu.org/software/bash/manual
+accessibility introduction	https://www.w3.org/WAI/fundamentals/accessibility-intro
+css learn	https://web.dev/learn/css
+javascript learn	https://web.dev/learn/javascript
+electron documentation	https://www.electronjs.org/docs/latest
+redis documentation	https://redis.io/docs/latest
+http overview	https://developer.mozilla.org/en-US/docs/Web/HTTP
+css reference	https://developer.mozilla.org/en-US/docs/Web/CSS
+web apis	https://developer.mozilla.org/en-US/docs/Web/API

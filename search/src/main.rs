@@ -1,0 +1,292 @@
+//! XIRO Search — an independent crawler, index, ranker and search API.
+//!
+//!   xiro-search serve  [--db PATH] [--port N]
+//!   xiro-search crawl   --seeds FILE [--max-pages N] [--per-host N] [--delay-ms N] [--depth N]
+//!   xiro-search index   --dir PATH          (index HTML files already on disk)
+//!   xiro-search stats   [--db PATH]
+//!   xiro-search eval    --file queries.tsv
+//!   xiro-search bench   [--queries N]
+
+mod crawl;
+mod db;
+mod eval;
+mod extract;
+mod pages;
+mod search;
+mod server;
+mod text;
+
+use anyhow::{bail, Context, Result};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use crate::db::Store;
+
+#[derive(Debug, Clone)]
+struct Args {
+    command: String,
+    flags: HashMap<String, String>,
+}
+
+fn parse_args() -> Result<Args> {
+    let mut args = std::env::args().skip(1);
+    let command = args.next().unwrap_or_else(|| "serve".to_string());
+    let mut flags = HashMap::new();
+    let mut positional = Vec::new();
+    while let Some(arg) = args.next() {
+        if let Some(rest) = arg.strip_prefix("--") {
+            if let Some((key, value)) = rest.split_once('=') {
+                flags.insert(key.to_string(), value.to_string());
+            } else {
+                let value = args.next().unwrap_or_else(|| "true".to_string());
+                flags.insert(rest.to_string(), value);
+            }
+        } else {
+            positional.push(arg);
+        }
+    }
+    if !positional.is_empty() {
+        flags.insert("seeds-list".to_string(), positional.join("\n"));
+    }
+    Ok(Args { command, flags })
+}
+
+impl Args {
+    fn get(&self, key: &str) -> Option<&str> {
+        self.flags.get(key).map(|s| s.as_str())
+    }
+    fn number(&self, key: &str, default: u64) -> u64 {
+        self.get(key)
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(default)
+    }
+    fn db_path(&self) -> PathBuf {
+        self.get("db")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| default_data_dir().join("search.db"))
+    }
+}
+
+fn default_data_dir() -> PathBuf {
+    if let Ok(dir) = std::env::var("XIRO_SEARCH_DATA") {
+        return PathBuf::from(dir);
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        return PathBuf::from(local).join("XIRO").join("search");
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        return PathBuf::from(home).join(".local").join("share").join("xiro-search");
+    }
+    PathBuf::from("xiro-search-data")
+}
+
+fn open_store(args: &Args) -> Result<Store> {
+    let path = args.db_path();
+    let store = Store::open(&path).with_context(|| format!("opening {}", path.display()))?;
+    store.ensure_vocab()?;
+    Ok(store)
+}
+
+fn print_stats(store: &Store) -> Result<()> {
+    let stats = store.stats()?;
+    println!("documents        {}", stats.documents);
+    println!("sites            {}", stats.hosts);
+    println!("words indexed    {}", stats.words);
+    println!("links mapped     {}", stats.links);
+    println!("news pages       {}", stats.news_pages);
+    println!("pages w/ images  {}", stats.pages_with_images);
+    println!("pages w/ video   {}", stats.pages_with_video);
+    println!("vocabulary       {}", stats.vocabulary);
+    if let Some(ts) = stats.last_crawl {
+        println!("last crawl       {ts}");
+    }
+    for (host, pages) in store.top_hosts(20)? {
+        println!("  {host:<40} {pages}");
+    }
+    Ok(())
+}
+
+async fn run_crawl(args: &Args) -> Result<()> {
+    let store = Arc::new(Mutex::new(open_store(args)?));
+    let mut seeds: Vec<String> = Vec::new();
+    if let Some(file) = args.get("seeds") {
+        let text = std::fs::read_to_string(file)
+            .with_context(|| format!("reading seed list {file}"))?;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            seeds.push(line.to_string());
+        }
+    }
+    if let Some(inline) = args.get("seeds-list") {
+        seeds.extend(inline.lines().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
+    }
+    if seeds.is_empty() {
+        bail!("no seeds: pass --seeds FILE or URLs on the command line");
+    }
+    let config = crawl::CrawlConfig {
+        seeds,
+        max_pages: args.number("max-pages", 200) as usize,
+        per_host_limit: args.number("per-host", 25) as usize,
+        delay: Duration::from_millis(args.number("delay-ms", 1000)),
+        max_depth: args.number("depth", 2) as usize,
+        concurrency: args.number("concurrency", 6) as usize,
+        timeout: Duration::from_secs(args.number("timeout", 20)),
+        follow_external: args.get("follow-external").map(|v| v == "true").unwrap_or(false),
+    };
+    println!(
+        "crawling {} seed(s): max {} pages, {} per host, {} ms delay, depth {}",
+        config.seeds.len(),
+        config.max_pages,
+        config.per_host_limit,
+        config.delay.as_millis(),
+        config.max_depth
+    );
+    let crawler = Arc::new(crawl::Crawler::new(Arc::clone(&store), config)?);
+    let report = crawler.run().await?;
+    println!(
+        "fetched {} pages, indexed {}, refreshed {}, near-duplicates {}, noindex {}, robots-blocked {}, errors {}, non-HTML {}, {:.1} MiB in {:.1}s",
+        report.fetched,
+        report.indexed,
+        report.updated,
+        report.duplicates,
+        report.noindex_skipped,
+        report.robots_blocked,
+        report.errors,
+        report.non_html,
+        report.bytes as f64 / (1024.0 * 1024.0),
+        report.elapsed_ms as f64 / 1000.0
+    );
+    {
+        let store = store.lock().unwrap();
+        print_stats(&store)?;
+    }
+    Ok(())
+}
+
+/// Index a directory of HTML files (handy for tests and for importing an
+/// existing crawl without hitting the network).
+fn run_index_dir(args: &Args) -> Result<()> {
+    let mut store = open_store(args)?;
+    let dir = args.get("dir").context("--dir is required")?.to_string();
+    let mut count = 0;
+    let mut stack = vec![PathBuf::from(&dir)];
+    while let Some(path) = stack.pop() {
+        for entry in std::fs::read_dir(&path)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if !path.extension().map(|e| e == "html" || e == "htm").unwrap_or(false) {
+                continue;
+            }
+            let html = std::fs::read_to_string(&path)?;
+            let url = format!(
+                "file://{}",
+                path.strip_prefix(&dir).unwrap_or(&path).display()
+            );
+            let base = url::Url::parse("http://localhost/").unwrap();
+            let page = extract::parse(&html, &base);
+            let url = format!("http://localhost/{}", url.trim_start_matches("file://"));
+            store.upsert(&url, &page, 200, "web")?;
+            count += 1;
+        }
+    }
+    store.refresh_hosts()?;
+    println!("indexed {count} file(s)");
+    print_stats(&store)?;
+    Ok(())
+}
+
+fn run_eval(args: &Args) -> Result<()> {
+    let store = open_store(args)?;
+    let file = args.get("file").context("--file queries.tsv is required")?;
+    let cases = eval::load_cases(std::path::Path::new(file))?;
+    if cases.is_empty() {
+        bail!("no cases in {file}");
+    }
+    let report = eval::run(&store, &cases)?;
+    println!("cases            {}", report.cases);
+    println!("hit@1            {:.3}", report.hit_at_1);
+    println!("hit@3            {:.3}", report.hit_at_3);
+    println!("hit@10           {:.3}", report.hit_at_10);
+    println!("mrr@10           {:.3}", report.mrr_at_10);
+    println!("ndcg@10          {:.3}", report.ndcg_at_10);
+    println!("zero-result      {}", report.zero_result_queries);
+    println!("mean latency     {:.2} ms", report.mean_ms);
+    for case in &report.details {
+        match case.found_at {
+            Some(index) => println!("  found@{}  {}", index + 1, case.query),
+            None => println!("  MISS      {}   expected {:?}", case.query, case.expected),
+        }
+    }
+    if let Some(out) = args.get("json") {
+        std::fs::write(out, serde_json::to_string_pretty(&report)?)?;
+    }
+    Ok(())
+}
+
+fn run_bench(args: &Args) -> Result<()> {
+    let store = open_store(args)?;
+    let queries = [
+        "webview2",
+        "rust ownership",
+        "sqlite full text search",
+        "http caching",
+        "javascript promises",
+        "python tutorial",
+        "linux kernel",
+        "how does a browser work",
+        "robots.txt",
+        "css grid",
+    ];
+    let n = args.number("queries", 50) as usize;
+    let mut elapsed = 0.0;
+    let mut results = 0;
+    for index in 0..n {
+        let query = queries[index % queries.len()];
+        let options = search::SearchOptions {
+            page: index % 3 + 1,
+            ..Default::default()
+        };
+        let response = search::search(&store, query, &options)?;
+        elapsed += response.elapsed_ms;
+        results += response.results.len();
+    }
+    println!(
+        "{n} queries, mean {:.2} ms, {:.0} results/query",
+        elapsed / n as f64,
+        results as f64 / n as f64
+    );
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let args = parse_args()?;
+    match args.command.as_str() {
+        "serve" => {
+            let store = open_store(&args)?;
+            let app = Arc::new(server::App::new(store)?);
+            let port = args.number("port", 8720) as u16;
+            let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+            server::serve(app, addr).await?;
+        }
+        "crawl" => run_crawl(&args).await?,
+        "index" => run_index_dir(&args)?,
+        "stats" => {
+            let store = open_store(&args)?;
+            print_stats(&store)?;
+        }
+        "eval" => run_eval(&args)?,
+        "bench" => run_bench(&args)?,
+        other => bail!("unknown command {other:?}; try serve, crawl, index, stats, eval, bench"),
+    }
+    Ok(())
+}

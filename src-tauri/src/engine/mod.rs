@@ -126,6 +126,10 @@ pub struct UiSettings {
     pub show_bookmarks_bar: bool,
     pub window_buttons_left: bool,
     pub search_engine_name: String,
+    /// True when the address bar searches XIRO's own index.
+    pub search_engine_is_xiro: bool,
+    /// Base address of the local XIRO Search service.
+    pub xiro_search_url: String,
     pub reduce_motion: bool,
     pub homepage: String,
     pub color_scheme: ColorScheme,
@@ -502,6 +506,8 @@ impl Engine {
                     show_bookmarks_bar: settings.show_bookmarks_bar,
                     window_buttons_left: settings.window_buttons_left,
                     search_engine_name: settings.engine().name().to_string(),
+                    search_engine_is_xiro: settings.engine().xiro_base().is_some(),
+                    xiro_search_url: settings.xiro_search_url.clone(),
                     reduce_motion: settings.reduce_motion,
                     homepage: settings.homepage.clone(),
                     color_scheme: settings.color_scheme,

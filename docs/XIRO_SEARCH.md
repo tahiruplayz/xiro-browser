@@ -1,0 +1,103 @@
+# XIRO Search: the browser's own search engine
+
+XIRO Browser no longer sends your searches to someone else's engine by default.
+The address bar, the New Tab page and the search settings all point at **XIRO
+Search**, a self-hosted engine that lives in this repository under
+[`search/`](../search/README.md): crawler, extractor, SQLite FTS5 index, ranking,
+JSON API and front end.
+
+Nothing about it is a façade. There is no upstream search API, no API key and no
+redirect: `xiro-search` answers from a database of pages it fetched itself. When
+the index has nothing to show, the results page says so rather than falling back
+to another engine.
+
+## What the shipped index contains
+
+Built by the crawler in this repository with `search/seeds.txt` and
+`search/seeds2.txt` (the seed lists are committed):
+
+| Measure | Value |
+|---|---|
+| Pages indexed | **854** |
+| Sites | **26** |
+| Words indexed | **1,573,736** |
+| Links mapped (in-link graph) | **113,341** |
+| Pages with a publish date (article/news) | **110** |
+| Vocabulary (distinct indexed terms) | **58,523** |
+| Second crawl pass | 488 pages fetched, 321 new, 113 refreshed, 17 near-duplicates dropped, 2 `noindex` skipped, 6 blocked by robots.txt, 79 HTTP errors, 96.4 MiB downloaded in 682 s |
+
+Sites in the index include `en.wikipedia.org`, `developer.mozilla.org`,
+`doc.rust-lang.org`, `docs.python.org`, `go.dev`, `nodejs.org`, `react.dev`,
+`sqlite.org`, `www.postgresql.org`, `kubernetes.io`, `vite.dev`, `git-scm.com`,
+`www.kernel.org`, `www.gnu.org`, `httpd.apache.org`, `science.nasa.gov`,
+`web.dev`, `developer.chrome.com`, `blog.rust-lang.org`, `www.electronjs.org`,
+`redis.io`, `www.typescriptlang.org`, `www.w3.org`, `tauri.app`,
+`www.rust-lang.org` and `www.python.org`. The About page of the running service
+lists the exact page count per host.
+
+This is a **small, focused index**, not a copy of the web: it is the evidence that
+the engine works end to end, and the seed lists show exactly how to grow it.
+
+## How it fits into the browser
+
+| Place | Behaviour |
+|---|---|
+| Address bar | Typing words resolves to `http://127.0.0.1:8720/search?q=…`. Typing a real address still opens the site (checked in `xiro-core` tests). |
+| New Tab | Search box uses the XIRO engine; a live suggestion list comes from `/api/suggest`, and a status line shows the real number of indexed pages. If the service is not running the New Tab says so and typing still works. |
+| Settings → Search engine | "XIRO Search (built in)" is the default entry, with the service address (default `http://127.0.0.1:8720`), a live *online / offline* check and the indexed page count. |
+| Brave / Google / Bing / DuckDuckGo / Startpage / Ecosia | Still available, but only if you choose one explicitly. |
+
+The browser only uses `http://127.0.0.1:*` for this (added to the app's CSP
+`connect-src`); the service itself binds loopback only.
+
+## Running the service
+
+```sh
+cd search
+cargo run --release -- serve --db data/search.db --port 8720
+```
+
+On Windows, run `xiro-search.exe serve` next to the browser; the data directory
+defaults to `%LOCALAPPDATA%\XIRO\search`. Rebuild or extend the index with:
+
+```sh
+xiro-search crawl --seeds seeds.txt --max-pages 500 --per-host 25 --delay-ms 700
+xiro-search stats
+xiro-search eval --file eval/queries.tsv
+```
+
+## What was tested
+
+All of this ran in the Linux build sandbox (2 vCPU, 2 GB RAM), not on Windows.
+
+| Check | Result |
+|---|---|
+| Unit tests (`cargo test` in `search/`) | **21 passed** — robots.txt groups/wildcards/crawl-delay, URL normalisation, date parsing, tokenising/stemming, snippets, SimHash duplicates, query operators, ranking, plural stemming, spelling correction, suggestions |
+| Unit tests (`cargo test -p xiro-core`) | **60 passed** (3 of them new for the XIRO engine) |
+| Ranking evaluation, 39 labelled queries | hit@1 **0.744**, hit@3 **0.846**, hit@10 **0.949**, MRR@10 **0.812**, nDCG@10 **0.882**, 0 zero-result queries |
+| Query latency (warm, this machine) | mean **15–25 ms** per search (`bench`, 60 queries; `eval` mean over the labelled set) |
+| API | `/api/search`, `/api/suggest`, `/api/stats`, `/search`, `/about`, `/favicon`, `/opensearch.xml`, `/robots.txt`, `/healthz` all return live data |
+| Pages | homepage, results, images/videos/news filters, pagination (24 pages for "browser"), spelling ("Did you mean…"), related searches, suggestion dropdown, favicon proxy — captured in `docs/screenshots/search-*.png` |
+| Crawling | real HTTP crawl of 26 hosts over two passes, robots.txt obeyed, near-duplicates dropped, redirects and errors counted |
+| Browser integration | `xiro-core` tests for engine selection, URL building and moved service address; New Tab and Settings type-check and build (`tsc --noEmit`, `vite build`) |
+
+Two of the 39 labelled queries miss because the pages they expect are not in the
+index (`gnu.org/philosophy/free-sw.html` and the Bash manual), not because
+ranking failed: the crawler never reached them. The full per-query output is in
+`search/eval/results.json`.
+
+## Limits (honest list)
+
+- Coverage is 854 pages from 26 sites. It is not a web index; it is a working
+  engine with a small index and a documented path to a bigger one.
+- No JavaScript rendering: pages whose text is drawn by scripts contribute little.
+- Images/Videos/News tabs filter on metadata the crawler really extracted
+  (OG image/video, publish date, article paths). A site that declares none shows
+  nothing there, and no thumbnail is invented.
+- Spelling correction works on single words.
+- The service is a separate process. The Windows installer does not start it for
+  you yet: run `xiro-search.exe serve` (see `artifacts/`). Until then the New Tab
+  and the address bar report that XIRO Search is offline instead of silently
+  searching with someone else.
+- `Crawl-delay` is honoured and the default is one request per second per host;
+  a big index therefore takes hours, by design.

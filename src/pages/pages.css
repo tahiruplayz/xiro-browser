@@ -398,3 +398,47 @@
   height: 28px;
   border-width: 3px;
 }
+
+.xiro-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: -6px 0 4px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #26262e);
+  background: color-mix(in srgb, var(--surface, #141419) 82%, transparent);
+  font-size: 12px;
+  color: var(--text-dim, #9a9aa6);
+}
+.xiro-status svg { opacity: 0.7; }
+
+.hero-suggest {
+  list-style: none;
+  margin: -10px auto 0;
+  padding: 6px;
+  width: min(560px, 100%);
+  border-radius: 16px;
+  border: 1px solid var(--line, #26262e);
+  background: var(--surface, #141419);
+  box-shadow: 0 24px 60px -32px #000;
+  text-align: left;
+}
+.hero-suggest li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text, #f2f2f5);
+  font-size: 14px;
+  cursor: pointer;
+}
+.hero-suggest li button.on,
+.hero-suggest li button:hover {
+  background: color-mix(in srgb, var(--accent, #ff3b52) 14%, transparent);
+}
+.hero-suggest li button svg { opacity: 0.6; }

@@ -19,7 +19,9 @@ pub enum Startup {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum SearchEngineKind {
+    /// XIRO's own index, served locally by `xiro-search`.
     #[default]
+    Xiro,
     Brave,
     Google,
     Bing,
@@ -91,6 +93,8 @@ pub struct Settings {
     pub search_engine: SearchEngineKind,
     pub custom_search_name: String,
     pub custom_search_url: String,
+    /// Base address of the local XIRO Search service.
+    pub xiro_search_url: String,
     /// Empty means the Windows Downloads folder.
     pub download_dir: String,
     pub ask_download_location: bool,
@@ -116,9 +120,10 @@ impl Default for Settings {
             show_home_button: true,
             show_bookmarks_bar: true,
             window_buttons_left: true,
-            search_engine: SearchEngineKind::Brave,
+            search_engine: SearchEngineKind::Xiro,
             custom_search_name: String::new(),
             custom_search_url: String::new(),
+            xiro_search_url: crate::address::DEFAULT_XIRO_SEARCH.to_string(),
             download_dir: String::new(),
             ask_download_location: false,
             memory_saver: MemorySaver::Balanced,
@@ -138,6 +143,9 @@ impl Default for Settings {
 impl Settings {
     pub fn engine(&self) -> SearchEngine {
         match self.search_engine {
+            SearchEngineKind::Xiro => SearchEngine::Xiro {
+                base: self.xiro_search_url.clone(),
+            },
             SearchEngineKind::Brave => SearchEngine::Brave,
             SearchEngineKind::Google => SearchEngine::Google,
             SearchEngineKind::Bing => SearchEngine::Bing,
@@ -182,6 +190,15 @@ impl Settings {
         self.startup_pages.retain(|p| !p.trim().is_empty());
         self.startup_pages.truncate(20);
         self.custom_search_url = self.custom_search_url.trim().to_string();
+        self.xiro_search_url = self.xiro_search_url.trim().trim_end_matches('/').to_string();
+        if self.xiro_search_url.is_empty() {
+            self.xiro_search_url = crate::address::DEFAULT_XIRO_SEARCH.to_string();
+        }
+        if self.search_engine == SearchEngineKind::Xiro
+            && !SearchEngine::is_valid_xiro_base(&self.xiro_search_url)
+        {
+            return Err("The XIRO Search address must be an http(s) address such as http://127.0.0.1:8720".into());
+        }
         if self.search_engine == SearchEngineKind::Custom && !SearchEngine::is_valid_template(&self.custom_search_url) {
             return Err("A custom search URL must be an http(s) address containing %s".into());
         }
@@ -206,7 +223,7 @@ mod tests {
     fn missing_fields_use_defaults() {
         let s: Settings = serde_json::from_str(r#"{"httpsOnly":false}"#).unwrap();
         assert!(!s.https_only);
-        assert_eq!(s.search_engine, SearchEngineKind::Brave);
+        assert_eq!(s.search_engine, SearchEngineKind::Xiro);
         assert!(s.block_popups);
     }
 
@@ -223,6 +240,28 @@ mod tests {
         assert_eq!(s.homepage, "https://example.com/", "failed patches change nothing");
         s.apply_patch(&json!({"searchEngine": "custom", "customSearchUrl": "https://x.example/?q=%s"})).unwrap();
         assert_eq!(s.engine().search_url("a").as_str(), "https://x.example/?q=a");
+    }
+
+    #[test]
+    fn xiro_search_is_the_default_engine() {
+        let s = Settings::default();
+        assert_eq!(s.engine().name(), "XIRO Search");
+        assert_eq!(
+            s.engine().search_url("rust memory").as_str(),
+            "http://127.0.0.1:8720/search?q=rust+memory"
+        );
+    }
+
+    #[test]
+    fn xiro_search_address_can_be_moved() {
+        let mut s = Settings::default();
+        s.apply_patch(&json!({"xiroSearchUrl": "http://127.0.0.1:9100/"})).unwrap();
+        assert_eq!(
+            s.engine().search_url("a b").as_str(),
+            "http://127.0.0.1:9100/search?q=a+b"
+        );
+        assert!(s.apply_patch(&json!({"xiroSearchUrl": "not a url"})).is_err());
+        assert_eq!(s.xiro_search_url, "http://127.0.0.1:9100", "a rejected patch changes nothing");
     }
 
     #[test]

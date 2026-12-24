@@ -1,0 +1,387 @@
+//! HTTP layer: the search pages, the JSON API, suggestions, statistics and a
+//! small favicon proxy (so result pages never load anything from a third
+//! party directly).
+
+use anyhow::Result;
+use axum::{
+    body::Body,
+    extract::{Query, State},
+    http::{header, HeaderValue, StatusCode},
+    response::{Html, IntoResponse, Response},
+    routing::get,
+    Router,
+};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use crate::db::Store;
+use crate::pages;
+use crate::search::{self, SearchOptions};
+
+pub struct App {
+    pub store: Mutex<Store>,
+    client: reqwest::Client,
+    icons: Mutex<HashMap<String, (Vec<u8>, String, Instant)>>,
+}
+
+impl App {
+    pub fn new(store: Store) -> Result<Self> {
+        let client = reqwest::Client::builder()
+            .user_agent("XiroSearchBot/0.1 (+http://127.0.0.1:8720/about)")
+            .timeout(Duration::from_secs(8))
+            .redirect(reqwest::redirect::Policy::limited(4))
+            .build()?;
+        Ok(Self {
+            store: Mutex::new(store),
+            client,
+            icons: Mutex::new(HashMap::new()),
+        })
+    }
+}
+
+fn param<'a>(params: &'a HashMap<String, String>, key: &str) -> Option<&'a str> {
+    params.get(key).map(|s| s.trim()).filter(|s| !s.is_empty())
+}
+
+fn parse_time(value: &str) -> Option<i64> {
+    // Accept YYYY-MM-DD or a raw Unix timestamp.
+    if let Ok(ts) = value.parse::<i64>() {
+        return Some(ts);
+    }
+    let parts: Vec<&str> = value.split(['-', '/']).collect();
+    if parts.len() == 3 {
+        let y: i32 = parts[0].parse().ok()?;
+        let m: u32 = parts[1].parse().ok()?;
+        let d: u32 = parts[2].parse().ok()?;
+        if (1..=12).contains(&m) && (1..=31).contains(&d) {
+            // Reuse the extractor's civil-date maths through a synthetic date.
+            return crate::extract::parse_date(&format!("{y:04}-{m:02}-{d:02}"));
+        }
+    }
+    None
+}
+
+fn options_from(params: &HashMap<String, String>) -> (String, String, SearchOptions) {
+    let raw_query = param(params, "q").unwrap_or("").to_string();
+    let kind = param(params, "type").unwrap_or("all").to_string();
+    let opts = SearchOptions {
+        page: param(params, "page")
+            .and_then(|p| p.parse::<usize>().ok())
+            .unwrap_or(1)
+            .clamp(1, 100),
+        kind: match kind.as_str() {
+            "images" | "videos" | "news" => Some(kind.clone()),
+            _ => None,
+        },
+        site: param(params, "site").map(|s| s.to_string()),
+        from: param(params, "from").and_then(parse_time),
+        to: param(params, "to").and_then(parse_time),
+        ..Default::default()
+    };
+    (raw_query, kind, opts)
+}
+
+async fn index(State(app): State<Arc<App>>) -> Response {
+    let (stats, recent) = {
+        let store = app.store.lock().unwrap();
+        let _ = store.ensure_vocab();
+        (
+            store.stats().unwrap_or(crate::db::Stats {
+                documents: 0,
+                hosts: 0,
+                words: 0,
+                links: 0,
+                news_pages: 0,
+                pages_with_images: 0,
+                pages_with_video: 0,
+                vocabulary: 0,
+                last_crawl: None,
+            }),
+            store.recent_queries(8).unwrap_or_default(),
+        )
+    };
+    Html(pages::home(&stats, &recent)).into_response()
+}
+
+async fn search_page(
+    State(app): State<Arc<App>>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let (raw_query, kind, opts) = options_from(&params);
+    if raw_query.is_empty() {
+        return axum::response::Redirect::to("/").into_response();
+    }
+    let response = {
+        let mut store = app.store.lock().unwrap();
+        let _ = store.ensure_vocab();
+        let result = search::search(&store, &raw_query, &opts);
+        if let Ok(response) = &result {
+            let _ = store.log_query(&raw_query);
+            if response.total == 0 {
+                let _ = store.log_follow_up(&raw_query, &raw_query);
+            }
+        }
+        result
+    };
+    match response {
+        Ok(response) => Html(pages::results_page(&response, &kind)).into_response(),
+        Err(error) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Html(pages::error_page(500, &format!("Search failed: {error}"))),
+        )
+            .into_response(),
+    }
+}
+
+async fn api_search(
+    State(app): State<Arc<App>>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let (raw_query, _, opts) = options_from(&params);
+    if raw_query.is_empty() {
+        return json(StatusCode::BAD_REQUEST, serde_json::json!({"error": "missing q"}));
+    }
+    let result = {
+        let mut store = app.store.lock().unwrap();
+        let _ = store.ensure_vocab();
+        let outcome = search::search(&store, &raw_query, &opts);
+        if outcome.is_ok() {
+            let _ = store.log_query(&raw_query);
+        }
+        outcome
+    };
+    match result {
+        Ok(response) => json(StatusCode::OK, serde_json::to_value(response).unwrap_or_default()),
+        Err(error) => json(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            serde_json::json!({"error": error.to_string()}),
+        ),
+    }
+}
+
+async fn api_suggest(
+    State(app): State<Arc<App>>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let prefix = param(&params, "q").unwrap_or("");
+    if prefix.is_empty() {
+        return json(StatusCode::OK, serde_json::json!({"suggestions": []}));
+    }
+    let suggestions = {
+        let store = app.store.lock().unwrap();
+        let _ = store.ensure_vocab();
+        search::suggest(&store, prefix, 8).unwrap_or_default()
+    };
+    json(
+        StatusCode::OK,
+        serde_json::json!({"query": prefix, "suggestions": suggestions}),
+    )
+}
+
+async fn api_stats(State(app): State<Arc<App>>) -> Response {
+    let stats = {
+        let store = app.store.lock().unwrap();
+        let _ = store.ensure_vocab();
+        store.stats().unwrap_or(crate::db::Stats {
+            documents: 0,
+            hosts: 0,
+            words: 0,
+            links: 0,
+            news_pages: 0,
+            pages_with_images: 0,
+            pages_with_video: 0,
+            vocabulary: 0,
+            last_crawl: None,
+        })
+    };
+    json(StatusCode::OK, serde_json::to_value(stats).unwrap_or_default())
+}
+
+async fn about(State(app): State<Arc<App>>) -> Response {
+    let (stats, hosts) = {
+        let store = app.store.lock().unwrap();
+        let _ = store.ensure_vocab();
+        (
+            store.stats().unwrap_or(crate::db::Stats {
+                documents: 0,
+                hosts: 0,
+                words: 0,
+                links: 0,
+                news_pages: 0,
+                pages_with_images: 0,
+                pages_with_video: 0,
+                vocabulary: 0,
+                last_crawl: None,
+            }),
+            store.top_hosts(40).unwrap_or_default(),
+        )
+    };
+    Html(pages::about(&stats, &hosts)).into_response()
+}
+
+fn json(status: StatusCode, value: serde_json::Value) -> Response {
+    let body = serde_json::to_string(&value).unwrap_or_else(|_| "{}".to_string());
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "application/json; charset=utf-8")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Body::from(body))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+fn svg_avatar(host: &str) -> Vec<u8> {
+    let letter = host
+        .trim_start_matches("www.")
+        .chars()
+        .next()
+        .unwrap_or('?')
+        .to_ascii_uppercase();
+    let hash = crate::text::fnv1a(host);
+    let palette = ["#ff3b52", "#7c5cff", "#12b886", "#f08c00", "#1c7ed6", "#e64980"];
+    let colour = palette[(hash % palette.len() as u64) as usize];
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<rect width="64" height="64" rx="16" fill="{colour}"/>
+<text x="32" y="43" font-family="Segoe UI,Arial,sans-serif" font-size="34" font-weight="700"
+ text-anchor="middle" fill="#ffffff">{letter}</text></svg>"##
+    )
+    .into_bytes()
+}
+
+async fn favicon(
+    State(app): State<Arc<App>>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let target = param(&params, "u").unwrap_or("").to_string();
+    if target.is_empty() {
+        return image_response(svg_avatar("xiro"), "image/svg+xml");
+    }
+    let host = url::Url::parse(&target)
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h.to_string()))
+        .unwrap_or_else(|| target.clone());
+
+    if let Some((bytes, kind, stored)) = app.icons.lock().unwrap().get(&target).cloned() {
+        if stored.elapsed() < Duration::from_secs(86_400) {
+            return image_response(bytes, &kind);
+        }
+    }
+
+    let fetched = match app.client.get(&target).send().await {
+        Ok(response) if response.status().is_success() => {
+            let content_type = response
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("image/png")
+                .to_string();
+            if content_type.starts_with("image/") || content_type.contains("octet-stream") {
+                response.bytes().await.ok().filter(|b| b.len() < 512 * 1024).map(|b| {
+                    let kind = if content_type.contains("octet-stream") {
+                        "image/x-icon".to_string()
+                    } else {
+                        content_type
+                    };
+                    (b.to_vec(), kind)
+                })
+            } else {
+                None
+            }
+        }
+        _ => None,
+    };
+
+    match fetched {
+        Some((bytes, kind)) => {
+            let mut icons = app.icons.lock().unwrap();
+            if icons.len() > 2000 {
+                icons.clear();
+            }
+            icons.insert(target, (bytes.clone(), kind.clone(), Instant::now()));
+            image_response(bytes, &kind)
+        }
+        None => image_response(svg_avatar(&host), "image/svg+xml"),
+    }
+}
+
+fn image_response(bytes: Vec<u8>, content_type: &str) -> Response {
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "public, max-age=604800")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .body(Body::from(bytes))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+async fn robots() -> Response {
+    let body = "User-agent: *\nDisallow: /api/\nAllow: /\n";
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
+        .body(Body::from(body))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+async fn opensearch() -> Response {
+    let body = r#"<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+<ShortName>XIRO Search</ShortName>
+<Description>XIRO's own web index</Description>
+<InputEncoding>UTF-8</InputEncoding>
+<Url type="text/html" method="get" template="http://127.0.0.1:8720/search?q={searchTerms}"/>
+</OpenSearchDescription>"#;
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "application/opensearchdescription+xml")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .body(Body::from(body))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+async fn healthz(State(app): State<Arc<App>>) -> Response {
+    let docs = {
+        let store = app.store.lock().unwrap();
+        store.count_docs().unwrap_or(0)
+    };
+    json(StatusCode::OK, serde_json::json!({"ok": true, "documents": docs}))
+}
+
+async fn not_found() -> Response {
+    (
+        StatusCode::NOT_FOUND,
+        Html(pages::error_page(404, "That page is not part of XIRO Search.")),
+    )
+        .into_response()
+}
+
+pub fn router(app: Arc<App>) -> Router {
+    Router::new()
+        .route("/", get(index))
+        .route("/search", get(search_page))
+        .route("/api/search", get(api_search))
+        .route("/api/suggest", get(api_suggest))
+        .route("/api/stats", get(api_stats))
+        .route("/about", get(about))
+        .route("/favicon", get(favicon))
+        .route("/favicon.ico", get(favicon))
+        .route("/robots.txt", get(robots))
+        .route("/opensearch.xml", get(opensearch))
+        .route("/healthz", get(healthz))
+        .fallback(not_found)
+        .with_state(app)
+}
+
+pub async fn serve(app: Arc<App>, addr: std::net::SocketAddr) -> Result<()> {
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    println!("XIRO Search listening on http://{addr}");
+    axum::serve(listener, router(app)).await?;
+    Ok(())
+}
+
+#[allow(dead_code)]
+fn _assert_headers() {
+    let _ = HeaderValue::from_static("text/html");
+}

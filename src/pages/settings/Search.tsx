@@ -2,6 +2,72 @@ import { useEffect, useState } from "react";
 import type { Settings } from "../../types";
 import { Group, Row, Select, type SectionProps } from "./controls";
 
+type SearchStatus =
+  | { kind: "checking" }
+  | { kind: "online"; documents: number; hosts?: number }
+  | { kind: "offline"; reason: string };
+
+/** Live status of the local XIRO Search service, checked over HTTP. */
+function XiroSettings({ settings, patch }: Pick<SectionProps, "settings" | "patch">) {
+  const [url, setUrl] = useState(settings.xiroSearchUrl);
+  const [status, setStatus] = useState<SearchStatus>({ kind: "checking" });
+
+  const check = (address: string) => {
+    setStatus({ kind: "checking" });
+    const base = address.trim().replace(/\/+$/, "");
+    fetch(`${base}/api/stats`, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
+      .then((data: { documents?: number; hosts?: number }) => {
+        if (typeof data.documents !== "number" || data.documents === 0) {
+          setStatus({ kind: "offline", reason: "the index is empty" });
+        } else {
+          setStatus({ kind: "online", documents: data.documents, hosts: data.hosts });
+        }
+      })
+      .catch((error) => setStatus({ kind: "offline", reason: String(error.message ?? error) }));
+  };
+
+  useEffect(() => {
+    setUrl(settings.xiroSearchUrl);
+    check(settings.xiroSearchUrl);
+    // Re-check when the stored address changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.xiroSearchUrl]);
+
+  const detail =
+    status.kind === "checking"
+      ? "Checking the service…"
+      : status.kind === "online"
+        ? `Online — ${status.documents.toLocaleString()} pages indexed${status.hosts ? ` from ${status.hosts} sites` : ""}.`
+        : `Not reachable (${status.reason}). Start it with: xiro-search serve`;
+
+  return (
+    <Row block label="XIRO Search address" detail={detail}>
+      <input
+        className="text-input"
+        aria-label="XIRO Search address"
+        placeholder="http://127.0.0.1:8720"
+        value={url}
+        spellCheck={false}
+        onChange={(e) => setUrl(e.target.value)}
+      />
+      <button
+        className="button"
+        disabled={!url.trim()}
+        onClick={() => {
+          patch({ xiroSearchUrl: url.trim() });
+          check(url.trim());
+        }}
+      >
+        Save and check
+      </button>
+      <button className="button" onClick={() => check(url.trim())}>
+        Check again
+      </button>
+    </Row>
+  );
+}
+
 export function Search({ settings, patch }: SectionProps) {
   const [engine, setEngine] = useState(settings.searchEngine);
   const [name, setName] = useState(settings.customSearchName);
@@ -14,6 +80,7 @@ export function Search({ settings, patch }: SectionProps) {
         label="Used by the address bar"
         value={engine}
         options={[
+          ["xiro", "XIRO Search (built in)"],
           ["brave", "Brave Search"],
           ["google", "Google"],
           ["bing", "Bing"],
@@ -28,6 +95,7 @@ export function Search({ settings, patch }: SectionProps) {
           if (searchEngine !== "custom") patch({ searchEngine });
         }}
       />
+      {engine === "xiro" && <XiroSettings settings={settings} patch={patch} />}
       {engine === "custom" && (
         <Row block label="Custom search engine" detail="Use %s where the search words go.">
           <input

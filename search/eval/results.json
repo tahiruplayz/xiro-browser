@@ -1,0 +1,748 @@
+{
+  "cases": 39,
+  "hit_at_1": 0.7435897435897436,
+  "hit_at_3": 0.8461538461538461,
+  "hit_at_10": 0.9487179487179487,
+  "mrr_at_10": 0.8115384615384615,
+  "ndcg_at_10": 0.8815162994090457,
+  "zero_result_queries": 0,
+  "mean_ms": 24.53846153846154,
+  "details": [
+    {
+      "query": "rust ownership",
+      "expected": [
+        "https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html",
+        "https://doc.rust-lang.org/book/ch04"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html",
+        "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+        "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+        "https://doc.rust-lang.org/book/ch05-03-method-syntax.html",
+        "https://www.rust-lang.org/",
+        "https://doc.rust-lang.org/book/ch15-02-deref.html",
+        "https://blog.rust-lang.org/inside-rust",
+        "https://doc.rust-lang.org/book/ch00-00-introduction.html",
+        "https://doc.rust-lang.org/std/vec/struct.Vec.html",
+        "https://doc.rust-lang.org/book/ch03-05-control-flow.html"
+      ]
+    },
+    {
+      "query": "what is a web browser",
+      "expected": [
+        "https://en.wikipedia.org/wiki/Web_browser"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://en.wikipedia.org/wiki/Web_browser",
+        "https://en.wikipedia.org/wiki/Brave_(web_browser)",
+        "https://en.wikipedia.org/wiki/Safari_(web_browser)",
+        "https://en.wikipedia.org/wiki/Chromium_(web_browser)",
+        "https://en.wikipedia.org/wiki/Talk:Web_browser",
+        "https://developer.mozilla.org/en-US/docs/Web/API/File_System_API",
+        "https://nodejs.org/learn/getting-started/differences-between-nodejs-and-the-browser",
+        "https://web.dev/",
+        "https://www.w3.org/WAI/perspective-videos/customizable",
+        "https://web.dev/learn/css/the-cascade"
+      ]
+    },
+    {
+      "query": "sqlite full text search",
+      "expected": [
+        "https://sqlite.org/fts5.html"
+      ],
+      "found_at": 4,
+      "top": [
+        "https://en.wikipedia.org/wiki/SQLite",
+        "https://sqlite.org/docs.html",
+        "https://sqlite.org/releaselog/3_9_0.html",
+        "https://sqlite.org/howtocompile.html",
+        "https://sqlite.org/fts5.html",
+        "https://www.sqlite.org/optoverview.html",
+        "https://sqlite.org/pragma.html",
+        "https://sqlite.org/cli.html",
+        "https://sqlite.org/vtab.html",
+        "https://www.sqlite.org/lang_select.html"
+      ]
+    },
+    {
+      "query": "python tutorial",
+      "expected": [
+        "https://docs.python.org/3/tutorial"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://docs.python.org/3/tutorial/index.html",
+        "https://docs.python.org/3/tutorial/whatnow.html",
+        "https://www.python.org/",
+        "https://docs.python.org/3/tutorial/venv.html",
+        "https://docs.python.org/3/tutorial/appetite.html",
+        "https://docs.python.org/3/tutorial/interactive.html",
+        "https://docs.python.org/3/tutorial/appendix.html",
+        "https://docs.python.org/3/tutorial/interpreter.html",
+        "https://docs.python.org/3/tutorial/introduction.html",
+        "https://docs.python.org/3/tutorial/floatingpoint.html"
+      ]
+    },
+    {
+      "query": "kubernetes concepts overview",
+      "expected": [
+        "https://kubernetes.io/docs/concepts/overview"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://kubernetes.io/docs/concepts/overview",
+        "https://kubernetes.io/docs/home",
+        "https://kubernetes.io/docs/tutorials",
+        "https://kubernetes.io/docs/setup",
+        "https://kubernetes.io/docs/home/supported-doc-versions",
+        "https://kubernetes.io/docs/setup/learning-environment",
+        "https://kubernetes.io/fr/docs/concepts/overview",
+        "https://kubernetes.io/fa/docs/tutorials",
+        "https://kubernetes.io/es/docs/concepts",
+        "https://kubernetes.io/ja/docs/concepts/overview"
+      ]
+    },
+    {
+      "query": "javascript mdn",
+      "expected": [
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Working_with_objects",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_classes",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Loops_and_iteration"
+      ]
+    },
+    {
+      "query": "typescript handbook",
+      "expected": [
+        "https://www.typescriptlang.org/docs/handbook/intro.html"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://www.typescriptlang.org/docs/handbook/intro.html",
+        "https://www.typescriptlang.org/docs/handbook/enums.html",
+        "https://www.typescriptlang.org/docs",
+        "https://react.dev/learn/typescript",
+        "https://www.typescriptlang.org/docs/handbook/typescript-from-scratch.html",
+        "https://www.typescriptlang.org/docs/handbook/2/keyof-types.html",
+        "https://www.typescriptlang.org/docs/handbook/2/types-from-types.html",
+        "https://www.typescriptlang.org/docs/handbook/modules/introduction.html",
+        "https://www.typescriptlang.org/docs/handbook/2/typeof-types.html",
+        "https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html"
+      ]
+    },
+    {
+      "query": "vite guide",
+      "expected": [
+        "https://vite.dev/guide"
+      ],
+      "found_at": 2,
+      "top": [
+        "https://tauri.app/start/frontend/vite",
+        "https://vite.dev/blog",
+        "https://vite.dev/guide",
+        "https://vite.dev/guide/philosophy",
+        "https://vite.dev/guide/using-plugins",
+        "https://vite.dev/guide/ssr",
+        "https://vite.dev/guide/why",
+        "https://vite.dev/guide/env-and-mode",
+        "https://vite.dev/guide/cli",
+        "https://vite.dev/guide/performance"
+      ]
+    },
+    {
+      "query": "tauri documentation",
+      "expected": [
+        "https://tauri.app/"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://tauri.app/start/migrate/from-tauri-1",
+        "https://tauri.app/start/frontend/qwik",
+        "https://tauri.app/blog",
+        "https://tauri.app/start/project-structure",
+        "https://tauri.app/concept/size",
+        "https://tauri.app/start/frontend/vite",
+        "https://tauri.app/start/frontend/sveltekit",
+        "https://tauri.app/start/create-project",
+        "https://tauri.app/start",
+        "https://tauri.app/distribute"
+      ]
+    },
+    {
+      "query": "git book",
+      "expected": [
+        "https://git-scm.com/book/en/v2"
+      ],
+      "found_at": 4,
+      "top": [
+        "https://git-scm.com/docs/git-mv",
+        "https://git-scm.com/docs/git-bugreport",
+        "https://git-scm.com/docs/git-help",
+        "https://git-scm.com/docs/git-rm",
+        "https://git-scm.com/book/en/v2",
+        "https://git-scm.com/docs/git-restore",
+        "https://git-scm.com/docs/git-init",
+        "https://git-scm.com/docs/git-remote",
+        "https://git-scm.com/docs/git-switch",
+        "https://git-scm.com/docs/git-mergetool"
+      ]
+    },
+    {
+      "query": "free software definition",
+      "expected": [
+        "https://www.gnu.org/philosophy/free-sw.html"
+      ],
+      "found_at": null,
+      "top": [
+        "https://www.w3.org/standards/types",
+        "https://en.wikipedia.org/wiki/TypeScript",
+        "https://docs.python.org/license.html",
+        "https://en.wikipedia.org/wiki/Web_crawler",
+        "https://en.wikipedia.org/wiki/Graphics_processing_unit",
+        "https://en.wikipedia.org/wiki/Python_(programming_language)",
+        "https://en.wikipedia.org/wiki/SQLite",
+        "https://go.dev/doc/faq",
+        "https://en.wikipedia.org/wiki/Web_browser",
+        "https://www.w3.org/membership/list"
+      ]
+    },
+    {
+      "query": "apache http server documentation",
+      "expected": [
+        "https://httpd.apache.org/docs/2.4"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://httpd.apache.org/docs/2.4",
+        "https://httpd.apache.org/docs",
+        "http://httpd.apache.org/docs-project",
+        "https://httpd.apache.org/docs/sitemap.html",
+        "https://httpd.apache.org/",
+        "https://httpd.apache.org/docs/new_features_2_0.html",
+        "https://httpd.apache.org/docs/ko",
+        "https://httpd.apache.org/docs/new_features_2_2.html",
+        "https://httpd.apache.org/docs/fr",
+        "https://httpd.apache.org/docs/mod"
+      ]
+    },
+    {
+      "query": "rust programming language",
+      "expected": [
+        "https://en.wikipedia.org/wiki/Rust_(programming_language)"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+        "https://doc.rust-lang.org/book",
+        "https://doc.rust-lang.org/book/ch00-00-introduction.html",
+        "https://doc.rust-lang.org/book/ch01-00-getting-started.html",
+        "https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html",
+        "https://www.rust-lang.org/policies/licenses",
+        "https://doc.rust-lang.org/book/ch06-00-enums.html",
+        "https://www.rust-lang.org/learn",
+        "https://doc.rust-lang.org/book/ch01-01-installation.html",
+        "https://www.rust-lang.org/"
+      ]
+    },
+    {
+      "query": "when to use sqlite",
+      "expected": [
+        "https://sqlite.org/whentouse.html"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://sqlite.org/whentouse.html",
+        "https://en.wikipedia.org/wiki/SQLite",
+        "https://sqlite.org/docs.html",
+        "https://sqlite.org/download.html",
+        "https://sqlite.org/support.html",
+        "https://sqlite.org/prosupport.html",
+        "https://sqlite.org/howtocompile.html",
+        "https://sqlite.org/copyright.html",
+        "https://sqlite.org/about.html",
+        "https://sqlite.org/amalgamation.html"
+      ]
+    },
+    {
+      "query": "postgresql documentation",
+      "expected": [
+        "https://www.postgresql.org/docs/current/index.html"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://www.postgresql.org/docs/current/index.html",
+        "https://www.postgresql.org/docs/14/index.html",
+        "https://www.postgresql.org/docs/17/index.html",
+        "https://www.postgresql.org/docs/18/index.html",
+        "https://www.postgresql.org/docs/15/index.html",
+        "https://www.postgresql.org/docs/16/index.html",
+        "https://www.postgresql.org/docs",
+        "https://www.postgresql.org/docs/9.6/index.html",
+        "https://www.postgresql.org/docs/13/index.html",
+        "https://www.postgresql.org/docs/12/index.html"
+      ]
+    },
+    {
+      "query": "react learn",
+      "expected": [
+        "https://react.dev/learn"
+      ],
+      "found_at": 1,
+      "top": [
+        "https://react.dev/reference/react",
+        "https://react.dev/learn/installation",
+        "https://react.dev/learn/react-developer-tools",
+        "https://react.dev/learn/add-react-to-an-existing-project",
+        "https://react.dev/learn/creating-a-react-app",
+        "https://react.dev/learn/setup",
+        "https://react.dev/learn/react-compiler",
+        "https://react.dev/learn/your-first-component",
+        "https://react.dev/learn/typescript",
+        "https://react.dev/learn/build-a-react-app-from-scratch"
+      ]
+    },
+    {
+      "query": "node.js learn",
+      "expected": [
+        "https://nodejs.org/en/learn"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://nodejs.org/en/learn",
+        "https://nodejs.org/learn/getting-started/how-much-javascript-do-you-need-to-know-to-use-nodejs",
+        "https://nodejs.org/learn/getting-started/nodejs-the-difference-between-development-and-production",
+        "https://nodejs.org/learn/getting-started/ecmascript-2015-es6-and-beyond",
+        "https://nodejs.org/learn/getting-started/node-version-managers",
+        "https://nodejs.org/learn/command-line/accept-input-from-the-command-line-in-nodejs",
+        "https://nodejs.org/learn/command-line/run-nodejs-scripts-from-the-command-line",
+        "https://nodejs.org/learn/getting-started/introduction-to-nodejs",
+        "https://nodejs.org/learn/getting-started/differences-between-nodejs-and-the-browser",
+        "https://nodejs.org/learn/command-line/how-to-read-environment-variables-from-nodejs"
+      ]
+    },
+    {
+      "query": "go documentation",
+      "expected": [
+        "https://go.dev/doc"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://go.dev/doc",
+        "https://docs.python.org/3/tutorial/whatnow.html",
+        "https://go.dev/doc/effective_go",
+        "https://redis.io/docs/develop/clients/go",
+        "https://go.dev/help",
+        "https://go.dev/blog",
+        "https://go.dev/learn",
+        "https://go.dev/security",
+        "https://go.dev/solutions/case-studies",
+        "https://go.dev/talks"
+      ]
+    },
+    {
+      "query": "web.dev learn",
+      "expected": [
+        "https://web.dev/learn"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://web.dev/learn",
+        "https://web.dev/learn/privacy",
+        "https://web.dev/learn/testing",
+        "https://web.dev/learn/ai",
+        "https://web.dev/learn/design",
+        "https://web.dev/learn/images",
+        "https://web.dev/learn/accessibility",
+        "https://web.dev/learn/html",
+        "https://web.dev/learn/javascript",
+        "https://web.dev/learn/forms"
+      ]
+    },
+    {
+      "query": "nasa solar system",
+      "expected": [
+        "https://science.nasa.gov/solar-system"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://science.nasa.gov/solar-system",
+        "https://science.nasa.gov/missions/webb/evidence-stacks-up-nasas-webb-details-some-of-first-stars-to-form",
+        "https://science.nasa.gov/directorates/smd/nasas-dragonfly-gears-up-to-probe-titan-element-by-element",
+        "https://science.nasa.gov/nasa-missions",
+        "https://science.nasa.gov/mission/webb",
+        "https://en.wikipedia.org/wiki/Solar_System",
+        "https://science.nasa.gov/universe",
+        "https://science.nasa.gov/learning-resources",
+        "https://science.nasa.gov/technology",
+        "https://science.nasa.gov/3d-resources"
+      ]
+    },
+    {
+      "query": "linux kernel documentation",
+      "expected": [
+        "https://www.kernel.org/doc/html/latest"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://www.kernel.org/doc/html/latest/kernel-hacking/index.html",
+        "https://www.kernel.org/doc/html/latest/process/index.html",
+        "https://www.kernel.org/doc/html/latest/admin-guide/index.html",
+        "https://www.kernel.org/doc/html/latest/dev-tools/index.html",
+        "https://www.kernel.org/doc/html/latest/dev-tools/testing-overview.html",
+        "https://www.kernel.org/doc/html/latest/core-api/index.html",
+        "https://www.kernel.org/doc/html/latest",
+        "https://www.kernel.org/doc/html/latest/process/8.Conclusion.html",
+        "https://www.kernel.org/doc/html/latest/translations/index.html",
+        "https://www.kernel.org/doc/html/latest/admin-guide/reporting-issues.html"
+      ]
+    },
+    {
+      "query": "chrome developer blog",
+      "expected": [
+        "https://developer.chrome.com/blog"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://developer.chrome.com/blog",
+        "https://web.dev/blog",
+        "https://en.wikipedia.org/wiki/Google_Chrome",
+        "https://react.dev/learn/react-developer-tools",
+        "https://developer.chrome.com/docs/chromedriver",
+        "https://developer.chrome.com/docs/webstore",
+        "https://developer.chrome.com/docs/modern-web-guidance",
+        "https://developer.chrome.com/docs/extensions",
+        "https://developer.chrome.com/docs/iwa",
+        "https://developer.chrome.com/docs"
+      ]
+    },
+    {
+      "query": "rust blog",
+      "expected": [
+        "https://blog.rust-lang.org/"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://blog.rust-lang.org/inside-rust",
+        "https://blog.rust-lang.org/2026/10/26/how-to-fund-rust-contributors",
+        "https://blog.rust-lang.org/2026/10/15/Rust-1.99.1",
+        "https://blog.rust-lang.org/2026/07/16/Rust-1.97.1",
+        "https://blog.rust-lang.org/2026/11/27/Rust-1.100.1",
+        "https://blog.rust-lang.org/2026/09/03/Rust-1.98.1",
+        "https://blog.rust-lang.org/2026/10/01/Rust-1.99.0",
+        "https://blog.rust-lang.org/2026/08/20/Rust-1.98.0",
+        "https://blog.rust-lang.org/2026/09/07/rust-debugging-survey-2026-results",
+        "https://blog.rust-lang.org/2026/12/17/Rustup-1.29.4"
+      ]
+    },
+    {
+      "query": "w3c standards",
+      "expected": [
+        "https://www.w3.org/standards"
+      ],
+      "found_at": 1,
+      "top": [
+        "https://www.w3.org/TR",
+        "https://www.w3.org/standards/translations",
+        "https://www.w3.org/WAI/videos/standards-and-benefits",
+        "https://www.w3.org/standards/about",
+        "https://www.w3.org/standards",
+        "https://www.w3.org/standards/review",
+        "https://www.w3.org/standards/types",
+        "https://www.w3.org/WAI/standards-guidelines",
+        "https://www.w3.org/get-involved/promote",
+        "https://www.w3.org/Member"
+      ]
+    },
+    {
+      "query": "web crawler",
+      "expected": [
+        "https://en.wikipedia.org/wiki/Web_crawler"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://en.wikipedia.org/wiki/Web_crawler",
+        "https://en.wikipedia.org/wiki/Search_engine",
+        "https://go.dev/doc",
+        "https://en.wikipedia.org/wiki/PageRank",
+        "https://developer.mozilla.org/en-US/docs/Web/HTML",
+        "https://developer.mozilla.org/en-US/docs/Web/HTML/Guides",
+        "https://vite.dev/guide/dep-pre-bundling",
+        "https://www.w3.org/WAI/perspective-videos/layout",
+        "https://www.w3.org/WAI/perspective-videos/notifications",
+        "https://www.w3.org/WAI/perspective-videos/keyboard"
+      ]
+    },
+    {
+      "query": "pagerank",
+      "expected": [
+        "https://en.wikipedia.org/wiki/PageRank"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://en.wikipedia.org/wiki/PageRank",
+        "https://en.wikipedia.org/wiki/Web_crawler",
+        "https://en.wikipedia.org/wiki/Search_engine"
+      ]
+    },
+    {
+      "query": "http cookies",
+      "expected": [
+        "https://en.wikipedia.org/wiki/HTTP_cookie"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://en.wikipedia.org/wiki/HTTP_cookie",
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP",
+        "https://web.dev/shows",
+        "https://www.electronjs.org/pt/docs/latest",
+        "https://www.electronjs.org/es/docs/latest",
+        "https://en.wikipedia.org/wiki/Web_browser",
+        "https://www.electronjs.org/fr/docs/latest",
+        "https://en.wikipedia.org/wiki/Safari_(web_browser)",
+        "https://developer.chrome.com/docs/modern-web-guidance",
+        "https://docs.python.org/3/py-modindex.html"
+      ]
+    },
+    {
+      "query": "webassembly",
+      "expected": [
+        "https://en.wikipedia.org/wiki/WebAssembly"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://en.wikipedia.org/wiki/WebAssembly",
+        "https://nodejs.org/learn/getting-started/nodejs-with-webassembly",
+        "https://www.rust-lang.org/what/wasm",
+        "https://www.w3.org/TR",
+        "https://developer.mozilla.org/en-US/docs/Web/API/File_System_API",
+        "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference",
+        "https://web.dev/explore",
+        "https://vite.dev/guide/features",
+        "https://web.dev/explore/ai",
+        "https://developer.mozilla.org/en-US/docs/Learn"
+      ]
+    },
+    {
+      "query": "full-text search",
+      "expected": [
+        "https://en.wikipedia.org/wiki/Full-text_search"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://en.wikipedia.org/wiki/Full-text_search",
+        "https://en.wikipedia.org/wiki/Search_engine",
+        "https://redis.io/docs/develop/ai",
+        "https://www.python.org/jobs",
+        "https://www.postgresql.org/docs/current/index.html",
+        "https://www.postgresql.org/docs/14/index.html",
+        "https://www.postgresql.org/docs/17/index.html",
+        "https://www.postgresql.org/docs/18/index.html",
+        "https://www.postgresql.org/docs/15/index.html",
+        "https://www.postgresql.org/docs/16/index.html"
+      ]
+    },
+    {
+      "query": "sqlite",
+      "expected": [
+        "https://en.wikipedia.org/wiki/SQLite",
+        "https://sqlite.org/"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://sqlite.org/docs.html",
+        "https://sqlite.org/download.html",
+        "https://sqlite.org/support.html",
+        "https://sqlite.org/prosupport.html",
+        "https://sqlite.org/whentouse.html",
+        "https://sqlite.org/howtocompile.html",
+        "https://sqlite.org/copyright.html",
+        "https://sqlite.org/about.html",
+        "https://sqlite.org/amalgamation.html",
+        "https://sqlite.org/releaselog/3_9_0.html"
+      ]
+    },
+    {
+      "query": "bash manual",
+      "expected": [
+        "https://www.gnu.org/software/bash/manual"
+      ],
+      "found_at": null,
+      "top": [
+        "https://go.dev/doc/install",
+        "https://tauri.app/start/create-project",
+        "https://tauri.app/start/prerequisites",
+        "https://www.kernel.org/doc/html/latest/kbuild/index.html",
+        "https://tauri.app/",
+        "https://git-scm.com/tools/command-line",
+        "https://docs.python.org/3/tutorial/venv.html",
+        "https://docs.python.org/3/tutorial/interactive.html",
+        "https://git-scm.com/book/en/v2",
+        "https://tauri.app/reference/cli"
+      ]
+    },
+    {
+      "query": "accessibility introduction",
+      "expected": [
+        "https://www.w3.org/WAI/fundamentals/accessibility-intro"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://www.w3.org/WAI/fundamentals/accessibility-intro",
+        "https://www.w3.org/WAI/fundamentals/accessibility-intro/fr",
+        "https://www.w3.org/WAI/videos/standards-and-benefits",
+        "https://www.w3.org/mission/accessibility",
+        "https://www.w3.org/WAI/perspective-videos/keyboard",
+        "https://www.w3.org/WAI/perspective-videos/controls",
+        "https://www.w3.org/WAI/perspective-videos/captions",
+        "https://www.w3.org/WAI/perspective-videos/contrast",
+        "https://www.w3.org/WAI/perspective-videos/customizable",
+        "https://www.w3.org/WAI/perspective-videos/understandable"
+      ]
+    },
+    {
+      "query": "css learn",
+      "expected": [
+        "https://web.dev/learn/css"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://web.dev/learn/css",
+        "https://web.dev/learn/css/welcome",
+        "https://developer.mozilla.org/en-US/docs/Learn",
+        "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties",
+        "https://developer.mozilla.org/en-US/docs/Web/CSS",
+        "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Animations/Using",
+        "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Colors/Applying_color",
+        "https://web.dev/css",
+        "https://web.dev/learn",
+        "https://web.dev/learn/design"
+      ]
+    },
+    {
+      "query": "javascript learn",
+      "expected": [
+        "https://web.dev/learn/javascript"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://web.dev/learn/javascript",
+        "https://nodejs.org/learn/getting-started/the-v8-javascript-engine",
+        "https://nodejs.org/learn/getting-started/how-much-javascript-do-you-need-to-know-to-use-nodejs",
+        "https://nodejs.org/en/learn",
+        "https://nodejs.org/learn/command-line/how-to-use-the-nodejs-repl",
+        "https://nodejs.org/learn/getting-started/differences-between-nodejs-and-the-browser",
+        "https://nodejs.org/learn/getting-started/introduction-to-nodejs",
+        "https://nodejs.org/learn/command-line/run-nodejs-scripts-from-the-command-line",
+        "https://nodejs.org/learn/getting-started/node-version-managers",
+        "https://nodejs.org/learn/getting-started/nodejs-with-webassembly"
+      ]
+    },
+    {
+      "query": "electron documentation",
+      "expected": [
+        "https://www.electronjs.org/docs/latest"
+      ],
+      "found_at": 1,
+      "top": [
+        "https://www.electronjs.org/blog",
+        "https://www.electronjs.org/docs/latest",
+        "https://www.electronjs.org/docs/latest/tutorial/native-code-and-electron",
+        "https://www.electronjs.org/fr",
+        "https://www.electronjs.org/community",
+        "https://www.electronjs.org/docs/latest/tutorial/application-distribution",
+        "https://www.electronjs.org/docs/latest/development/build-instructions-gn",
+        "https://www.electronjs.org/docs/latest/tutorial/automated-testing",
+        "https://www.electronjs.org/docs/latest/tutorial/accessibility",
+        "https://www.electronjs.org/docs/latest/tutorial/process-model"
+      ]
+    },
+    {
+      "query": "redis documentation",
+      "expected": [
+        "https://redis.io/docs/latest"
+      ],
+      "found_at": 5,
+      "top": [
+        "https://redis.io/docs/develop/ai",
+        "https://redis.io/docs/integrate/redis-mcp",
+        "https://redis.io/docs/integrate/langchain-redis",
+        "https://redis.io/docs/develop/tools/redis-for-vscode",
+        "https://redis.io/docs/operate",
+        "https://redis.io/docs/latest/operate/oss_and_stack/install/install-stack",
+        "https://redis.io/docs/latest/develop/data-types",
+        "https://redis.io/docs/operate/oss_and_stack",
+        "https://redis.io/docs/operate/rs",
+        "https://redis.io/docs/operate/kubernetes"
+      ]
+    },
+    {
+      "query": "http overview",
+      "expected": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP"
+      ],
+      "found_at": 3,
+      "top": [
+        "https://httpd.apache.org/docs/new_features_2_0.html",
+        "https://httpd.apache.org/docs/new_features_2_2.html",
+        "https://httpd.apache.org/docs/new_features_2_4.html",
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP",
+        "https://nodejs.org/learn/http/anatomy-of-an-http-transaction",
+        "https://kubernetes.io/it/docs/concepts/overview",
+        "https://httpd.apache.org/docs/sitemap.html",
+        "https://httpd.apache.org/docs/mod",
+        "https://www.electronjs.org/docs/latest/tutorial/examples",
+        "https://tauri.app/start/frontend/qwik"
+      ]
+    },
+    {
+      "query": "css reference",
+      "expected": [
+        "https://developer.mozilla.org/en-US/docs/Web/CSS"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference",
+        "https://web.dev/learn/css",
+        "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides",
+        "https://web.dev/learn/css/welcome",
+        "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference",
+        "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties",
+        "https://developer.mozilla.org/en-US/docs/Web/CSS",
+        "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference",
+        "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Animations/Using",
+        "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Colors/Applying_color"
+      ]
+    },
+    {
+      "query": "web apis",
+      "expected": [
+        "https://developer.mozilla.org/en-US/docs/Web/API"
+      ],
+      "found_at": 0,
+      "top": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/File_System_API",
+        "https://developer.mozilla.org/en-US/docs/Web/API/Geolocation_API",
+        "https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API",
+        "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API",
+        "https://developer.mozilla.org/en-US/docs/Web/API",
+        "https://developer.mozilla.org/en-US",
+        "https://developer.mozilla.org/en-US/docs/Learn",
+        "https://developer.chrome.com/docs/web-platform",
+        "https://redis.io/docs/latest/apis",
+        "https://web.dev/identity"
+      ]
+    }
+  ]
+}

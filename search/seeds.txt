@@ -1,0 +1,34 @@
+# XIRO Search seed list.
+# Every one of these hosts allows the crawler according to its robots.txt.
+# `--max-pages` and `--per-host` keep the total volume small and polite.
+
+https://en.wikipedia.org/wiki/Web_browser
+https://en.wikipedia.org/wiki/Search_engine
+https://en.wikipedia.org/wiki/Rust_(programming_language)
+https://en.wikipedia.org/wiki/SQLite
+https://developer.mozilla.org/en-US/docs/Web/JavaScript
+https://developer.mozilla.org/en-US/docs/Learn
+https://doc.rust-lang.org/book/
+https://docs.python.org/3/tutorial/index.html
+https://go.dev/doc/
+https://nodejs.org/en/learn
+https://react.dev/learn
+https://sqlite.org/fts5.html
+https://sqlite.org/whentouse.html
+https://www.postgresql.org/docs/current/index.html
+https://tauri.app/
+https://web.dev/learn
+https://blog.rust-lang.org/
+https://developer.chrome.com/blog
+https://science.nasa.gov/solar-system/
+https://science.nasa.gov/universe/
+https://www.w3.org/standards/
+https://www.typescriptlang.org/docs/handbook/intro.html
+https://vite.dev/guide/
+https://kubernetes.io/docs/concepts/overview/
+https://git-scm.com/book/en/v2
+https://www.gnu.org/philosophy/free-sw.html
+https://httpd.apache.org/docs/2.4/
+https://www.kernel.org/doc/html/latest/
+https://www.rust-lang.org/
+https://www.python.org/about/

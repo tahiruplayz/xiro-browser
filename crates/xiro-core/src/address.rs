@@ -5,12 +5,17 @@ use url::Url;
 
 use crate::internal::InternalPage;
 
+/// Where the XIRO Search service listens unless the user moves it.
+pub const DEFAULT_XIRO_SEARCH: &str = "http://127.0.0.1:8720";
+
 /// Longest input we accept (Chromium's URL limit is 2 MB; nobody types that).
 const MAX_INPUT_LEN: usize = 32 * 1024;
 
 /// The search engine used for address-bar queries.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum SearchEngine {
+    /// XIRO's own index, served by the local `xiro-search` service.
+    Xiro { base: String },
     #[default]
     Brave,
     Google,
@@ -25,6 +30,7 @@ pub enum SearchEngine {
 impl SearchEngine {
     pub fn name(&self) -> &str {
         match self {
+            SearchEngine::Xiro { .. } => "XIRO Search",
             SearchEngine::Brave => "Brave",
             SearchEngine::Google => "Google",
             SearchEngine::Bing => "Bing",
@@ -37,6 +43,20 @@ impl SearchEngine {
 
     pub fn search_url(&self, query: &str) -> Url {
         let (base, param) = match self {
+            SearchEngine::Xiro { base } => {
+                let base = if base.trim().is_empty() {
+                    DEFAULT_XIRO_SEARCH
+                } else {
+                    base.trim()
+                };
+                let mut target = format!("{}/search", base.trim_end_matches('/'));
+                target.push_str("?q=");
+                let encoded: String =
+                    url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
+                target.push_str(&encoded);
+                return Url::parse(&target)
+                    .unwrap_or_else(|_| SearchEngine::Brave.search_url(query));
+            }
             SearchEngine::Brave => ("https://search.brave.com/search", "q"),
             SearchEngine::Google => ("https://www.google.com/search", "q"),
             SearchEngine::Bing => ("https://www.bing.com/search", "q"),
@@ -50,6 +70,22 @@ impl SearchEngine {
             }
         };
         Url::parse_with_params(base, [(param, query)]).expect("static search base URL is valid")
+    }
+
+    /// The XIRO Search base address, when this engine is the XIRO one.
+    pub fn xiro_base(&self) -> Option<&str> {
+        match self {
+            SearchEngine::Xiro { base } => Some(base.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Whether `base` is usable as the address of the XIRO Search service.
+    pub fn is_valid_xiro_base(base: &str) -> bool {
+        let candidate = base.trim().trim_end_matches('/');
+        Url::parse(candidate).is_ok_and(|u| {
+            matches!(u.scheme(), "http" | "https") && u.host_str().is_some() && u.path() == "/"
+        })
     }
 
     /// Whether `template` can be used as a custom search engine.
@@ -283,6 +319,19 @@ mod tests {
         assert_eq!(url_of("127.0.0.1:8080"), "http://127.0.0.1:8080/");
         assert_eq!(url_of("192.168.1.1"), "http://192.168.1.1/");
         assert_eq!(url_of("[::1]:5173/"), "http://[::1]:5173/");
+    }
+
+    #[test]
+    fn xiro_search_resolves_queries() {
+        let engine = SearchEngine::Xiro { base: DEFAULT_XIRO_SEARCH.into() };
+        let target = resolve("rust memory safety", &engine).unwrap();
+        assert_eq!(target.as_str(), "http://127.0.0.1:8720/search?q=rust+memory+safety");
+        assert!(matches!(target, Target::Search(_)));
+        // A direct address still opens as a URL, not a search.
+        assert_eq!(url_of("xiro.example"), "https://xiro.example/");
+        // And a moved service address is honoured.
+        let moved = SearchEngine::Xiro { base: "http://127.0.0.1:9100/".into() };
+        assert_eq!(moved.search_url("a&b").as_str(), "http://127.0.0.1:9100/search?q=a%26b");
     }
 
     #[test]

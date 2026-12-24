@@ -77,6 +77,8 @@ export interface UiSettings {
   showBookmarksBar: boolean;
   windowButtonsLeft: boolean;
   searchEngineName: string;
+  searchEngineIsXiro: boolean;
+  xiroSearchUrl: string;
   reduceMotion: boolean;
   homepage: string;
   colorScheme: WindowTheme;
@@ -252,9 +254,18 @@ export interface Settings {
   showHomeButton: boolean;
   showBookmarksBar: boolean;
   windowButtonsLeft: boolean;
-  searchEngine: "brave" | "google" | "bing" | "duckDuckGo" | "startpage" | "ecosia" | "custom";
+  searchEngine:
+    | "xiro"
+    | "brave"
+    | "google"
+    | "bing"
+    | "duckDuckGo"
+    | "startpage"
+    | "ecosia"
+    | "custom";
   customSearchName: string;
   customSearchUrl: string;
+  xiroSearchUrl: string;
   downloadDir: string;
   askDownloadLocation: boolean;
   memorySaver: "off" | "balanced" | "maximum";
