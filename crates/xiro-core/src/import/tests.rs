@@ -458,3 +458,71 @@ fn a_locked_or_missing_file_is_skipped_without_a_panic() {
     assert!(read_cookies(Family::Chromium, &dir, None).cookies.is_empty());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn applying_an_import_writes_bookmarks_and_history_into_a_store() {
+    let fixture = chromium_fixture("apply");
+    let store = crate::store::Store::open_in_memory().unwrap();
+    let report = apply(
+        &store,
+        Family::Chromium,
+        &fixture.profile,
+        Categories::default(),
+        1_800_000_000_000,
+        100,
+    )
+    .unwrap();
+    assert_eq!(report.bookmarks, 2);
+    assert_eq!(report.bookmark_folders, 3, "the import folder plus the two from the file");
+
+    // Everything is inside a folder named for the import.
+    let roots = store.bookmarks().unwrap();
+    let bar = roots.iter().find(|node| node.title == "Bookmarks bar").unwrap();
+    let imported = bar
+        .children
+        .iter()
+        .find(|node| node.title.starts_with("Imported from"))
+        .expect("an import folder");
+    assert_eq!(imported.children.len(), 1);
+    let tools = imported.children[0].children.iter().find(|n| n.title == "Tools");
+    assert!(tools.is_some(), "the nested folder survived");
+
+    // History kept the original timestamps.
+    let history = store.history("", None, 10).unwrap();
+    assert_eq!(history.len(), 2);
+    assert!(history.iter().any(|entry| entry.time == 1_704_067_200_000));
+    let _ = fs::remove_dir_all(&fixture.root);
+}
+
+#[test]
+fn applying_only_what_was_ticked() {
+    let fixture = chromium_fixture("apply-partial");
+    let store = crate::store::Store::open_in_memory().unwrap();
+    let report = apply(
+        &store,
+        Family::Chromium,
+        &fixture.profile,
+        Categories { bookmarks: false, history: true },
+        1_800_000_000_000,
+        100,
+    )
+    .unwrap();
+    assert_eq!(report.bookmarks, 0);
+    assert_eq!(report.bookmark_folders, 0);
+    assert_eq!(report.history, 2);
+    assert_eq!(store.bookmarks().unwrap().iter().map(|n| n.children.len()).sum::<usize>(), 0);
+    let _ = fs::remove_dir_all(&fixture.root);
+}
+
+#[test]
+fn a_second_import_does_not_duplicate_history_rows() {
+    let fixture = chromium_fixture("apply-twice");
+    let store = crate::store::Store::open_in_memory().unwrap();
+    let categories = Categories::default();
+    apply(&store, Family::Chromium, &fixture.profile, categories, 1_800_000_000_000, 100).unwrap();
+    let after_first = store.history("", None, 50).unwrap().len();
+    apply(&store, Family::Chromium, &fixture.profile, categories, 1_800_000_000_001, 100).unwrap();
+    let after_second = store.history("", None, 50).unwrap().len();
+    assert_eq!(after_first, after_second, "visits are merged by URL, not appended twice");
+    let _ = fs::remove_dir_all(&fixture.root);
+}

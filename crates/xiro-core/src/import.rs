@@ -459,7 +459,7 @@ pub fn read_bookmarks(family: Family, dir: &Path) -> Result<Vec<Node>, String> {
 }
 
 fn firefox_bookmarks(places: &Path) -> Result<Vec<Node>, String> {
-    with_copy(places, |conn| firefox_bookmarks_from(conn)).unwrap_or_else(|| Err("cannot read places.sqlite".into()))
+    with_copy(places, firefox_bookmarks_from).unwrap_or_else(|| Err("cannot read places.sqlite".into()))
 }
 
 fn firefox_bookmarks_from(conn: &rusqlite::Connection) -> Result<Vec<Node>, String> {
@@ -1039,3 +1039,92 @@ impl Report {
 
 #[cfg(test)]
 mod tests;
+
+// ----------------------------------------------------------------- applying
+
+/// Which categories the user ticked in the wizard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Categories {
+    pub bookmarks: bool,
+    pub history: bool,
+}
+
+impl Default for Categories {
+    fn default() -> Self {
+        Categories { bookmarks: true, history: true }
+    }
+}
+
+/// Writes the chosen categories into a profile's store.
+///
+/// Bookmarks land in a folder named after the other browser, so they can be told
+/// apart and removed in one go. History keeps the original visit times. Nothing
+/// is written for a category that was not asked for, and every count in the
+/// report is a count of rows that were actually stored.
+pub fn apply(
+    store: &crate::store::Store,
+    family: Family,
+    profile_dir: &Path,
+    categories: Categories,
+    now: i64,
+    history_limit: usize,
+) -> Result<Report, String> {
+    let mut report = Report::default();
+    if categories.bookmarks {
+        let tree = read_bookmarks(family, profile_dir)?;
+        let title = match family {
+            Family::Chromium => "Imported from a Chromium browser",
+            Family::Firefox => "Imported from Firefox",
+        };
+        let folder = store
+            .add_folder(crate::store::bookmarks::BOOKMARKS_BAR, None, title, now)
+            .map_err(|e| e.to_string())?;
+        report.bookmark_folders += 1;
+        copy_tree(store, &tree, folder, now, &mut report, 0)?;
+    }
+    if categories.history {
+        for visit in read_history(family, profile_dir, history_limit) {
+            if visit.url.is_empty() {
+                continue;
+            }
+            store
+                .record_visit(&visit.url, &visit.title, false, if visit.time > 0 { visit.time } else { now })
+                .map_err(|e| e.to_string())?;
+            report.history += 1;
+        }
+    }
+    Ok(report)
+}
+
+fn copy_tree(
+    store: &crate::store::Store,
+    nodes: &[Node],
+    parent: i64,
+    now: i64,
+    report: &mut Report,
+    depth: usize,
+) -> Result<(), String> {
+    if depth > 12 {
+        return Ok(());
+    }
+    for node in nodes {
+        match &node.children {
+            Some(children) => {
+                let folder = store
+                    .add_folder(parent, None, &node.title, now)
+                    .map_err(|e| e.to_string())?;
+                report.bookmark_folders += 1;
+                copy_tree(store, children, folder, now, report, depth + 1)?;
+            }
+            None => {
+                let Some(url) = &node.url else { continue };
+                store
+                    .add_bookmark(parent, None, &node.title, url, now)
+                    .map_err(|e| e.to_string())?;
+                report.bookmarks += 1;
+            }
+        }
+    }
+    Ok(())
+}

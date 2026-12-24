@@ -1,7 +1,7 @@
 //! The per-profile database (SQLite): settings, history, bookmarks, downloads,
 //! site permissions, zoom levels, favicons and session data.
 
-mod bookmarks;
+pub mod bookmarks;
 mod history;
 
 use std::path::Path;
