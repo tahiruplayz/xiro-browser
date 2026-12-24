@@ -78,9 +78,24 @@ If any of these appear on Windows, treat them as real bugs.
   by default, system statistics, the XIRO Search supervisor, import) have **not been
   run on Windows**. The platform-independent halves have unit tests; the native
   halves have none yet.
+- The blocker was retested properly on 2026-12-24: with `-C debuginfo=0`,
+  `CARGO_PROFILE_DEV_DEBUG=0`, `lto=false` and one job, `rustc` compiling the
+  `windows` crate held a stable 1.09 GB RSS for 45 minutes and was still killed.
+  Cargo's feature unification is the cause — tauri, tao, wry and webview2-com each
+  enable the umbrella `windows` feature `Win32`, which turns on every Win32 module.
+  A machine with 4 GB or more, or the bundled GitHub Actions workflow, is required.
 - Cookies and passwords are decrypted by the importer but not applied: writing a
   cookie into XIRO needs `ICoreWebView2CookieManager` calls that could not be
   compiled or exercised here. The wizard says so plainly.
 - No password vault exists yet, so imported passwords have nowhere to go.
-- Vertical tabs and a customisable toolbar are not implemented yet; the window
-  buttons, tab strip, toolbar, sidebar and settings have their existing behaviour.
+- The native window work of this round is **unverified on Windows**: dragging now
+  goes through `WM_NCLBUTTONDOWN`/`HTCAPTION`, and the resize frame is implemented
+  by answering `HTTRANSPARENT` for a six-pixel band in every child window so the hit
+  test reaches Tauri's frame handler. If a window still cannot be resized by its
+  edge, the remaining cause is that Tauri does not answer `WM_NCHITTEST` for
+  undecorated windows, and the fix is a `WM_NCHITTEST` subclass on the top-level
+  window returning `HTLEFT`/`HTBOTTOMRIGHT`/… directly.
+- Cookie import writes into WebView2's own jar through
+  `ICoreWebView2_2::CookieManager`, which compiled-signature-checked but was never
+  executed. Whether a site opens already signed in must be checked by hand, site by
+  site; `v20` app-bound cookies cannot move and the wizard says so.

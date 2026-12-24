@@ -36,6 +36,10 @@
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       }
+    },
+    "resources": {
+      "bin/xiro-search.exe": "xiro-search.exe",
+      "bin/xiro-search-index.db": "xiro-search-index.db"
     }
   }
 }

@@ -1,0 +1,82 @@
+# Builds the complete Windows application — browser, installer and the XIRO
+# Search engine packed beside it — on a machine with enough memory.
+#
+# The Linux sandbox this project was developed in could not compile the `windows`
+# crate (rustc is killed at 2 GB), so this workflow is the supported way to get a
+# fresh executable: GitHub's windows runners have 16 GB and the build is free for
+# public repositories.
+
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build and package
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show the machine
+        run: |
+          systeminfo | Select-String "OS Name", "OS Version", "Total Physical Memory"
+          rustc --version
+          node --version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.92"
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri -> target
+            search -> target
+
+      - name: Unit tests (platform-independent core and the search engine)
+        shell: pwsh
+        run: |
+          cargo test -p xiro-core
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Push-Location search
+          cargo test
+          $code = $LASTEXITCODE
+          Pop-Location
+          exit $code
+
+      - name: Build the browser, the search engine and the installer
+        shell: pwsh
+        run: ./tools/build-windows.ps1
+
+      - name: Verify what will be shipped
+        shell: pwsh
+        run: ./tools/verify-windows.ps1
+
+      - name: Hashes
+        shell: pwsh
+        run: |
+          Get-ChildItem src-tauri/target/release/xiro-browser.exe, src-tauri/bin/xiro-search.exe,
+                        src-tauri/target/release/bundle/nsis/*.exe -ErrorAction SilentlyContinue |
+            ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xiro-browser-windows
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/xiro-browser.exe
+            src-tauri/bin/xiro-search.exe
+            src-tauri/target/release/bundle/nsis/*.exe
