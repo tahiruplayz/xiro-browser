@@ -322,6 +322,7 @@ export interface Settings {
   customSearchName: string;
   customSearchUrl: string;
   xiroSearchUrl: string;
+  xiroSearchAutostart: boolean;
   newTab: NewTabConfig;
   downloadDir: string;
   askDownloadLocation: boolean;

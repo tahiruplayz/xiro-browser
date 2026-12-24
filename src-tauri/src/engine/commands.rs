@@ -332,6 +332,7 @@ impl Engine {
                 "dataDir": self.config.data_dir.to_string_lossy(),
             })),
             Q::OverlayContent => Ok(self.overlay_content(window)),
+            Q::SystemStats => to_json(super::sysinfo::read()),
         }
     }
 

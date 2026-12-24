@@ -301,6 +301,8 @@ pub enum Query {
     About,
     /// The popup's current content, asked for when it loads.
     OverlayContent,
+    /// CPU, memory, uptime and battery for the New Tab widgets.
+    SystemStats,
 }
 
 #[cfg(test)]

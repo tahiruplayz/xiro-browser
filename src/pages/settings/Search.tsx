@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Settings } from "../../types";
-import { Group, Row, Select, type SectionProps } from "./controls";
+import { Group, Row, Select, Toggle, type SectionProps } from "./controls";
 
 type SearchStatus =
   | { kind: "checking" }
@@ -39,9 +39,18 @@ function XiroSettings({ settings, patch }: Pick<SectionProps, "settings" | "patc
       ? "Checking the service…"
       : status.kind === "online"
         ? `Online — ${status.documents.toLocaleString()} pages indexed${status.hosts ? ` from ${status.hosts} sites` : ""}.`
-        : `Not reachable (${status.reason}). Start it with: xiro-search serve`;
+        : settings.xiroSearchAutostart
+          ? `Not reachable (${status.reason}). XIRO starts the service itself — check the log if this stays offline.`
+          : `Not reachable (${status.reason}). Starting it with the browser is switched off below.`;
 
   return (
+    <>
+    <Toggle
+      label="Start XIRO Search with the browser"
+      detail="Runs xiro-search.exe next to XIRO, restarts it if it stops, and closes it when XIRO exits. The index stays on this computer."
+      checked={settings.xiroSearchAutostart}
+      onChange={(xiroSearchAutostart) => patch({ xiroSearchAutostart })}
+    />
     <Row block label="XIRO Search address" detail={detail}>
       <input
         className="text-input"
@@ -65,6 +74,7 @@ function XiroSettings({ settings, patch }: Pick<SectionProps, "settings" | "patc
         Check again
       </button>
     </Row>
+    </>
   );
 }
 

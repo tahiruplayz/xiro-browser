@@ -28,6 +28,7 @@ pub mod native;
 mod overlay;
 mod permissions;
 pub mod process;
+mod sysinfo;
 mod tabs;
 mod view;
 mod window;
@@ -366,6 +367,8 @@ pub struct Engine {
     config: EngineConfig,
     stores: ProfileStores,
     state: RefCell<State>,
+    /// The XIRO Search sidecar: started with the browser, stopped with it.
+    search: RefCell<search_service::SearchService>,
 }
 
 thread_local! {
@@ -432,6 +435,7 @@ impl Engine {
                 building: false,
                 build_queue: VecDeque::new(),
             }),
+            search: RefCell::default(),
         });
         ENGINE.with(|e| *e.borrow_mut() = Some(engine.clone()));
         let weak = Rc::downgrade(&engine);
@@ -453,6 +457,28 @@ impl Engine {
     fn tick(self: &Rc<Self>) {
         self.run_memory_saver(Instant::now());
         self.save_session_if_dirty();
+        self.tick_search();
+    }
+
+    /// Keeps the local XIRO Search service running next to the browser.
+    fn tick_search(self: &Rc<Self>) {
+        let plan = self.search_plan();
+        self.search.borrow_mut().tick(plan);
+    }
+
+    /// What the service should be doing right now, from the open profile's
+    /// settings. A profile is always open by the time a window exists, so the
+    /// first ticks simply do nothing.
+    fn search_plan(&self) -> Option<search_service::SearchPlan> {
+        let settings = self.stores.open_profiles().into_iter().next()?.settings.borrow().clone();
+        let url = settings.xiro_search_url.clone();
+        Some(search_service::SearchPlan {
+            port: xiro_core::searchsvc::port_of(&url).unwrap_or(8720),
+            url,
+            exe: search_service::find_exe(),
+            db: xiro_core::searchsvc::db_path(&self.config.data_dir),
+            autostart: settings.xiro_search_autostart,
+        })
     }
 
     // ------------------------------------------------------------- state
@@ -694,6 +720,8 @@ impl Engine {
             return;
         }
         self.save_session_now();
+        // The service is a child process: it goes down with the browser.
+        self.search.borrow_mut().stop();
         for data in self.stores.open_profiles() {
             if let Err(e) = data.store.delete_meta("running") {
                 log_error!("could not record a clean exit: {e}");

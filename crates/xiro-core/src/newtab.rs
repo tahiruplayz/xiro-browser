@@ -23,7 +23,11 @@ pub enum Wallpaper {
     #[default]
     None,
     /// A two-colour linear gradient.
-    Gradient { from: String, to: String, angle: u16 },
+    Gradient {
+        from: String,
+        to: String,
+        angle: u16,
+    },
     /// One of the wallpapers that ships with the browser.
     Builtin { id: String },
     /// A picture chosen by the user (absolute path or `data:` URL).
@@ -42,7 +46,8 @@ impl Wallpaper {
 
     pub fn validate(&self) -> Result<(), String> {
         let check_colour = |c: &str| -> Result<(), String> {
-            if c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit()) {
+            if c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit())
+            {
                 Ok(())
             } else {
                 Err(format!("{c:?} is not a #rrggbb colour"))
@@ -382,7 +387,9 @@ pub struct NewTabConfig {
 impl Default for NewTabConfig {
     fn default() -> Self {
         NewTabConfig {
-            wallpaper: Wallpaper::Builtin { id: "midnight".into() },
+            wallpaper: Wallpaper::Builtin {
+                id: "midnight".into(),
+            },
             blur: 0.0,
             brightness: 1.0,
             overlay: 0.25,
@@ -441,7 +448,9 @@ impl NewTabConfig {
             }
             widget.id = widget.id.max(1);
         }
-        self.next_id = self.next_id.max(self.widgets.iter().map(|w| w.id).max().unwrap_or(0) + 1);
+        self.next_id = self
+            .next_id
+            .max(self.widgets.iter().map(|w| w.id).max().unwrap_or(0) + 1);
         Ok(())
     }
 
@@ -590,7 +599,9 @@ mod tests {
         assert!(config.validate().is_err());
 
         let mut config = NewTabConfig::default();
-        config.wallpaper = Wallpaper::Builtin { id: "no-such".into() };
+        config.wallpaper = Wallpaper::Builtin {
+            id: "no-such".into(),
+        };
         assert!(config.validate().is_err());
 
         let mut config = NewTabConfig::default();
@@ -620,7 +631,10 @@ mod tests {
         assert_eq!(config.widgets.len(), before + 1);
         assert!(config.move_widget(id, 4, 6));
         assert!(config.set_option(id, "items", "[{\"text\":\"ship it\"}]"));
-        assert_eq!(config.widget(id).unwrap().options["items"], "[{\"text\":\"ship it\"}]");
+        assert_eq!(
+            config.widget(id).unwrap().options["items"],
+            "[{\"text\":\"ship it\"}]"
+        );
         assert!(config.remove_widget(id));
         assert_eq!(config.widgets.len(), before);
         assert!(!config.remove_widget(id));
@@ -629,7 +643,12 @@ mod tests {
     #[test]
     fn new_widgets_do_not_overlap() {
         let mut config = NewTabConfig::default();
-        for kind in [WidgetKind::Weather, WidgetKind::Notes, WidgetKind::Todos, WidgetKind::Calendar] {
+        for kind in [
+            WidgetKind::Weather,
+            WidgetKind::Notes,
+            WidgetKind::Todos,
+            WidgetKind::Calendar,
+        ] {
             let id = config.add_widget(kind).unwrap();
             let fresh = config.widget(id).unwrap().clone();
             assert!(

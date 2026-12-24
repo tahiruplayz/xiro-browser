@@ -95,6 +95,8 @@ pub struct Settings {
     pub custom_search_url: String,
     /// Base address of the local XIRO Search service.
     pub xiro_search_url: String,
+    /// Start `xiro-search.exe` with the browser and stop it on exit.
+    pub xiro_search_autostart: bool,
     /// Empty means the Windows Downloads folder.
     pub download_dir: String,
     pub ask_download_location: bool,
@@ -127,6 +129,7 @@ impl Default for Settings {
             custom_search_name: String::new(),
             custom_search_url: String::new(),
             xiro_search_url: crate::address::DEFAULT_XIRO_SEARCH.to_string(),
+            xiro_search_autostart: true,
             download_dir: String::new(),
             ask_download_location: false,
             memory_saver: MemorySaver::Balanced,
@@ -168,15 +171,22 @@ impl Settings {
     }
 
     pub fn permission_default(&self, kind: PermissionKind) -> PermissionDefault {
-        self.permission_defaults.get(&kind).copied().unwrap_or_default()
+        self.permission_defaults
+            .get(&kind)
+            .copied()
+            .unwrap_or_default()
     }
 
     /// Merges a partial JSON object (camelCase keys) into the settings. Unknown
     /// keys and invalid values are rejected and leave the settings unchanged.
     pub fn apply_patch(&mut self, patch: &Value) -> Result<(), String> {
-        let Value::Object(patch) = patch else { return Err("settings patch must be an object".into()) };
+        let Value::Object(patch) = patch else {
+            return Err("settings patch must be an object".into());
+        };
         let mut current = serde_json::to_value(&*self).map_err(|e| e.to_string())?;
-        let object = current.as_object_mut().ok_or("settings are not an object")?;
+        let object = current
+            .as_object_mut()
+            .ok_or("settings are not an object")?;
         for (key, value) in patch {
             if !object.contains_key(key) {
                 return Err(format!("unknown setting {key:?}"));
@@ -195,16 +205,25 @@ impl Settings {
         self.startup_pages.retain(|p| !p.trim().is_empty());
         self.startup_pages.truncate(20);
         self.custom_search_url = self.custom_search_url.trim().to_string();
-        self.xiro_search_url = self.xiro_search_url.trim().trim_end_matches('/').to_string();
+        self.xiro_search_url = self
+            .xiro_search_url
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
         if self.xiro_search_url.is_empty() {
             self.xiro_search_url = crate::address::DEFAULT_XIRO_SEARCH.to_string();
         }
         if self.search_engine == SearchEngineKind::Xiro
             && !SearchEngine::is_valid_xiro_base(&self.xiro_search_url)
         {
-            return Err("The XIRO Search address must be an http(s) address such as http://127.0.0.1:8720".into());
+            return Err(
+                "The XIRO Search address must be an http(s) address such as http://127.0.0.1:8720"
+                    .into(),
+            );
         }
-        if self.search_engine == SearchEngineKind::Custom && !SearchEngine::is_valid_template(&self.custom_search_url) {
+        if self.search_engine == SearchEngineKind::Custom
+            && !SearchEngine::is_valid_template(&self.custom_search_url)
+        {
             return Err("A custom search URL must be an http(s) address containing %s".into());
         }
         if !self.homepage.is_empty() {
@@ -235,16 +254,26 @@ mod tests {
     #[test]
     fn patches_validate() {
         let mut s = Settings::default();
-        s.apply_patch(&json!({"searchEngine": "google", "homepage": "example.com"})).unwrap();
+        s.apply_patch(&json!({"searchEngine": "google", "homepage": "example.com"}))
+            .unwrap();
         assert_eq!(s.engine(), SearchEngine::Google);
         assert_eq!(s.homepage, "https://example.com/");
         assert!(s.apply_patch(&json!({"nope": 1})).is_err());
         assert!(s.apply_patch(&json!({"memorySaver": "lots"})).is_err());
         assert!(s.apply_patch(&json!({"searchEngine": "custom"})).is_err());
         assert!(s.apply_patch(&json!({"homepage": "two words"})).is_err());
-        assert_eq!(s.homepage, "https://example.com/", "failed patches change nothing");
-        s.apply_patch(&json!({"searchEngine": "custom", "customSearchUrl": "https://x.example/?q=%s"})).unwrap();
-        assert_eq!(s.engine().search_url("a").as_str(), "https://x.example/?q=a");
+        assert_eq!(
+            s.homepage, "https://example.com/",
+            "failed patches change nothing"
+        );
+        s.apply_patch(
+            &json!({"searchEngine": "custom", "customSearchUrl": "https://x.example/?q=%s"}),
+        )
+        .unwrap();
+        assert_eq!(
+            s.engine().search_url("a").as_str(),
+            "https://x.example/?q=a"
+        );
     }
 
     #[test]
@@ -260,13 +289,19 @@ mod tests {
     #[test]
     fn xiro_search_address_can_be_moved() {
         let mut s = Settings::default();
-        s.apply_patch(&json!({"xiroSearchUrl": "http://127.0.0.1:9100/"})).unwrap();
+        s.apply_patch(&json!({"xiroSearchUrl": "http://127.0.0.1:9100/"}))
+            .unwrap();
         assert_eq!(
             s.engine().search_url("a b").as_str(),
             "http://127.0.0.1:9100/search?q=a+b"
         );
-        assert!(s.apply_patch(&json!({"xiroSearchUrl": "not a url"})).is_err());
-        assert_eq!(s.xiro_search_url, "http://127.0.0.1:9100", "a rejected patch changes nothing");
+        assert!(s
+            .apply_patch(&json!({"xiroSearchUrl": "not a url"}))
+            .is_err());
+        assert_eq!(
+            s.xiro_search_url, "http://127.0.0.1:9100",
+            "a rejected patch changes nothing"
+        );
     }
 
     #[test]
@@ -282,7 +317,10 @@ mod tests {
         .unwrap();
         assert_eq!(s.new_tab.blur, 12.0);
         assert_eq!(s.new_tab.widgets.len(), 1);
-        assert_eq!(s.new_tab.widgets[0].kind, crate::newtab::WidgetKind::Weather);
+        assert_eq!(
+            s.new_tab.widgets[0].kind,
+            crate::newtab::WidgetKind::Weather
+        );
         assert_eq!(s.new_tab.widgets[0].x, 6);
         // The rest of the defaults are kept.
         assert!(s.new_tab.show_search);
@@ -297,8 +335,15 @@ mod tests {
     #[test]
     fn permission_defaults() {
         let mut s = Settings::default();
-        assert_eq!(s.permission_default(PermissionKind::Camera), PermissionDefault::Ask);
-        s.apply_patch(&json!({"permissionDefaults": {"camera": "block"}})).unwrap();
-        assert_eq!(s.permission_default(PermissionKind::Camera), PermissionDefault::Block);
+        assert_eq!(
+            s.permission_default(PermissionKind::Camera),
+            PermissionDefault::Ask
+        );
+        s.apply_patch(&json!({"permissionDefaults": {"camera": "block"}}))
+            .unwrap();
+        assert_eq!(
+            s.permission_default(PermissionKind::Camera),
+            PermissionDefault::Block
+        );
     }
 }
