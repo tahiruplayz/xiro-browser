@@ -73,10 +73,17 @@
 }
 
 .window-buttons button {
-  width: 46px;
+  display: grid;
+  place-items: center;
+  width: 44px;
   border: 0;
   background: transparent;
   color: var(--text);
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.window-buttons button:active {
+  background: var(--pressed);
 }
 
 .window-buttons button:hover {

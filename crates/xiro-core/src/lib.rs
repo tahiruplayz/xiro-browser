@@ -8,6 +8,7 @@ pub mod address;
 pub mod bookmarks_html;
 pub mod downloads;
 pub mod internal;
+pub mod newtab;
 pub mod permissions;
 pub mod policy;
 pub mod profiles;

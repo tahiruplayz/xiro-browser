@@ -72,6 +72,62 @@ export interface Profile {
   color: string;
 }
 
+// ------------------------------------------------------- new tab page
+
+export type Wallpaper =
+  | { kind: "none" }
+  | { kind: "gradient"; from: string; to: string; angle: number }
+  | { kind: "builtin"; id: string }
+  | { kind: "image"; path: string }
+  | { kind: "video"; path: string }
+  | { kind: "animated"; id: string };
+
+export type WidgetKind =
+  | "clock"
+  | "date"
+  | "worldClock"
+  | "weather"
+  | "notes"
+  | "todos"
+  | "calendar"
+  | "bookmarks"
+  | "quickLinks"
+  | "recentSites"
+  | "systemStats"
+  | "battery";
+
+export interface Widget {
+  id: number;
+  kind: WidgetKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  options: Record<string, string>;
+}
+
+export type NewTabAlign = "left" | "center" | "right";
+export type NewTabLayout = "stacked" | "grid";
+
+export interface NewTabConfig {
+  wallpaper: Wallpaper;
+  blur: number;
+  brightness: number;
+  overlay: number;
+  showLogo: boolean;
+  showClock: boolean;
+  showDate: boolean;
+  showSearch: boolean;
+  showQuickLinks: boolean;
+  align: NewTabAlign;
+  layout: NewTabLayout;
+  spacing: number;
+  fontScale: number;
+  accent: string;
+  greeting: string;
+  widgets: Widget[];
+}
+
 export interface UiSettings {
   showHomeButton: boolean;
   showBookmarksBar: boolean;
@@ -266,6 +322,7 @@ export interface Settings {
   customSearchName: string;
   customSearchUrl: string;
   xiroSearchUrl: string;
+  newTab: NewTabConfig;
   downloadDir: string;
   askDownloadLocation: boolean;
   memorySaver: "off" | "balanced" | "maximum";
@@ -278,6 +335,14 @@ export interface Settings {
   colorScheme: WindowTheme;
   permissionDefaults: Partial<Record<PermissionKind, "ask" | "block">>;
   reduceMotion: boolean;
+}
+
+export interface SystemReading {
+  cpuPercent: number | null;
+  memoryUsed: number;
+  memoryTotal: number;
+  processMemory: number | null;
+  uptime: number;
 }
 
 export interface SettingsInfo {
@@ -369,6 +434,7 @@ export interface About {
 export type Query =
   | { type: "state" }
   | { type: "settings" }
+  | { type: "systemStats" }
   | { type: "history"; search?: string; before?: number; limit: number }
   | { type: "bookmarks" }
   | { type: "downloads" }
@@ -384,6 +450,7 @@ export type Query =
 export interface QueryResults {
   state: Snapshot;
   settings: SettingsInfo;
+  systemStats: SystemReading;
   history: HistoryEntry[];
   bookmarks: BookmarkNode[];
   downloads: DownloadEntry[];

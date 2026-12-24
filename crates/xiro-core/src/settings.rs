@@ -109,6 +109,8 @@ pub struct Settings {
     pub color_scheme: ColorScheme,
     pub permission_defaults: BTreeMap<PermissionKind, PermissionDefault>,
     pub reduce_motion: bool,
+    /// Wallpaper, layout and widgets of the New Tab page.
+    pub new_tab: crate::newtab::NewTabConfig,
 }
 
 impl Default for Settings {
@@ -119,7 +121,8 @@ impl Default for Settings {
             homepage: String::new(),
             show_home_button: true,
             show_bookmarks_bar: true,
-            window_buttons_left: true,
+            // Windows convention: minimise, maximise and close sit at the top right.
+            window_buttons_left: false,
             search_engine: SearchEngineKind::Xiro,
             custom_search_name: String::new(),
             custom_search_url: String::new(),
@@ -136,6 +139,7 @@ impl Default for Settings {
             color_scheme: ColorScheme::System,
             permission_defaults: BTreeMap::new(),
             reduce_motion: false,
+            new_tab: crate::newtab::NewTabConfig::default(),
         }
     }
 }
@@ -186,6 +190,7 @@ impl Settings {
     }
 
     fn validate(&mut self) -> Result<(), String> {
+        self.new_tab.validate()?;
         self.homepage = self.homepage.trim().to_string();
         self.startup_pages.retain(|p| !p.trim().is_empty());
         self.startup_pages.truncate(20);
@@ -262,6 +267,31 @@ mod tests {
         );
         assert!(s.apply_patch(&json!({"xiroSearchUrl": "not a url"})).is_err());
         assert_eq!(s.xiro_search_url, "http://127.0.0.1:9100", "a rejected patch changes nothing");
+    }
+
+    #[test]
+    fn new_tab_settings_survive_a_patch() {
+        let mut s = Settings::default();
+        s.apply_patch(&json!({
+            "newTab": {
+                "wallpaper": { "kind": "gradient", "from": "#101014", "to": "#2a0b12", "angle": 160 },
+                "blur": 12,
+                "widgets": [{ "id": 7, "kind": "weather", "x": 6, "y": 0, "w": 4, "h": 3 }]
+            }
+        }))
+        .unwrap();
+        assert_eq!(s.new_tab.blur, 12.0);
+        assert_eq!(s.new_tab.widgets.len(), 1);
+        assert_eq!(s.new_tab.widgets[0].kind, crate::newtab::WidgetKind::Weather);
+        assert_eq!(s.new_tab.widgets[0].x, 6);
+        // The rest of the defaults are kept.
+        assert!(s.new_tab.show_search);
+        // A broken wallpaper is refused and changes nothing.
+        let before = s.new_tab.clone();
+        assert!(s
+            .apply_patch(&json!({ "newTab": { "wallpaper": { "kind": "builtin", "id": "nope" } } }))
+            .is_err());
+        assert_eq!(s.new_tab, before);
     }
 
     #[test]
