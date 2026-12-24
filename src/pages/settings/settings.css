@@ -140,3 +140,194 @@ kbd {
   margin: 2px 0 0;
   color: var(--muted);
 }
+
+/* ------------------------------------------------------------ import wizard */
+
+.import-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px 6px;
+}
+
+.import-lede {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.import-error {
+  margin: 0 16px 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(229, 46, 59, 0.12);
+  border: 1px solid rgba(229, 46, 59, 0.35);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.import-muted {
+  margin: 0 16px 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.import-install {
+  border-top: 1px solid var(--border);
+  padding: 12px 16px;
+}
+
+.import-install-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.import-install-name strong {
+  font-size: 12.5px;
+}
+
+.import-install-name span {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.import-profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.import-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.import-profile em {
+  font-style: normal;
+  color: var(--faint);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.import-profile:hover {
+  border-color: var(--accent);
+}
+
+.import-profile.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.import-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.import-count {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  background: var(--surface);
+}
+
+.import-count strong {
+  font-size: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-count span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.import-count em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.import-notes {
+  margin: 0;
+  padding: 12px 16px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.import-notes li {
+  display: flex;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.import-notes li .icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.import-choose {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.import-check {
+  display: flex;
+  gap: 10px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.import-check span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.import-check strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.import-check em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.import-check.disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+
+.import-actions {
+  display: flex;
+  gap: 8px;
+  padding: 14px 16px;
+}

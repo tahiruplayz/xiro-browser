@@ -22,6 +22,7 @@ mod downloads;
 mod environment;
 mod events;
 mod find;
+mod import_host;
 mod host;
 mod memory;
 pub mod native;

@@ -219,6 +219,24 @@ impl Engine {
                 self.load(id, &url, false)?;
             }
 
+            // ---------------------------------------------------------- import
+            C::RunImport { family, profile: source, bookmarks, history } => {
+                let data = self.stores.get(&profile);
+                let categories = xiro_core::import::Categories { bookmarks, history };
+                let report = super::import_host::run(
+                    &data.store,
+                    family,
+                    &source,
+                    categories,
+                    now_ms(),
+                )?;
+                self.bump(|v| {
+                    v.bookmarks += 1;
+                    v.history += 1;
+                });
+                return to_json(report);
+            }
+
             // -------------------------------------------------------- settings
             C::UpdateSettings { patch } => self.update_settings(&profile, &patch)?,
             C::ChooseDownloadFolder => self.later(window, Engine::choose_download_folder),
@@ -333,6 +351,8 @@ impl Engine {
             })),
             Q::OverlayContent => Ok(self.overlay_content(window)),
             Q::SystemStats => to_json(super::sysinfo::read()),
+            Q::ImportSources => Ok(json!({ "installs": to_json(super::import_host::detect())? })),
+            Q::ImportPreview { profile } => Ok(json!({ "preview": to_json(super::import_host::preview(&profile)?)? })),
         }
     }
 

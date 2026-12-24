@@ -290,6 +290,7 @@ export type Command =
   | { type: "clearSiteData"; id: TabId }
   | { type: "proceedInsecure"; id: TabId }
   | { type: "updateSettings"; patch: Partial<Settings> }
+  | { type: "runImport"; family: ImportFamily; profile: string; bookmarks: boolean; history: boolean }
   | { type: "chooseDownloadFolder" }
   | { type: "createProfile"; name: string; color: string }
   | { type: "updateProfile"; id: string; name: string; color: string }
@@ -336,6 +337,56 @@ export interface Settings {
   colorScheme: WindowTheme;
   permissionDefaults: Partial<Record<PermissionKind, "ask" | "block">>;
   reduceMotion: boolean;
+}
+
+// ------------------------------------------------------------- importing
+
+export type ImportFamily = "chromium" | "firefox";
+
+export interface ImportProfile {
+  id: string;
+  name: string;
+  dir: string;
+  isDefault: boolean;
+}
+
+export interface ImportInstall {
+  id: string;
+  name: string;
+  family: ImportFamily;
+  root: string;
+  profiles: ImportProfile[];
+}
+
+export interface ImportPreview {
+  bookmarks: number;
+  bookmarkFolders: number;
+  history: number;
+  passwords: number;
+  cookiesImportable: number;
+  cookiesAppBound: number;
+  autofill: number;
+  addresses: number;
+  openTabs: number;
+  searchEngine: string | null;
+  notes: string[];
+}
+
+export interface ImportCategories {
+  bookmarks: boolean;
+  history: boolean;
+}
+
+export interface ImportReport {
+  bookmarks: number;
+  bookmarkFolders: number;
+  history: number;
+  passwordsStored: number;
+  passwordsRefused: number;
+  cookiesStored: number;
+  cookiesAppBound: number;
+  autofill: number;
+  lines: string[];
 }
 
 export interface SystemReading {
@@ -436,6 +487,8 @@ export type Query =
   | { type: "state" }
   | { type: "settings" }
   | { type: "systemStats" }
+  | { type: "importSources" }
+  | { type: "importPreview"; profile: string }
   | { type: "history"; search?: string; before?: number; limit: number }
   | { type: "bookmarks" }
   | { type: "downloads" }
@@ -452,6 +505,8 @@ export interface QueryResults {
   state: Snapshot;
   settings: SettingsInfo;
   systemStats: SystemReading;
+  importSources: { installs: ImportInstall[] };
+  importPreview: { preview: ImportPreview };
   history: HistoryEntry[];
   bookmarks: BookmarkNode[];
   downloads: DownloadEntry[];

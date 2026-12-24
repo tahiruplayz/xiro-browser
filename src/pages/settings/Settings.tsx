@@ -9,6 +9,7 @@ import { General } from "./General";
 import { Performance } from "./Performance";
 import { Permissions } from "./Permissions";
 import { Privacy } from "./Privacy";
+import { ImportData } from "./Import";
 import { Profiles } from "./Profiles";
 import { Search } from "./Search";
 import { Shortcuts } from "./Shortcuts";
@@ -23,6 +24,7 @@ const SECTIONS: [string, string, IconName, (props: SectionProps) => React.ReactN
   ["downloads", "Downloads", "download", DownloadSettings],
   ["performance", "Performance", "gauge", Performance],
   ["profiles", "Profiles", "user", Profiles],
+  ["import", "Import browser data", "download", ImportData],
   ["shortcuts", "Keyboard shortcuts", "keyboard", Shortcuts],
   ["about", "About XIRO", "info", About],
 ];

@@ -116,6 +116,10 @@ pub fn place_popup(anchor: Anchor, align: Align, width: f64, height: f64, window
     (x, y.max(0.0), width, height.max(1.0))
 }
 
+fn yes() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Command {
@@ -303,6 +307,10 @@ pub enum Query {
     OverlayContent,
     /// CPU, memory, uptime and battery for the New Tab widgets.
     SystemStats,
+    /// Browsers and profiles the importer can read on this computer.
+    ImportSources,
+    /// Counts of what one profile holds.
+    ImportPreview { profile: String },
 }
 
 #[cfg(test)]
