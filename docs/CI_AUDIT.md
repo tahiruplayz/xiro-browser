@@ -18,7 +18,8 @@ this page records what was verified and how, and what remains untested.
 | `src-tauri/tauri.conf.json` | validates against the official `https://schema.tauri.app/config/2` schema (jsonschema) |
 | `cargo test -p xiro-core` | 100 passed |
 | `cargo test --manifest-path search/Cargo.toml` | 21 passed (after adding `compact`) |
-| Workflow YAML | parses; jobs `build` (15 steps) and `selftest` |
+| Workflow YAML | parses; `actionlint 1.7.7` reports no findings |
+| Workflow structure | jobs `build` (16 steps) and `selftest`; every step's failure is caught |
 
 ## Problems found and fixed
 
