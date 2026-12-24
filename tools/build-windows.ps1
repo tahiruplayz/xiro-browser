@@ -1,102 +1,237 @@
 # Builds XIRO Browser for Windows and packs XIRO Search next to it.
 #
-# Run from a machine with at least 4 GB of RAM (the `windows` crate needs about
-# 1.3 GB for one rustc process; 8 GB is comfortable). On Windows 10/11 x64:
+# Run from the repository root on Windows 10/11 x64:
 #
 #   pwsh -File tools/build-windows.ps1
 #
-# Optional switches:
-#   -SkipSearch      do not rebuild xiro-search.exe (use one already in src-tauri/bin)
-#   -NoInstaller     build the executable only, skip the NSIS installer
-#   -Index <path>    index database to ship (default: search/data/search.db)
+# Needs: Node 20+, Rust (MSVC toolchain), 4 GB of RAM or more (8 GB comfortable —
+# compiling the `windows` crate needs about 1.3 GB for a single rustc process).
+#
+# Switches:
+#   -SkipSearch           reuse an existing src-tauri/bin/xiro-search.exe
+#   -NoInstaller          build the executable only, skip the NSIS installer
+#   -Index <path>         index database to ship (default: search/data/search.db)
+#   -LogDirectory <path>  where the build logs go (default: build-logs)
+#
+# Everything it does is written to <LogDirectory>/build-windows.log, so a failed
+# build on a CI runner still leaves useful evidence behind.
 
 [CmdletBinding()]
 param(
     [switch]$SkipSearch,
     [switch]$NoInstaller,
-    [string]$Index = "search/data/search.db"
+    [string]$Index = "search/data/search.db",
+    [string]$LogDirectory = "build-logs"
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null
+try { Start-Transcript -Path (Join-Path $LogDirectory "build-windows.log") -Force | Out-Null } catch { Write-Warning "cannot start the transcript: $_" }
 
-function Step($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
+# --------------------------------------------------------------------- helpers
+
+function Note($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
+
+# Runs a native program and stops the build if it fails. The output goes to the
+# console, to the transcript and therefore to the GitHub Actions log.
+function Native([string]$label, [string]$program, [string[]]$arguments) {
+    Write-Host "> $program $($arguments -join ' ')" -ForegroundColor DarkGray
+    & $program @arguments
+    if ($LASTEXITCODE -ne 0) { throw "$label failed with exit code $LASTEXITCODE" }
+}
+
+# `cargo` may be redirected with CARGO_TARGET_DIR, so never guess the output path.
+function Get-TargetDirectory([string]$manifest) {
+    $json = & cargo metadata --format-version 1 --no-deps --manifest-path $manifest
+    if ($LASTEXITCODE -ne 0) { throw "cargo metadata failed for $manifest" }
+    return ($json | ConvertFrom-Json).target_directory
+}
+
+function Format-Bytes([long]$bytes) {
+    if ($bytes -ge 1MB) { return "{0:N1} MB" -f ($bytes / 1MB) }
+    if ($bytes -ge 1KB) { return "{0:N0} KB" -f ($bytes / 1KB) }
+    return "$bytes bytes"
+}
+
+$summary = [System.Collections.Generic.List[string]]::new()
+$summary.Add("# XIRO Browser — Windows build")
+$summary.Add("")
 
 # ---------------------------------------------------------------- requirements
-Step "Checking the toolchain"
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js 20+ is required." }
-if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { throw "Rust 1.92+ is required (https://rustup.rs)." }
-$nodeMajor = [int]((node --version).TrimStart("v").Split(".")[0])
-if ($nodeMajor -lt 20) { throw "Node.js 20 or newer is required, found $(node --version)." }
-$ram = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB
-Write-Host ("Node {0}, Rust {1}, {2:N1} GB RAM" -f (node --version), (rustc --version), $ram)
-if ($ram -lt 3.5) {
-    Write-Warning "Less than 3.5 GB of RAM: compiling the windows crate can be killed. Close everything, or build on another machine."
+
+Note "Checking the toolchain"
+foreach ($tool in @("node", "npm", "cargo", "rustc")) {
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+        throw "$tool is not on PATH. Install Node 20+ and Rust (https://rustup.rs) first."
+    }
+}
+$nodeVersion = (node --version).Trim()
+$nodeMajor = [int]($nodeVersion.TrimStart("v").Split(".")[0])
+if ($nodeMajor -lt 20) { throw "Node 20 or newer is required, found $nodeVersion." }
+$rustVersion = (rustc --version).Trim()
+
+$ramGB = 0
+try {
+    $ramGB = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
+} catch {
+    Write-Warning "cannot read the amount of memory: $_"
+}
+Write-Host "Node $nodeVersion, $rustVersion, $ramGB GB RAM"
+$summary.Add("- Node ``$nodeVersion``, ``$rustVersion``, $ramGB GB RAM")
+if ($ramGB -gt 0 -and $ramGB -lt 3.5) {
+    Write-Warning "$ramGB GB is not enough: compiling the windows crate can be killed by the system. Close other programs or build on another machine."
 }
 
 # ----------------------------------------------------------------- dependencies
-Step "Installing JavaScript dependencies"
-npm ci
-if ($LASTEXITCODE -ne 0) { npm install }
 
-# --------------------------------------------------------------- search engine
-New-Item -ItemType Directory -Force -Path "src-tauri/bin" | Out-Null
-if ($SkipSearch) {
-    Write-Host "Skipping the XIRO Search build (using $((Resolve-Path src-tauri/bin).Path))."
-    if (-not (Test-Path "src-tauri/bin/xiro-search.exe")) {
-        throw "-SkipSearch was given but src-tauri/bin/xiro-search.exe does not exist."
+Note "Installing JavaScript dependencies"
+if (Test-Path "package-lock.json") {
+    & npm ci
+    if ($LASTEXITCODE -ne 0) {
+        if ($env:CI) { throw "npm ci failed; the lockfile and package.json disagree." }
+        Write-Warning "npm ci failed; falling back to npm install."
+        Native "npm install" "npm" @("install")
     }
 } else {
-    Step "Building the XIRO Search engine (its own workspace)"
-    if (-not (Test-Path "search/Cargo.toml")) { throw "search/ is missing; XIRO Search cannot be built." }
-    Push-Location search
-    cargo build --release
-    if ($LASTEXITCODE -ne 0) { Pop-Location; throw "the search engine did not build." }
-    Pop-Location
-    Copy-Item "search/target/release/xiro-search.exe" "src-tauri/bin/xiro-search.exe" -Force
+    Write-Warning "no package-lock.json; using npm install"
+    Native "npm install" "npm" @("install")
 }
 
-if ($Index -and (Test-Path $Index)) {
-    Step "Packing the search index"
-    Copy-Item $Index "src-tauri/bin/xiro-search-index.db" -Force
-    $size = "{0:N0} MB" -f ((Get-Item "src-tauri/bin/xiro-search-index.db").Length / 1MB)
-    Write-Host "Index copied ($size). It is unpacked into the browser's data folder on first run."
+# ------------------------------------------------------------------ search exe
+
+$stage = "src-tauri/bin"
+New-Item -ItemType Directory -Force -Path $stage | Out-Null
+$stagedSearch = Join-Path $stage "xiro-search.exe"
+
+if ($SkipSearch) {
+    if (-not (Test-Path $stagedSearch)) {
+        throw "-SkipSearch was given but $stagedSearch does not exist."
+    }
+    Write-Host "Reusing $stagedSearch (no rebuild requested)."
 } else {
-    Write-Warning "No index at '$Index'. The browser will start XIRO Search with an empty index that can be crawled."
+    Note "Building the XIRO Search engine"
+    if (-not (Test-Path "search/Cargo.toml")) { throw "search/ is missing; XIRO Search cannot be built." }
+    $searchTarget = Get-TargetDirectory "search/Cargo.toml"
+    Native "the XIRO Search build" "cargo" @("build", "--release", "--manifest-path", "search/Cargo.toml")
+    $searchExe = Join-Path $searchTarget "release/xiro-search.exe"
+    if (-not (Test-Path $searchExe)) { throw "the search engine built but $searchExe is not there." }
+    Copy-Item $searchExe $stagedSearch -Force
+    Write-Host "Staged $stagedSearch ($(Format-Bytes (Get-Item $stagedSearch).Length))"
 }
+
+# ------------------------------------------------------------------- the index
+#
+# The installer ships an index beside the executable; on first run the browser
+# copies it into its writable data folder. Without one the search service simply
+# starts empty, so an empty-but-valid database is generated rather than failing.
+
+$stagedIndex = Join-Path $stage "xiro-search-index.db"
+if ($Index -and (Test-Path $Index)) {
+    Note "Packing the search index"
+    # An interrupted crawl leaves its newest pages in `<index>-wal`. Folding the log
+    # into the file first means the installed browser ships everything that was
+    # crawled; it is done on a copy so the developer's index is left alone.
+    $work = Join-Path ([System.IO.Path]::GetTempPath()) ("xiro-index-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    try {
+        $workingIndex = Join-Path $work "index.db"
+        Copy-Item $Index $workingIndex -Force
+        foreach ($suffix in @("-wal", "-shm")) {
+            if (Test-Path "$Index$suffix") { Copy-Item "$Index$suffix" "$workingIndex$suffix" -Force }
+        }
+        Native "folding the index" $stagedSearch @("compact", "--db", $workingIndex)
+        Copy-Item $workingIndex $stagedIndex -Force
+        Write-Host "Packed $Index ($(Format-Bytes (Get-Item $stagedIndex).Length)) as $stagedIndex"
+    } finally {
+        Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+} else {
+    Note "Creating an empty search index"
+    Write-Warning "No index at '$Index'; shipping an empty one. Crawl first to ship real results."
+    Native "the empty index" $stagedSearch @("stats", "--db", $stagedIndex)
+    if (-not (Test-Path $stagedIndex)) { throw "the search engine did not create $stagedIndex." }
+    Write-Host "Created $stagedIndex ($(Format-Bytes (Get-Item $stagedIndex).Length))"
+}
+$indexSize = Format-Bytes (Get-Item $stagedIndex).Length
+$summary.Add("- Search engine staged, index $indexSize")
 
 # --------------------------------------------------------------------- browser
-Step "Building XIRO Browser and the installer"
+
+Note "Building XIRO Browser"
+$targetDir = Get-TargetDirectory "src-tauri/Cargo.toml"
 if ($NoInstaller) {
-    npm run build
-    if ($LASTEXITCODE -ne 0) { throw "the interface did not build." }
-    Push-Location src-tauri
-    cargo build --release
-    $code = $LASTEXITCODE
-    Pop-Location
-    if ($code -ne 0) { throw "the browser did not build." }
-    $exe = "src-tauri/target/release/xiro-browser.exe"
+    Native "the interface build" "npm" @("run", "build")
+    Native "the browser build" "cargo" @("build", "--release", "--manifest-path", "src-tauri/Cargo.toml")
 } else {
-    # `tauri build` runs the interface build itself and then the NSIS bundler.
-    npx tauri build
-    if ($LASTEXITCODE -ne 0) { throw "the browser or the installer did not build." }
-    $exe = "src-tauri/target/release/xiro-browser.exe"
+    # `tauri build` runs `npm run build` itself, then the NSIS bundler.
+    Native "the bundle (interface, browser, installer)" "npx" @("tauri", "build")
+}
+$browserExe = Join-Path $targetDir "release/xiro-browser.exe"
+if (-not (Test-Path $browserExe)) { throw "the browser built but $browserExe is not there." }
+
+# Put the search files beside the browser so it can be started straight from the
+# build directory: `tools/verify-windows.ps1 -Run` does exactly that.
+$runDir = Join-Path $targetDir "release"
+foreach ($file in @("xiro-search.exe", "xiro-search-index.db")) {
+    Copy-Item (Join-Path $stage $file) (Join-Path $runDir $file) -Force
 }
 
-if (-not (Test-Path $exe)) { throw "expected $exe but it is not there." }
+# ------------------------------------------------------------------- artifacts
 
-# ---------------------------------------------------------------- the artifacts
-Step "Artifacts"
-Get-Item $exe | ForEach-Object { Write-Host ("  {0}  {1:N0} bytes" -f $_.FullName, $_.Length) }
-$searchExe = "src-tauri/target/release/xiro-search.exe"
-if (Test-Path "src-tauri/bin/xiro-search.exe") {
-    Get-Item "src-tauri/bin/xiro-search.exe" | ForEach-Object { Write-Host ("  {0}  {1:N0} bytes" -f $_.FullName, $_.Length) }
+Note "Collecting the artifacts"
+# Cargo's target directory depends on the workspace layout and on CARGO_TARGET_DIR,
+# so everything worth shipping is copied into one predictable folder instead.
+$outDir = "artifacts/windows"
+if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+$artifactPaths = @($browserExe, (Join-Path $runDir "xiro-search.exe"), (Join-Path $runDir "xiro-search-index.db"))
+if (Test-Path (Join-Path $targetDir "release/bundle/nsis")) {
+    $artifactPaths += @(Get-ChildItem (Join-Path $targetDir "release/bundle/nsis") -Filter "*.exe" | ForEach-Object { $_.FullName })
 }
-if (Test-Path "src-tauri/target/release/bundle/nsis") {
-    Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | ForEach-Object {
-        Write-Host ("  {0}  {1:N0} bytes" -f $_.FullName, $_.Length)
-    }
+$collected = [System.Collections.Generic.List[object]]::new()
+foreach ($path in $artifactPaths) {
+    if (-not (Test-Path $path)) { Write-Warning "not found: $path"; continue }
+    Copy-Item $path (Join-Path $outDir (Split-Path -Leaf $path)) -Force
+    $collected.Add((Join-Path $outDir (Split-Path -Leaf $path)))
+}
+$artifactPaths = $collected
+$artifacts = [System.Collections.Generic.List[object]]::new()
+$installers = @($artifactPaths | Where-Object { $_ -like "*setup.exe" })
+foreach ($path in $artifactPaths) {
+    if (-not (Test-Path $path)) { continue }
+    $item = Get-Item $path
+    $hash = (Get-FileHash $item.FullName -Algorithm SHA256).Hash
+    $artifacts.Add([pscustomobject]@{
+            Name   = $item.Name
+            Path   = $item.FullName
+            Size   = Format-Bytes $item.Length
+            Sha256 = $hash
+        })
+    Write-Host ("  {0,-42} {1,10}  {2}" -f $item.Name, (Format-Bytes $item.Length), $hash.Substring(0, 16))
 }
 
-Write-Host "`nNext: run tools/verify-windows.ps1 to check the packaged files and start the browser." -ForegroundColor Green
+if ($installers.Count -eq 0 -and -not $NoInstaller) {
+    Write-Warning "No NSIS installer was produced: look for the bundler's message in the log above."
+}
+
+$summary.Add("")
+$summary.Add("| File | Size | SHA-256 |")
+$summary.Add("| --- | --- | --- |")
+foreach ($artifact in $artifacts) { $summary.Add("| ``$($artifact.Name)`` | $($artifact.Size) | ``$($artifact.Sha256)`` |") }
+$summary.Add("")
+$summary.Add("Collected in ``$outDir``. Next: ``pwsh -File tools/verify-windows.ps1 -Run -SearchSmoke``")
+
+if ($env:GITHUB_STEP_SUMMARY) {
+    $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+}
+if ($env:GITHUB_OUTPUT) {
+    "artifact_dir=$outDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+}
+
+Write-Host "`nBuild finished. Artifacts above; log in $(Join-Path $LogDirectory 'build-windows.log')." -ForegroundColor Green
+Write-Host "Next: pwsh -File tools/verify-windows.ps1 -Run -SearchSmoke" -ForegroundColor Green
+try { Stop-Transcript | Out-Null } catch { }

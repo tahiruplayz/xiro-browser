@@ -4,6 +4,7 @@
 //!   xiro-search crawl   --seeds FILE [--max-pages N] [--per-host N] [--delay-ms N] [--depth N]
 //!   xiro-search index   --dir PATH          (index HTML files already on disk)
 //!   xiro-search stats   [--db PATH]
+//!   xiro-search compact [--db PATH]        (fold the write-ahead log into the file)
 //!   xiro-search eval    --file queries.tsv
 //!   xiro-search bench   [--queries N]
 
@@ -170,6 +171,28 @@ async fn run_crawl(args: &Args) -> Result<()> {
 
 /// Index a directory of HTML files (handy for tests and for importing an
 /// existing crawl without hitting the network).
+/// Folds the write-ahead log into the database file and rebuilds it, so the index
+/// can be shipped as a single file. A crawl that was interrupted leaves its newest
+/// pages in `<db>-wal`; copying only the main file would lose them.
+fn run_compact(args: &Args) -> Result<()> {
+    let path = args.db_path();
+    let before = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    let store = open_store(args)?;
+    // Truncate first so the pages reach the file, then rewrite it densely.
+    store.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+    store.conn.execute_batch("VACUUM;")?;
+    store.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+    drop(store);
+    let after = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    println!(
+        "compacted {} ({:.1} MB to {:.1} MB)",
+        path.display(),
+        before as f64 / 1e6,
+        after as f64 / 1e6
+    );
+    Ok(())
+}
+
 fn run_index_dir(args: &Args) -> Result<()> {
     let mut store = open_store(args)?;
     let dir = args.get("dir").context("--dir is required")?.to_string();
@@ -284,9 +307,10 @@ async fn main() -> Result<()> {
             let store = open_store(&args)?;
             print_stats(&store)?;
         }
+        "compact" => run_compact(&args)?,
         "eval" => run_eval(&args)?,
         "bench" => run_bench(&args)?,
-        other => bail!("unknown command {other:?}; try serve, crawl, index, stats, eval, bench"),
+        other => bail!("unknown command {other:?}; try serve, crawl, index, compact, stats, eval, bench"),
     }
     Ok(())
 }

@@ -17,7 +17,7 @@ crawl ──► extract ──► index (SQLite FTS5) ──► rank ──► A
 
 | Path | What it does |
 |---|---|
-| `src/main.rs` | CLI: `serve`, `crawl`, `index`, `stats`, `eval`, `bench` |
+| `src/main.rs` | CLI: `serve`, `crawl`, `index`, `compact`, `stats`, `eval`, `bench` |
 | `src/crawl.rs` | breadth-first frontier, robots.txt (groups, wildcards, `Crawl-delay`), per-host politeness, duplicate detection |
 | `src/extract.rs` | HTML → title, description, headings, body text, links + anchor text, language, author, publish date, OG image/video, favicon, `noindex`/`nofollow` |
 | `src/db.rs` | SQLite schema: `docs`, `docs_fts` (FTS5), `links`, `hosts`, `frontier`, `queries` |
@@ -39,6 +39,10 @@ cargo run --release -- serve --db data/search.db --port 8720
 ```
 
 `serve` binds `127.0.0.1` only: the index is local, and so are the queries.
+
+`compact` folds the write-ahead log into the database file and rebuilds it, so the
+index can be shipped as a single file (`cargo run --release -- compact --db
+data/search.db`). The Windows build does this before packing the index.
 The browser points at it through *Settings → Search engine → XIRO Search*, whose
 address defaults to `http://127.0.0.1:8720`.
 

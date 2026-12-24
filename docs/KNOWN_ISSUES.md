@@ -78,6 +78,11 @@ If any of these appear on Windows, treat them as real bugs.
   by default, system statistics, the XIRO Search supervisor, import) have **not been
   run on Windows**. The platform-independent halves have unit tests; the native
   halves have none yet.
+- **The Windows build pipeline has never run.** `.github/workflows/windows-build.yml`,
+  `tools/build-windows.ps1` and `tools/verify-windows.ps1` were audited and exercised
+  with the compiler emulated (see [CI_AUDIT.md](CI_AUDIT.md), ten defects fixed), but
+  no job has executed on GitHub and no `xiro-browser.exe` newer than the stale one in
+  `artifacts/` exists.
 - The blocker was retested properly on 2026-12-24: with `-C debuginfo=0`,
   `CARGO_PROFILE_DEV_DEBUG=0`, `lto=false` and one job, `rustc` compiling the
   `windows` crate held a stable 1.09 GB RSS for 45 minutes and was still killed.

@@ -1,0 +1,74 @@
+# Windows pipeline audit — 2026-12-24
+
+The workflow, both PowerShell scripts and the installer configuration were inspected
+line by line. Ten problems were found and fixed. Nothing was executed on Windows:
+this page records what was verified and how, and what remains untested.
+
+## Verified without Windows
+
+| Check | Result |
+| --- | --- |
+| `tools/build-windows.ps1` parses | PowerShell 7.4.6 parser, no errors |
+| `tools/verify-windows.ps1` parses | PowerShell 7.4.6 parser, no errors |
+| Full build flow (toolchain check → npm → search build → index pack → browser build → collection → hashes → transcript) | executed on Linux with `cargo`/`npm`/`npx`/`node` emulated by stubs; artefacts collected, hashes printed |
+| `-NoInstaller` flow | same, without a bundler step; no installer expected, none reported |
+| Index packing | `xiro-search compact` ran against a copy of the real 69 MB index: WAL folded, 854 documents preserved, file still 69.0 MB (already dense) |
+| `verify-windows.ps1 -SearchSmoke` | started the real `xiro-search` binary on a free port, `GET /api/stats` answered in 0.3 s |
+| `verify-windows.ps1` failure path | search executable removed → two `[FAIL]` lines, exit code 1 |
+| `src-tauri/tauri.conf.json` | validates against the official `https://schema.tauri.app/config/2` schema (jsonschema) |
+| `cargo test -p xiro-core` | 100 passed |
+| `cargo test --manifest-path search/Cargo.toml` | 21 passed (after adding `compact`) |
+| Workflow YAML | parses; jobs `build` (15 steps) and `selftest` |
+
+## Problems found and fixed
+
+1. **Artifact paths were wrong.** The browser is a member of the root workspace, so
+   `cargo build` writes to `<repo>/target/release`, not `src-tauri/target/release`.
+   The upload step pointed at the latter and would have failed with
+   `if-no-files-found: error`. The build now collects everything into
+   `artifacts/windows/` and the workflow uploads that.
+2. **The search engine was never where the verifier looked.** `build-windows.ps1`
+   staged it into `src-tauri/bin/`, but `verify-windows.ps1` looked only in
+   `target/release`. Verification now searches the same three locations the engine
+   searches (beside the browser, `resources/`, `bin/`), and the build copies the
+   staged files next to the browser so a build-directory run works.
+3. **A missing index would have failed the build.** The bundle resources are
+   mandatory, but a fresh clone has no `search/data/search.db` (it is git-ignored).
+   The build now generates a valid empty index with `xiro-search stats --db`, and
+   warns that results will be empty until a crawl runs.
+4. **An interrupted crawl's pages were left behind.** The index's write-ahead log
+   (`search.db-wal`) is written next to the database, and only the main file was
+   copied — potentially shipping an index without its newest pages. Added
+   `xiro-search compact`, which folds the log in and rebuilds the file; the build
+   runs it on a copy so the developer's index is untouched.
+5. **Rust was pinned to 1.92.** The repository declares `rust-version = "1.92"`, but
+   the lockfile was resolved with a much newer compiler; pinning the older release
+   risks resolution failures. The workflow now uses `stable` and prints the version.
+6. **The Docker-style cache mapping was wrong**, for the same reason as (1):
+   `src-tauri -> target` now reads `. -> target`, and `cache-on-failure` is enabled so
+   a cancelled run still saves progress.
+7. **Failures produced no evidence.** Both scripts now write transcripts to
+   `build-logs/`, the workflow uploads them on every run (including failures) and
+   prints the last 200 lines of each inside a collapsed log group. A missing
+   installer or an empty artifact folder now throws with an explicit message.
+8. **`-SkipSearch` was broken**: it called `Resolve-Path` on a folder that may not
+   exist. It now checks for the staged executable and fails with a clear message.
+9. **PowerShell would not notice a failed native command on its own.** Every
+   `npm`/`cargo`/`npx` call is wrapped so a non-zero exit stops the build with the
+   programme's name and exit code; `npm ci` is strict in CI and only falls back to
+   `npm install` on a developer's machine.
+10. **The verifier's DLL check could fail a good build.** It is now informational
+    (WebView2 is a system runtime; the browser ships no DLLs of its own), and the
+    WebView2 lookup reads three registry locations and reports instead of failing.
+
+## What only a Windows run can confirm
+
+* That the browser crate compiles at all — it has not been built since 2026-12-24.
+* That `xiro-browser.exe` starts, that its windows drag and resize, and that
+  `xiro-search.exe` is found and started from an installed copy.
+* That the NSIS installer places all three files and that the first run copies the
+  index into `%LOCALAPPDATA%\com.xiro.browser\`.
+* Cookie import and the sign-in claim, which must be checked site by site.
+
+Until a run of this workflow or of `tools/build-windows.ps1` on Windows has finished
+green, no document in this repository may say the Windows build passed.

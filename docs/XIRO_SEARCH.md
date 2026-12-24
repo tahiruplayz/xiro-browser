@@ -101,3 +101,11 @@ ranking failed: the crawler never reached them. The full per-query output is in
   searching with someone else.
 - `Crawl-delay` is honoured and the default is one request per second per host;
   a big index therefore takes hours, by design.
+
+## Shipping the index
+
+A crawl that was interrupted keeps its newest pages in `search.db-wal`. Before the
+index is packed into the installer, `xiro-search compact --db <path>` folds that log
+into the file and rebuilds it, so the installed browser gets everything that was
+crawled as one self-contained file. `tools/build-windows.ps1` does this on a copy of
+the index; the browser then copies it into its writable data folder on first run.

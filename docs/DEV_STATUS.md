@@ -34,8 +34,10 @@ Gaps and untested areas are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) and
 
 Two supported routes, both documented in [BUILD.md](BUILD.md): the GitHub Actions
 workflow in `.github/workflows/windows-build.yml`, or `tools/build-windows.ps1` on
-a Windows machine. After building, `tools/verify-windows.ps1 -Run` checks the
-packaged files and starts the browser.
+a Windows machine. After building, `tools/verify-windows.ps1 -Run -SearchSmoke`
+checks the packaged files, runs the search engine and starts the browser. The audit
+of all three files, and the ten defects it fixed, is in [CI_AUDIT.md](CI_AUDIT.md).
+Neither route has been executed yet.
 
 ### The old cross-compilation notes
 

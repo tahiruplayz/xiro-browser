@@ -1,3 +1,22 @@
+# Test results
+
+## 2026-12-24 — pipeline audit (no Windows run)
+
+Nothing in this round was executed on Windows. What was run:
+
+| Check | Result |
+| --- | --- |
+| `cargo test -p xiro-core` | 100 passed |
+| `cargo test --manifest-path search/Cargo.toml` | 21 passed |
+| `cargo clippy -p xiro-core --all-targets` | no warnings |
+| `npx tsc --noEmit`, `npx vite build` | clean, 365 kB |
+| PowerShell scripts (parse + emulated full run) | pass, including the failure path |
+| `xiro-search serve` smoke test (real binary, Linux) | `/api/stats` answered in 0.3 s |
+| `tauri.conf.json` against the v2 schema | valid |
+
+The results below are from earlier rounds; read the header of each section for what
+produced them. Wine is not Windows.
+
 # XIRO Browser: test results
 
 **These are Wine results, not Windows results.** WebView2 exists only for

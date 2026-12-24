@@ -1,82 +1,207 @@
-# Builds the complete Windows application — browser, installer and the XIRO
+# Builds the complete Windows application — browser, NSIS installer and the XIRO
 # Search engine packed beside it — on a machine with enough memory.
 #
-# The Linux sandbox this project was developed in could not compile the `windows`
-# crate (rustc is killed at 2 GB), so this workflow is the supported way to get a
-# fresh executable: GitHub's windows runners have 16 GB and the build is free for
-# public repositories.
+# Why this exists: the development sandbox could not compile the `windows` crate
+# (rustc needs about 1.3 GB for that one crate and was killed at 2 GB of RAM), so
+# the executable has to be produced here or on a Windows machine. See docs/BUILD.md.
+#
+# Artifact `xiro-browser-windows` contains:
+#   xiro-browser.exe, xiro-search.exe, XIRO BROWSER_<version>_x64-setup.exe
+#
+# STATUS: this workflow has never been executed. Nothing in the repository has run
+# on Windows yet. Reports in docs/ say so; do not claim otherwise.
 
 name: Windows build
 
 on:
   push:
-    branches: [main]
+    # This repository's branch is `master`; `main` is accepted too so a rename or a
+    # fork does not silently stop the build from running.
+    branches: [master, main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
 jobs:
   build:
-    name: Build and package
+    name: Build, package and verify
     runs-on: windows-latest
     timeout-minutes: 90
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out
+        uses: actions/checkout@v4
 
       - name: Show the machine
+        shell: pwsh
         run: |
-          systeminfo | Select-String "OS Name", "OS Version", "Total Physical Memory"
-          rustc --version
-          node --version
+          Get-CimInstance Win32_OperatingSystem |
+            Select-Object Caption, Version, OSArchitecture | Format-List
+          "physical memory: {0:N1} GB" -f ((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+          "free disk:       {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB)
 
-      - uses: actions/setup-node@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: "1.92"
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Rust
         uses: Swatinem/rust-cache@v2
         with:
+          # The browser is a member of the root workspace, so its target directory
+          # is <repo>/target; the search engine has its own workspace.
           workspaces: |
-            src-tauri -> target
+            . -> target
             search -> target
+          # Two workspaces plus the windows crate: a partial cache is better than a
+          # cold build, but never let a broken cache fail the job.
+          cache-on-failure: true
 
-      - name: Unit tests (platform-independent core and the search engine)
+      - name: Show the toolchain
+        shell: pwsh
+        run: |
+          node --version
+          npm --version
+          rustc --version
+          cargo --version
+
+      - name: Test the platform-independent core
         shell: pwsh
         run: |
           cargo test -p xiro-core
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Push-Location search
-          cargo test
-          $code = $LASTEXITCODE
-          Pop-Location
-          exit $code
+          if ($LASTEXITCODE -ne 0) { throw "xiro-core tests failed" }
+
+      - name: Test the search engine
+        shell: pwsh
+        run: |
+          cargo test --manifest-path search/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "search tests failed" }
+
+      - name: Install JavaScript dependencies
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw "npm ci failed; the lockfile and package.json disagree" }
+
+      - name: Check the interface types
+        shell: pwsh
+        run: |
+          npm run typecheck
+          if ($LASTEXITCODE -ne 0) { throw "the interface does not type-check" }
 
       - name: Build the browser, the search engine and the installer
         shell: pwsh
-        run: ./tools/build-windows.ps1
+        run: |
+          ./tools/build-windows.ps1
+          if ($LASTEXITCODE -ne 0) { throw "the build failed (see build-logs/build-windows.log)" }
 
       - name: Verify what will be shipped
         shell: pwsh
-        run: ./tools/verify-windows.ps1
+        run: |
+          ./tools/verify-windows.ps1 -SearchSmoke
+          if ($LASTEXITCODE -ne 0) { throw "verification failed (see build-logs/verify-windows.log)" }
 
-      - name: Hashes
+      - name: List the artifacts and their hashes
         shell: pwsh
         run: |
-          Get-ChildItem src-tauri/target/release/xiro-browser.exe, src-tauri/bin/xiro-search.exe,
-                        src-tauri/target/release/bundle/nsis/*.exe -ErrorAction SilentlyContinue |
-            ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name }
+          $files = @(Get-ChildItem "artifacts/windows" -ErrorAction SilentlyContinue)
+          if ($files.Count -eq 0) { throw "artifacts/windows is empty; the build produced nothing to ship" }
+          if (-not ($files.Name -like "*setup.exe")) { throw "no NSIS installer was produced" }
+          foreach ($item in $files) {
+            $hash = (Get-FileHash $item.FullName -Algorithm SHA256).Hash
+            "{0,-46} {1,12:N0} bytes  {2}" -f $item.Name, $item.Length, $hash
+          }
 
-      - uses: actions/upload-artifact@v4
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: build-logs/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Show the logs of a failed build
+        if: failure()
+        shell: pwsh
+        run: |
+          foreach ($name in @("build-windows.log", "verify-windows.log")) {
+            $path = "build-logs/$name"
+            if (-not (Test-Path $path)) { continue }
+            Write-Host "::group::$path"
+            Get-Content $path -Tail 200
+            Write-Host "::endgroup::"
+          }
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
         with:
           name: xiro-browser-windows
           if-no-files-found: error
+          retention-days: 30
           path: |
-            src-tauri/target/release/xiro-browser.exe
-            src-tauri/bin/xiro-search.exe
-            src-tauri/target/release/bundle/nsis/*.exe
+            artifacts/windows/**
+            build-logs/**
+
+  # The browser's own self-test (`--self-test all`) drives real windows and real
+  # WebViews. It was written for this purpose and ran under Wine before. A hosted
+  # runner has no interactive desktop, so this job is allowed to fail without
+  # blocking the build — but when it passes it is genuine Windows runtime evidence.
+  selftest:
+    name: Self-test on Windows (experimental)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    continue-on-error: true
+
+    steps:
+      - name: Download the build
+        uses: actions/download-artifact@v4
+        with:
+          name: xiro-browser-windows
+          path: downloaded
+
+      - name: Run the self-test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path downloaded -Filter "xiro-browser.exe" -Recurse |
+                   Select-Object -First 1
+          if (-not $exe) { throw "xiro-browser.exe is not in the artifact" }
+          New-Item -ItemType Directory -Force -Path selftest-report | Out-Null
+          $process = Start-Process -FilePath $exe.FullName `
+            -ArgumentList @("--self-test", "all", "--report-dir", (Join-Path $PWD "selftest-report")) `
+            -PassThru -Wait
+          Write-Host "self-test exit code: $($process.ExitCode)"
+          # 0 all passed, 1 failures, 3 timed out. This job is allowed to fail, but it
+          # must not report success when the self-test did not.
+          if ($process.ExitCode -ne 0) { throw "the self-test reported failures (exit code $($process.ExitCode))" }
+
+      - name: Show the self-test report
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem selftest-report -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
+          if (Test-Path "selftest-report/report.md") { Get-Content "selftest-report/report.md" }
+
+      - name: Keep the self-test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest-report
+          path: selftest-report/**
+          if-no-files-found: ignore
