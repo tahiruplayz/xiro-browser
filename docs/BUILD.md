@@ -84,17 +84,27 @@ check, then the build, then verification, then uploads.
 
 To trigger it, from a machine that has the repository and GitHub access:
 
-As of this writing the repository has **no remote** and its branch is `master`, so:
+The repository is `https://github.com/tahiruplayz/xiro-browser`. It exists and is
+empty, and this workspace has no GitHub credentials, so the first push has to come
+from a machine that is signed in. The quickest way carries the whole history in a
+2.3 MB file:
 
 ```bash
-git remote -v                     # prints nothing: no remote yet
+# download handoff/xiro-browser.bundle from this workspace, then:
+git clone xiro-browser.bundle xiro-browser
+cd xiro-browser
+git remote set-url origin https://github.com/tahiruplayz/xiro-browser.git
+git push -u origin master
 ```
 
-Create an empty repository on github.com (no README, no .gitignore), then:
+`handoff/xiro-browser-src.zip` holds the same tree without the history, if that is
+preferred (create the repository's first commit from it in the same way).
+
+The push itself starts the build, so nothing else is needed. To re-run it later:
 
 ```bash
-git remote add origin https://github.com/<you>/xiro-browser.git
-git push -u origin master
+gh workflow run windows-build.yml && gh run watch
+gh run download --name xiro-browser-windows --dir from-ci
 ```
 
 The workflow triggers on `push` to `master` or `main`, on pull requests, on `v*`
