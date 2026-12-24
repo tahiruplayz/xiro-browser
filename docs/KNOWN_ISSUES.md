@@ -17,6 +17,21 @@
   check this on Windows. The switch is under Settings → Privacy and security.
 - No extensions, sync or automatic updates.
 
+## XIRO Search build status
+
+- **The `xiro-browser.exe` and installer in `artifacts/` predate XIRO Search.**
+  They are the build tested for the browser in [test results](TEST_RESULTS.md)
+  (commit `fb6d020`). The XIRO Search integration is in the source (commit
+  `4d16009` and later) but could not be compiled for Windows in this session:
+  building the browser needs the `windows` crate, whose `rustc` run peaks above
+  this 2 GB build sandbox and was OOM-killed twice (`signal: 9`).
+- `artifacts/xiro-search.exe` **is** a fresh Windows build of the engine, and
+  `artifacts/xiro-search-index.db` is the 854-page index it serves.
+- The integration is verified by `xiro-core` unit tests (engine selection,
+  address-bar resolution, moved service address), by `tsc --noEmit` and
+  `vite build` for the New Tab and settings UI, but not by running a Windows
+  build of the browser.
+
 ## XIRO Search
 
 - **Coverage is 854 pages from 26 sites**, not the web. The seed lists are in
