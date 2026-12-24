@@ -594,19 +594,17 @@ mod tests {
 
     #[test]
     fn rejects_nonsense() {
-        let mut config = NewTabConfig::default();
-        config.blur = 200.0;
-        assert!(config.validate().is_err());
+        let mut blur = NewTabConfig { blur: 200.0, ..Default::default() };
+        assert!(blur.validate().is_err());
 
-        let mut config = NewTabConfig::default();
-        config.wallpaper = Wallpaper::Builtin {
-            id: "no-such".into(),
+        let mut wallpaper = NewTabConfig {
+            wallpaper: Wallpaper::Builtin { id: "no-such".into() },
+            ..Default::default()
         };
-        assert!(config.validate().is_err());
+        assert!(wallpaper.validate().is_err());
 
-        let mut config = NewTabConfig::default();
-        config.accent = "red".into();
-        assert!(config.validate().is_err());
+        let mut accent = NewTabConfig { accent: "red".into(), ..Default::default() };
+        assert!(accent.validate().is_err());
     }
 
     #[test]
