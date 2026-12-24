@@ -23,10 +23,21 @@ Gaps and untested areas are in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) and
       suggestions, JSON API, UI, 854-page real index, 39-query evaluation
 - [x] XIRO Search wired into the address bar (default engine), New Tab page and
       settings
+- [x] XIRO Search start and stop managed by the browser (`search_service.rs`)
+- [x] Vertical tabs, customisable toolbar, native inset for vertical tabs
+- [x] Native window dragging and edge resizing (source complete, not yet run)
+- [x] Cookie import through WebView2's `CookieManager`
+- [ ] Compile the browser on a machine with 4 GB+ of RAM
 - [ ] Run the browser on real Windows
-- [ ] Start the search service automatically (sidecar) and crawl at larger scale
 
 ## Building the Windows binaries
+
+Two supported routes, both documented in [BUILD.md](BUILD.md): the GitHub Actions
+workflow in `.github/workflows/windows-build.yml`, or `tools/build-windows.ps1` on
+a Windows machine. After building, `tools/verify-windows.ps1 -Run` checks the
+packaged files and starts the browser.
+
+### The old cross-compilation notes
 
 This sandbox is ephemeral, so this is the setup that is needed from scratch
 (`/var/tmp` is not part of the workspace):
