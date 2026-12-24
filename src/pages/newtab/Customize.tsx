@@ -36,21 +36,23 @@ const PRESETS: { id: string; name: string; detail: string; kinds: WidgetKind[] }
   { id: "work", name: "Work", detail: "To-dos, bookmarks, notes and stats", kinds: ["todos", "bookmarks", "notes", "systemStats"] },
 ];
 
+/** Lays the preset's widgets out in two columns, one under the other. */
 function placed(kinds: WidgetKind[]): Widget[] {
-  let y = 0;
+  const next = [0, 0]; // the next free row of each column
   return kinds.map((kind, index) => {
     const meta = WIDGET_META[kind];
-    const column = index % 2 === 0 ? 0 : 6;
-    if (index % 2 === 0 && index > 0) y += Math.max(meta.h, WIDGET_META[kinds[index - 1]].h);
-    return {
+    const column = index % 2;
+    const widget: Widget = {
       id: index + 1,
       kind,
-      x: column,
-      y,
-      w: meta.w,
+      x: column * 6,
+      y: next[column],
+      w: Math.min(meta.w, 6),
       h: meta.h,
       options: {},
     };
+    next[column] += meta.h;
+    return widget;
   });
 }
 

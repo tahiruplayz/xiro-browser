@@ -105,3 +105,30 @@ The self-test now checks the clear-data, padlock, title and focus fixes.
 - Dragging a tab out into a new window.
 - The installer downloading the WebView2 Runtime; the missing-runtime message.
 - SmartScreen: with it on, an `.exe` download never finished under Wine.
+
+## Round of 2026-12-24 (New Tab page, widgets, import, search supervisor)
+
+These were run in the build sandbox (Debian, Rust 1.100.1). They are **not** Windows
+results, and the browser binary itself was not rebuilt (see `KNOWN_ISSUES.md`).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Core unit tests | `cargo test -p xiro-core` | 98 passed, 0 failed (60 before this round) |
+| Core lints | `cargo clippy -p xiro-core --all-targets` | 0 warnings |
+| Search engine tests | `cargo test` in `search/` | 21 passed, engine untouched |
+| UI types | `npx tsc -p tsconfig.json --noEmit` | clean |
+| UI bundle | `npx vite build` | clean, 357.6 kB JS |
+| Windows target, core | `cargo xwin build -p xiro-core --release --target x86_64-pc-windows-msvc` | succeeded in 1 m 22 s |
+| Windows target, browser | `cargo xwin check -p xiro-browser --target x86_64-pc-windows-msvc` | **failed** — `windows` crate compile killed at 2 GB |
+| Engine files parse | `rustfmt --emit stdout` | `mod.rs`, `commands.rs`, `sysinfo.rs`, `search_service.rs`, `import_host.rs` all parse |
+
+The 38 new tests cover: the New Tab configuration (validation, clamping, presets,
+widget options, serde round-trip, settings patch), the system-statistics arithmetic,
+the search-service address rules, and the importer (detection, bookmark trees,
+history order and timestamps, `v10` AES-256-GCM decryption with a real key, refusal
+with a wrong key, `v20` counting, Firefox plaintext cookies, NSS passwords, partial
+and repeated imports, apply-to-store, and the wording of the report).
+
+**Not tested here:** anything that needs Windows — window buttons, dragging,
+resizing, CPU/RAM/battery readings, the search-service process supervision,
+DPAPI unwrapping, and reading real Chrome/Edge/Brave profiles.
