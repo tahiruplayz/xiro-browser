@@ -30,6 +30,7 @@ pub mod native;
 mod overlay;
 mod permissions;
 pub mod process;
+mod search_service;
 mod sysinfo;
 mod tabs;
 mod view;

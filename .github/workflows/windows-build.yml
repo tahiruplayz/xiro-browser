@@ -161,27 +161,28 @@ jobs:
             }
           }
 
-      # A hosted artifact needs a login to download. Committing the logs to a branch
+      # A hosted artifact needs a login to download. Publishing the logs to a branch
       # means anyone (and an agent helping with the build) can read them at
       # https://raw.githubusercontent.com/<owner>/<repo>/ci-logs/build-logs/...
+      # It is done in a throwaway repository so the checked-out tree is untouched.
       - name: Publish the logs to the ci-logs branch
         if: always() && github.event_name == 'push'
         continue-on-error: true
         shell: pwsh
         run: |
           if (-not (Test-Path "build-logs")) { Write-Host "nothing to publish"; exit 0 }
+          $work = Join-Path $env:RUNNER_TEMP "ci-logs-$env:GITHUB_RUN_ID"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Copy-Item "build-logs" (Join-Path $work "build-logs") -Recurse -Force
+          Push-Location $work
+          git init --quiet .
           git config user.name "XIRO build"
           git config user.email "build@xiro.local"
-          $work = Join-Path $env:RUNNER_TEMP "ci-logs"
-          New-Item -ItemType Directory -Force -Path $work | Out-Null
-          Copy-Item "build-logs/*" $work -Recurse -Force
-          git checkout --orphan ci-logs
-          git rm -r --cached . --quiet
-          if (Test-Path "build-logs") { Remove-Item "build-logs" -Recurse -Force }
-          Copy-Item "$work" "build-logs" -Recurse -Force
-          git add -A build-logs
-          git commit -m "Build logs for $env:GITHUB_SHA (run $env:GITHUB_RUN_ID)" --quiet
-          git push --force origin ci-logs
+          git add -A
+          git commit --quiet -m "Build logs for $env:GITHUB_SHA (run $env:GITHUB_RUN_ID, $env:GITHUB_JOB)"
+          $url = "https://x-access-token:$env:GITHUB_TOKEN@github.com/$env:GITHUB_REPOSITORY.git"
+          git push --force $url HEAD:refs/heads/ci-logs
+          Pop-Location
           Write-Host "published to https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/ci-logs/build-logs/"
 
       - name: Upload the build

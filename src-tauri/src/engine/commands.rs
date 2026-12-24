@@ -246,7 +246,7 @@ impl Engine {
                             }
                             if views.is_empty() && !list.is_empty() {
                                 report.lines.push(
-                                    "No page engine is running for this profile yet, so the cookies were not written. Open a normal tab and run the import again."
+                                    "No page engine is running for this profile yet, so the cookies were not written. Open a normal tab and run the import again.".to_string()
                                 );
                             }
                         }

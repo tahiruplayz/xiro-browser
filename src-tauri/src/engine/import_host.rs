@@ -33,7 +33,7 @@ impl import::Dpapi for WindowsDpapi {
         if blob.is_empty() {
             return Err("nothing to unwrap".into());
         }
-        let mut input = CRYPT_INTEGER_BLOB { cbData: blob.len() as u32, pbData: blob.as_ptr() as *mut u8 };
+        let input = CRYPT_INTEGER_BLOB { cbData: blob.len() as u32, pbData: blob.as_ptr() as *mut u8 };
         let mut output = CRYPT_INTEGER_BLOB::default();
         // SAFETY: `input` describes `blob` exactly; `output` is written by Windows
         // and freed with `LocalFree` once it has been copied out.

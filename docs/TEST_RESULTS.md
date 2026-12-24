@@ -1,5 +1,17 @@
 # Test results
 
+## 2026-12-24 — first two Windows runs
+
+| | Run #1 (358bfbc) | Run #2 (5e94962) |
+| --- | --- | --- |
+| Core tests on Windows | passed | passed |
+| Search tests on Windows | passed | passed |
+| Interface type check | passed | passed |
+| Browser build | failed after 18 min | failed after 2 min 16 s — 6 compiler errors, all fixed |
+
+The six errors are listed in [CI_AUDIT.md](CI_AUDIT.md). They are the first real
+compiler feedback the engine has ever had; the browser still has not been built.
+
 ## 2026-12-24 — pipeline audit (no Windows run)
 
 Nothing in this round was executed on Windows. What was run:

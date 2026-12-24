@@ -302,6 +302,18 @@ pub enum Command {
     /// Starts a native move or resize: Windows then runs its own loop, so snapping,
     /// double-click-to-maximise and edge resizing behave exactly as on any window.
     WindowDrag { mode: WindowDragMode },
+    /// Copies from one profile of another browser. Cookies are written straight into
+    /// WebView2's own store by the engine and never travel through the interface.
+    RunImport {
+        family: crate::import::Family,
+        profile: String,
+        #[serde(default)]
+        bookmarks: bool,
+        #[serde(default)]
+        history: bool,
+        #[serde(default)]
+        cookies: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -339,6 +351,30 @@ pub enum Query {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn run_import_uses_the_wire_format_the_interface_sends() {
+        // src/types.ts sends exactly this; the engine must accept it unchanged.
+        let c: Command = serde_json::from_value(json!({
+            "type": "runImport",
+            "family": "chromium",
+            "profile": "Default",
+            "bookmarks": true,
+            "history": false,
+            "cookies": true
+        }))
+        .unwrap();
+        assert_eq!(
+            c,
+            Command::RunImport {
+                family: crate::import::Family::Chromium,
+                profile: "Default".into(),
+                bookmarks: true,
+                history: false,
+                cookies: true
+            }
+        );
+    }
 
     #[test]
     fn commands_use_camel_case() {

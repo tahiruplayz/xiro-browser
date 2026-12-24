@@ -93,6 +93,23 @@ credentials. Two things follow from that:
   `raw.githubusercontent.com` serves without a login, so a failure can be read without
   anyone copying a log by hand.
 
+### Run #2 (2026-12-24, commit 5e94962) — the log worked
+
+The logging fix paid off: the run published `build-logs/` to the `ci-logs` branch and
+the compiler's messages were readable without a login. The build failed in **2 m 16 s**
+(the dependency cache was warm, so it reached our own code immediately) with six
+errors, all in the engine — code that had never been through rustc:
+
+| Error | Where | Cause |
+| --- | --- | --- |
+| `E0433` ×4 | `engine/mod.rs:380,481,484,487` | `mod search_service;` was never declared, though the file existed and was used |
+| `E0599` | `engine/commands.rs:223` | `Command::RunImport` was missing from the protocol enum — the *interface* already sent `runImport` |
+| `E0308` | `engine/commands.rs:249` | `&str` pushed into `Vec<String>`: needs `.to_string()` |
+| warning | `engine/import_host.rs:36` | needless `mut` |
+
+All six are fixed, and the wire format of the new command is now pinned by a test
+(`run_import_uses_the_wire_format_the_interface_sends`, 101 core tests passing).
+
 ## What only a Windows run can confirm
 
 * That the browser crate compiles at all — it has not been built since 2026-12-24.
