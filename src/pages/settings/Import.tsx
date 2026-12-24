@@ -24,7 +24,7 @@ export function ImportData(_props: SectionProps) {
   const [step, setStep] = useState<Step>("detect");
   const [run, setRun] = useState<Run | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [categories, setCategories] = useState<ImportCategories>({ bookmarks: true, history: true });
+  const [categories, setCategories] = useState<ImportCategories>({ bookmarks: true, history: true, cookies: true });
   const [report, setReport] = useState<ImportReport | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -64,6 +64,7 @@ export function ImportData(_props: SectionProps) {
       profile: run.profile,
       bookmarks: categories.bookmarks,
       history: categories.history,
+      cookies: categories.cookies,
     })
       .then((result) => {
         setReport(result);
@@ -167,14 +168,29 @@ export function ImportData(_props: SectionProps) {
                     <em>Visit times are kept as they were.</em>
                   </span>
                 </label>
+                <label className="import-check">
+                  <input
+                    type="checkbox"
+                    checked={categories.cookies}
+                    onChange={(event) => setCategories({ ...categories, cookies: event.target.checked })}
+                  />
+                  <span>
+                    <strong>Cookies — the best chance of staying signed in</strong>
+                    <em>
+                      Decrypted on this computer and written straight into XIRO's own cookie store, so a site whose
+                      session is still valid may open already signed in. App-bound (v20) cookies cannot be moved by
+                      any browser; those sites will ask you to sign in again. Nothing is uploaded and nothing is logged.
+                    </em>
+                  </span>
+                </label>
                 <label className="import-check disabled">
                   <input type="checkbox" disabled />
                   <span>
-                    <strong>Passwords and cookies</strong>
+                    <strong>Passwords</strong>
                     <em>
-                      Read and decrypted on this computer, but not applied by this build: XIRO writes nothing it cannot
-                      verify. Sign in again on the affected sites, or export passwords from the other browser and keep
-                      them somewhere safe.
+                      Decrypted and shown as a count, but XIRO has no credential vault in this build, so there is
+                      nowhere safe to put them yet. Export the passwords from the other browser and keep that file
+                      somewhere safe, or sign in again with them.
                     </em>
                   </span>
                 </label>
@@ -184,7 +200,7 @@ export function ImportData(_props: SectionProps) {
                 <button
                   className="button primary"
                   onClick={start}
-                  disabled={busy || (!categories.bookmarks && !categories.history)}
+                  disabled={busy || (!categories.bookmarks && !categories.history && !categories.cookies)}
                 >
                   {busy ? "Importing…" : "Import now"}
                 </button>
@@ -202,7 +218,7 @@ export function ImportData(_props: SectionProps) {
           <div className="import-counts">
             <Count label="Bookmarks copied" value={report.bookmarks} detail={`${report.bookmarkFolders} folder(s)`} />
             <Count label="History copied" value={report.history} />
-            <Count label="Cookies applied" value={report.cookiesStored} />
+            <Count label="Cookies written" value={report.cookiesStored} />
             <Count label="Cookies left behind" value={report.cookiesAppBound} />
           </div>
           <ul className="import-notes">

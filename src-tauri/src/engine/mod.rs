@@ -22,6 +22,7 @@ mod downloads;
 mod environment;
 mod events;
 mod find;
+mod frame;
 mod import_host;
 mod host;
 mod memory;
@@ -127,6 +128,10 @@ pub struct UiSettings {
     pub show_home_button: bool,
     pub show_bookmarks_bar: bool,
     pub window_buttons_left: bool,
+    /// Tabs down the left edge.
+    pub vertical_tabs: bool,
+    /// Toolbar buttons, in order.
+    pub toolbar_buttons: Vec<xiro_core::settings::ToolbarButton>,
     pub search_engine_name: String,
     /// True when the address bar searches XIRO's own index.
     pub search_engine_is_xiro: bool,
@@ -255,6 +260,8 @@ struct BrowserWindow {
     /// Set once the Tauri window exists.
     hwnd: Option<HWND>,
     chrome_height: f64,
+    /// Width reserved to the left of web content (vertical tabs).
+    chrome_width: f64,
     visible: bool,
     maximized: bool,
     fullscreen: Fullscreen,
@@ -280,6 +287,7 @@ impl BrowserWindow {
             strip: TabStrip::default(),
             hwnd: None,
             chrome_height: DEFAULT_CHROME_HEIGHT,
+            chrome_width: 0.0,
             visible: true,
             maximized: false,
             fullscreen: Fullscreen::No,
@@ -532,6 +540,8 @@ impl Engine {
                     show_home_button: settings.show_home_button,
                     show_bookmarks_bar: settings.show_bookmarks_bar,
                     window_buttons_left: settings.window_buttons_left,
+                    vertical_tabs: settings.vertical_tabs,
+                    toolbar_buttons: settings.toolbar_buttons.clone(),
                     search_engine_name: settings.engine().name().to_string(),
                     search_engine_is_xiro: settings.engine().xiro_base().is_some(),
                     xiro_search_url: settings.xiro_search_url.clone(),

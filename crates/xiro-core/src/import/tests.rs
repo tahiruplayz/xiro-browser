@@ -89,25 +89,25 @@ fn make_cookies(path: &Path, key: &[u8]) {
     let conn = rusqlite::Connection::open(path).unwrap();
     conn.execute_batch(
         "CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT, encrypted_value BLOB, path TEXT, \
-         expires_utc INTEGER, is_secure INTEGER, is_httponly INTEGER);",
+         expires_utc INTEGER, is_secure INTEGER, is_httponly INTEGER, samesite INTEGER);",
     )
     .unwrap();
     let sealed = seal("session-token-123", key, Some(".example.com"));
     conn.execute(
-        "INSERT INTO cookies VALUES (?1, ?2, '', ?3, '/', 0, 1, 1)",
+        "INSERT INTO cookies VALUES (?1, ?2, '', ?3, '/', 0, 1, 1, 1)",
         rusqlite::params![".example.com", "SID", sealed],
     )
     .unwrap();
     let plain = "plain-value";
     conn.execute(
-        "INSERT INTO cookies VALUES (?1, ?2, ?3, x'', '/', 0, 0, 0)",
+        "INSERT INTO cookies VALUES (?1, ?2, ?3, x'', '/', 0, 0, 0, -1)",
         rusqlite::params![".example.org", "PREF", plain],
     )
     .unwrap();
     let mut app_bound = b"v20".to_vec();
     app_bound.extend_from_slice(&[0u8; 40]);
     conn.execute(
-        "INSERT INTO cookies VALUES (?1, ?2, '', ?3, '/', 0, 0, 0)",
+        "INSERT INTO cookies VALUES (?1, ?2, '', ?3, '/', 0, 0, 0, 0)",
         rusqlite::params![".bank.example", "AUTH", app_bound],
     )
     .unwrap();
@@ -319,6 +319,7 @@ fn cookies_are_decrypted_and_app_bound_ones_counted() {
     assert_eq!(sid.value, "session-token-123");
     assert_eq!(sid.host, ".example.com");
     assert!(sid.secure && sid.http_only);
+    assert_eq!(sid.same_site, Some(1), "lax survives the trip");
     let plain = cookies.cookies.iter().find(|cookie| cookie.name == "PREF").unwrap();
     assert_eq!(plain.value, "plain-value");
 
@@ -366,11 +367,11 @@ fn firefox_cookies_are_plain_and_passwords_are_declared_unreadable() {
     let conn = rusqlite::Connection::open(profile.join("cookies.sqlite")).unwrap();
     conn.execute_batch(
         "CREATE TABLE moz_cookies (host TEXT, name TEXT, value TEXT, path TEXT, expiry INTEGER, \
-         isSecure INTEGER, isHttpOnly INTEGER);",
+         isSecure INTEGER, isHttpOnly INTEGER, sameSite INTEGER);",
     )
     .unwrap();
     conn.execute(
-        "INSERT INTO moz_cookies VALUES ('.example.com', 'FID', 'firefox-session', '/', 1900000000, 1, 0)",
+        "INSERT INTO moz_cookies VALUES ('.example.com', 'FID', 'firefox-session', '/', 1900000000, 1, 0, 2)",
         [],
     )
     .unwrap();
@@ -415,6 +416,7 @@ fn firefox_cookies_are_plain_and_passwords_are_declared_unreadable() {
     assert_eq!(cookies.cookies.len(), 1);
     assert_eq!(cookies.cookies[0].value, "firefox-session");
     assert_eq!(cookies.cookies[0].expires, Some(1_900_000_000_000));
+    assert_eq!(cookies.cookies[0].same_site, Some(2));
 
     let logins = read_logins(Family::Firefox, &firefox_profile.dir, None);
     assert_eq!(logins.unreadable, 2);

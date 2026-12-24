@@ -18,6 +18,7 @@ import { BookmarksBar, FindBar, PermissionBar } from "./Bars";
 import { folderMenu, mainMenu, openPage } from "./menus";
 import { groupAnchor, TabStrip } from "./TabStrip";
 import { Toolbar, WindowControls } from "./Toolbar";
+import { VerticalTabs } from "./VerticalTabs";
 import { useOverlay } from "./useOverlay";
 import "./chrome.css";
 import "../pages/pages.css";
@@ -29,6 +30,18 @@ function folderOptions(nodes: BookmarkNode[], depth = 0, out: FolderOption[] = [
     folderOptions(node.children, depth + 1, out);
   }
   return out;
+}
+
+/** True for the parts of the title bar that are not a control. */
+function isBackground(target: HTMLElement): boolean {
+  return !target.closest("button, input, .tab, .vtab, .private-badge, [data-no-drag]");
+}
+
+/** Starts Windows' own move loop, so snapping and double-click behave natively. */
+function startDrag(event: React.PointerEvent) {
+  if (event.button !== 0) return;
+  if (!isBackground(event.target as HTMLElement)) return;
+  void command({ type: "windowDrag", mode: "move" }).catch(() => undefined);
 }
 
 function findNode(nodes: BookmarkNode[], id: number): BookmarkNode | undefined {
@@ -49,6 +62,7 @@ export default function App() {
   // A focus request that arrived before the address bar was drawn.
   const pendingFocus = useRef<boolean | null>(null);
   const chrome = useRef<HTMLDivElement>(null);
+  const vertical = useRef<HTMLDivElement>(null);
   const latest = useRef<Snapshot | null>(null);
   latest.current = snapshot;
   const overlay = useOverlay(() => ({
@@ -211,6 +225,25 @@ export default function App() {
     return () => observer.disconnect();
   }, [!!snapshot]);
 
+  // A vertical tab strip is taken out of the page area, so the engine is told
+  // how wide it is; without it, web content would sit underneath the tabs.
+  useLayoutEffect(() => {
+    const element = vertical.current;
+    const strip = element?.querySelector(".vtabs") ?? null;
+    const report = () => {
+      const width = strip ? strip.getBoundingClientRect().width : 0;
+      run({ type: "setChromeInset", width });
+    };
+    if (!strip) {
+      run({ type: "setChromeInset", width: 0 });
+      return;
+    }
+    const observer = new ResizeObserver(report);
+    observer.observe(strip);
+    report();
+    return () => observer.disconnect();
+  }, [settings?.verticalTabs, !!snapshot]);
+
   useLayoutEffect(() => {
     if (!snapshot) return;
     const root = document.documentElement.classList;
@@ -328,10 +361,17 @@ export default function App() {
       }}
     >
       <header className="chrome" ref={chrome}>
-        <div className="titlebar" data-tauri-drag-region>
+        <div
+          className="titlebar"
+          onPointerDown={(event) => startDrag(event)}
+          onDoubleClick={(event) => {
+            // A double click on empty title-bar space maximises, as on Windows.
+            if (isBackground(event.target as HTMLElement)) run({ type: "toggleMaximize" });
+          }}
+        >
           <WindowControls snapshot={snapshot} side="left" />
-          <TabStrip snapshot={snapshot} overlay={overlay} onEditGroup={editGroup} />
-          <div className="drag-space" data-tauri-drag-region />
+          {!settings.verticalTabs && <TabStrip snapshot={snapshot} overlay={overlay} onEditGroup={editGroup} />}
+          <div className="drag-space" />
           {snapshot.window.private && (
             <span className="private-badge">
               <Icon name="incognito" size={14} />
@@ -357,7 +397,10 @@ export default function App() {
         )}
         {snapshot.prompt && <PermissionBar key={snapshot.prompt.request} prompt={snapshot.prompt} />}
       </header>
-      <main className="page">{page}</main>
+      <div className={`content${settings.verticalTabs ? " with-vertical-tabs" : ""}`} ref={vertical}>
+        {settings.verticalTabs && <VerticalTabs snapshot={snapshot} overlay={overlay} onEditGroup={editGroup} />}
+        <main className="page">{page}</main>
+      </div>
     </div>
   );
 }

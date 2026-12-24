@@ -777,6 +777,8 @@ pub struct HistoricCookie {
     pub expires: Option<i64>,
     pub secure: bool,
     pub http_only: bool,
+    /// 0 = no restriction, 1 = lax, 2 = strict; `None` when the source had none.
+    pub same_site: Option<i8>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -814,7 +816,8 @@ fn cookie_rows(
     let mut app_bound = 0;
     let mut unreadable = 0;
     let Ok(mut statement) = conn.prepare(
-        "SELECT host_key, name, value, encrypted_value, path, expires_utc, is_secure, is_httponly FROM cookies",
+        "SELECT host_key, name, value, encrypted_value, path, expires_utc, is_secure, is_httponly, samesite \
+         FROM cookies",
     ) else {
         return (cookies, app_bound, unreadable);
     };
@@ -828,6 +831,7 @@ fn cookie_rows(
         let expires_us: i64 = row.get(5).unwrap_or(0);
         let secure: i64 = row.get(6).unwrap_or(0);
         let http_only: i64 = row.get(7).unwrap_or(0);
+        let same_site: i64 = row.get(8).unwrap_or(-1);
         if host.is_empty() || name.is_empty() {
             continue;
         }
@@ -860,6 +864,7 @@ fn cookie_rows(
             },
             secure: secure != 0,
             http_only: http_only != 0,
+            same_site: if (0..=2).contains(&same_site) { Some(same_site as i8) } else { None },
         });
     }
     (cookies, app_bound, unreadable)
@@ -870,7 +875,7 @@ fn firefox_cookies(profile: &Path) -> Cookies {
     let rows = with_copy(&profile.join("cookies.sqlite"), |conn| {
         let mut cookies = Vec::new();
         let Ok(mut statement) = conn.prepare(
-            "SELECT host, name, value, path, expiry, isSecure, isHttpOnly FROM moz_cookies",
+            "SELECT host, name, value, path, expiry, isSecure, isHttpOnly, sameSite FROM moz_cookies",
         ) else {
             return cookies;
         };
@@ -890,6 +895,11 @@ fn firefox_cookies(profile: &Path) -> Cookies {
                 expires: if expiry > 0 { Some(expiry * 1000) } else { None },
                 secure: row.get::<_, i64>(5).unwrap_or(0) != 0,
                 http_only: row.get::<_, i64>(6).unwrap_or(0) != 0,
+                // Firefox uses the same numbering as Chromium.
+                same_site: match row.get::<_, i64>(7).unwrap_or(-1) {
+                    0..=2 => row.get::<_, i64>(7).ok().map(|v| v as i8),
+                    _ => None,
+                },
             });
         }
         cookies

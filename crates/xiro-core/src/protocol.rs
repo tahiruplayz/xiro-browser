@@ -117,6 +117,22 @@ pub fn place_popup(anchor: Anchor, align: Align, width: f64, height: f64, window
 }
 
 #[allow(dead_code)] // referenced from the `serde(default = "yes")` attribute
+/// Which native window loop to start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WindowDragMode {
+    /// The title bar: drag to move, double-click to maximise.
+    Move,
+    Left,
+    Right,
+    Top,
+    Bottom,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
 fn yes() -> bool {
     true
 }
@@ -281,6 +297,11 @@ pub enum Command {
     ToChrome { event: Value },
     // --------------------------------------------------------------- chrome
     SetChromeHeight { height: f64 },
+    /// Room the UI needs to the left of the page for a vertical tab strip (CSS pixels).
+    SetChromeInset { width: f64 },
+    /// Starts a native move or resize: Windows then runs its own loop, so snapping,
+    /// double-click-to-maximise and edge resizing behave exactly as on any window.
+    WindowDrag { mode: WindowDragMode },
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]

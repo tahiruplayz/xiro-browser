@@ -359,3 +359,22 @@ pub(super) fn apply_settings(webview: &ICoreWebView2, settings: &Settings) {
         }
     }
 }
+
+impl Engine {
+    /// The live web page engines of one profile, used by the importer to write
+    /// cookies into that profile's own jar.
+    pub fn live_views(&self, profile: &str) -> Vec<ICoreWebView2> {
+        let state = self.state.borrow();
+        state
+            .views
+            .values()
+            .filter(|view| {
+                state
+                    .windows
+                    .get(&view.window)
+                    .is_some_and(|window| window.profile == profile && !window.private)
+            })
+            .filter_map(|view| view.webview.clone())
+            .collect()
+    }
+}

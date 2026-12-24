@@ -331,3 +331,66 @@ kbd {
   gap: 8px;
   padding: 14px 16px;
 }
+
+/* -------------------------------------------------------- toolbar buttons */
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar-row:last-of-type {
+  border-bottom: 0;
+}
+
+.toolbar-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.toolbar-move {
+  display: flex;
+  gap: 2px;
+}
+
+.toolbar-move .icon-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--muted);
+}
+
+.toolbar-move .icon-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.toolbar-move .icon-button:disabled {
+  opacity: 0.4;
+}
+
+.toolbar-actions {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.setting-detail.block {
+  display: block;
+  padding: 12px 16px 4px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}

@@ -26,8 +26,11 @@ use windows::{
         Graphics::Gdi::{MonitorFromRect, MONITOR_DEFAULTTONULL},
         UI::{
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            Input::KeyboardAndMouse::ReleaseCapture,
             WindowsAndMessaging::{
-                GetWindowRect, IsIconic, IsZoomed, WA_ACTIVE, WA_INACTIVE, WM_ACTIVATE, WM_NCDESTROY,
+                GetWindowRect, IsIconic, IsZoomed, SendMessageW, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTCAPTION,
+                HTLEFT, HTRIGHT, HTTOP, HTTOPLEFT, HTTOPRIGHT, WA_ACTIVE, WA_INACTIVE, WM_ACTIVATE, WM_NCDESTROY,
+                WM_NCLBUTTONDOWN,
             },
         },
     },
@@ -36,6 +39,7 @@ use xiro_core::{
     internal::InternalPage,
     profiles::DEFAULT_ID,
     session::{Bounds, ClosedEntry, SavedWindow, Session},
+    protocol::WindowDragMode,
     settings::{ColorScheme, Startup},
     shortcuts::Shortcut,
     tabs::{NewTab, TabId, TabStatus},
@@ -291,6 +295,47 @@ fn watch_activation(hwnd: HWND, id: WindowId) {
     let ok = unsafe { SetWindowSubclass(hwnd, Some(activation_proc), ACTIVATION_SUBCLASS, id.0 as usize) };
     if !ok.as_bool() {
         log_error!("cannot watch window activation");
+    }
+}
+
+impl Engine {
+    /// Hands the move or resize to Windows' own window loop.
+    ///
+    /// The UI covers the whole window, so a native hit test never reaches the
+    /// frame. `WM_NCLBUTTONDOWN` with the matching `HT*` code puts Windows in
+    /// charge instead, which is what gives proper dragging, Aero snap,
+    /// double-click to maximise and real edge resizing. The mouse capture must be
+    /// released first or the loop ends immediately.
+    pub fn start_window_drag(&self, window: WindowId, mode: WindowDragMode) {
+        let hwnd = {
+            let s = self.state.borrow();
+            let Some(w) = s.windows.get(&window) else { return };
+            // A maximised window must not be dragged by its edges.
+            if w.maximized && !matches!(mode, WindowDragMode::Move) {
+                return;
+            }
+            match w.hwnd {
+                Some(hwnd) => hwnd,
+                None => return,
+            }
+        };
+        let hit = match mode {
+            WindowDragMode::Move => HTCAPTION,
+            WindowDragMode::Left => HTLEFT,
+            WindowDragMode::Right => HTRIGHT,
+            WindowDragMode::Top => HTTOP,
+            WindowDragMode::Bottom => HTBOTTOM,
+            WindowDragMode::TopLeft => HTTOPLEFT,
+            WindowDragMode::TopRight => HTTOPRIGHT,
+            WindowDragMode::BottomLeft => HTBOTTOMLEFT,
+            WindowDragMode::BottomRight => HTBOTTOMRIGHT,
+        };
+        // SAFETY: the window belongs to this thread, and Windows returns from
+        // `SendMessageW` after the user finishes moving or resizing.
+        unsafe {
+            let _ = ReleaseCapture();
+            SendMessageW(hwnd, WM_NCLBUTTONDOWN, Some(WPARAM(hit as usize)), Some(LPARAM(0)));
+        }
     }
 }
 
@@ -870,14 +915,19 @@ impl Engine {
             let Some(view) = s.views.get(&id) else { return };
             let Some(w) = s.windows.get(&view.window) else { return };
             let Some(parent) = w.hwnd else { return };
-            let top = if w.fullscreen == Fullscreen::No { w.chrome_height } else { 0.0 };
-            (view.host.hwnd(), view.controller.clone(), parent, top)
+            let fullscreen = w.fullscreen == Fullscreen::No;
+            let top = if fullscreen { w.chrome_height } else { 0.0 };
+            let inset = if fullscreen { w.chrome_width } else { 0.0 };
+            (view.host.hwnd(), view.controller.clone(), parent, top, inset)
         };
-        let (hwnd, controller, parent, top) = target;
+        let (hwnd, controller, parent, top, inset) = target;
         let client = host::client_rect(parent);
-        let top = ((top * host::scale(parent)).round() as i32).min(client.bottom);
-        let (width, height) = (client.right, client.bottom - top);
-        host::set_bounds(hwnd, RECT { left: 0, top, right: width, bottom: client.bottom });
+        let scale = host::scale(parent);
+        let top = ((top * scale).round() as i32).clamp(0, client.bottom);
+        // A vertical tab strip takes a slice off the left of the page area.
+        let left = ((inset * scale).round() as i32).clamp(0, client.right);
+        let (width, height) = (client.right - left, client.bottom - top);
+        host::set_bounds(hwnd, RECT { left, top, right: client.right, bottom: client.bottom });
         if let Some(c) = controller {
             // SAFETY: UI thread.
             if let Err(e) = unsafe { c.SetBounds(RECT { left: 0, top: 0, right: width, bottom: height }) } {
@@ -889,6 +939,34 @@ impl Engine {
     pub(super) fn layout_window(&self, window: WindowId) {
         if let Some(active) = self.active_tab(window) {
             self.layout_tab(active);
+        }
+        self.watch_frame(window);
+    }
+
+    /// Every child window (UI WebView, tab hosts, popups) lets the outer few
+    /// pixels fall through to the frame, so the window can be resized by its edge.
+    pub(super) fn watch_frame(&self, window: WindowId) {
+        let Some(hwnd) = self.state.borrow().windows.get(&window).and_then(|w| w.hwnd) else {
+            return;
+        };
+        super::frame::install_all(hwnd);
+    }
+
+    /// The UI reports how much room it needs to the left of the page (CSS pixels).
+    pub fn set_chrome_width(&self, window: WindowId, width: f64) {
+        if !width.is_finite() {
+            return;
+        }
+        let width = width.clamp(0.0, 600.0);
+        let changed = {
+            let mut s = self.state.borrow_mut();
+            let Some(w) = s.windows.get_mut(&window) else { return };
+            let changed = (w.chrome_width - width).abs() > 0.5;
+            w.chrome_width = width;
+            changed
+        };
+        if changed {
+            self.layout_window(window);
         }
     }
 

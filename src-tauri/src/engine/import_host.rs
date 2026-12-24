@@ -12,66 +12,45 @@
 
 use std::{ffi::c_void, path::PathBuf};
 
-use xiro_core::import::{self, Categories, Family, Install, Preview, Report, Roots};
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    ICoreWebView2, ICoreWebView2_2, ICoreWebView2CookieManager, COREWEBVIEW2_COOKIE_SAME_SITE_KIND,
+    COREWEBVIEW2_COOKIE_SAME_SITE_KIND_LAX, COREWEBVIEW2_COOKIE_SAME_SITE_KIND_NONE,
+    COREWEBVIEW2_COOKIE_SAME_SITE_KIND_STRICT,
+};
+use windows::core::{Interface, HSTRING};
+use xiro_core::import::{self, Categories, HistoricCookie, Family, Install, Preview, Report, Roots};
 
-#[repr(C)]
-struct DataBlob {
-    size: u32,
-    data: *mut u8,
-}
-
-#[link(name = "crypt32")]
-extern "system" {
-    fn CryptUnprotectData(
-        input: *const DataBlob,
-        description: *mut *mut u16,
-        entropy: *const DataBlob,
-        reserved: *mut c_void,
-        prompt: *mut c_void,
-        flags: u32,
-        output: *mut DataBlob,
-    ) -> i32;
-}
-
-#[link(name = "kernel32")]
-extern "system" {
-    fn LocalFree(handle: *mut c_void) -> *mut c_void;
-}
-
-/// DPAPI as the engine uses it.
+/// DPAPI as the engine uses it: `CryptUnprotectData` from the `windows` crate,
+/// running as the logged-in user exactly like the other browsers do.
 pub struct WindowsDpapi;
 
 impl import::Dpapi for WindowsDpapi {
     fn unprotect(&self, blob: &[u8]) -> Result<Vec<u8>, String> {
+        use windows::Win32::{
+            Foundation::{LocalFree, HLOCAL},
+            Security::Cryptography::{CryptUnprotectData, CRYPT_INTEGER_BLOB},
+        };
         if blob.is_empty() {
             return Err("nothing to unwrap".into());
         }
-        let mut input = DataBlob { size: blob.len() as u32, data: blob.as_ptr() as *mut u8 };
-        let mut output = DataBlob { size: 0, data: std::ptr::null_mut() };
-        // SAFETY: `input` describes `blob` exactly; `output` is filled by Windows
-        // and freed with `LocalFree` after it is copied out.
-        let ok = unsafe {
-            CryptUnprotectData(
-                &mut input,
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                0,
-                &mut output,
-            )
-        };
-        if ok == 0 {
-            return Err("Windows could not unwrap the key for this account".into());
+        let mut input = CRYPT_INTEGER_BLOB { cbData: blob.len() as u32, pbData: blob.as_ptr() as *mut u8 };
+        let mut output = CRYPT_INTEGER_BLOB::default();
+        // SAFETY: `input` describes `blob` exactly; `output` is written by Windows
+        // and freed with `LocalFree` once it has been copied out.
+        unsafe {
+            CryptUnprotectData(&input, None, None, None, None, 0, &mut output)
+                .map_err(|_| "Windows could not unwrap the key for this account".to_string())?;
         }
-        let bytes = if output.data.is_null() || output.size == 0 {
+        let bytes = if output.pbData.is_null() || output.cbData == 0 {
             Vec::new()
         } else {
-            // SAFETY: Windows returned `size` readable bytes at `data`.
-            unsafe { std::slice::from_raw_parts(output.data, output.size as usize).to_vec() }
+            // SAFETY: Windows returned `cbData` readable bytes at `pbData`.
+            unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec() }
         };
-        // SAFETY: the block was allocated by Windows for us.
-        unsafe { LocalFree(output.data as *mut c_void) };
+        // SAFETY: the block was allocated by `crypt32` for this process.
+        unsafe {
+            LocalFree(Some(HLOCAL(output.pbData as *mut c_void)));
+        }
         if bytes.is_empty() {
             Err("the unwrapped key was empty".into())
         } else {
@@ -143,4 +122,87 @@ pub fn run(
         || import::master_key(&install.root.join("Local State"), &WindowsDpapi).is_ok();
     report.explain(&preview, key_available);
     Ok(report)
+}
+
+/// The cookies of a profile, decrypted where the browser allows it, plus how many
+/// app-bound ones had to be left behind.
+pub fn cookies_for(family: Family, profile: &str) -> Result<(Vec<HistoricCookie>, usize), String> {
+    let installs = detect();
+    let (install, candidate) =
+        install_for(&installs, profile).ok_or("that profile is not one XIRO can read")?;
+    let key = if family == Family::Chromium {
+        import::master_key(&install.root.join("Local State"), &WindowsDpapi).ok()
+    } else {
+        None
+    };
+    let cookies = import::read_cookies(family, &candidate.dir, key.as_deref());
+    Ok((cookies.cookies, cookies.app_bound))
+}
+
+/// `expires` (Unix milliseconds) → the OLE date WebView2 expects: days since
+/// 1899-12-30, as a double.
+fn ole_date(unix_ms: i64) -> f64 {
+    const UNIX_EPOCH_AS_OLE_DAYS: f64 = 25_569.0;
+    unix_ms as f64 / 86_400_000.0 + UNIX_EPOCH_AS_OLE_DAYS
+}
+
+fn same_site(kind: Option<i8>) -> COREWEBVIEW2_COOKIE_SAME_SITE_KIND {
+    match kind {
+        Some(0) => COREWEBVIEW2_COOKIE_SAME_SITE_KIND_NONE,
+        Some(2) => COREWEBVIEW2_COOKIE_SAME_SITE_KIND_STRICT,
+        // Chromium treats an unset SameSite as Lax, and so does this.
+        _ => COREWEBVIEW2_COOKIE_SAME_SITE_KIND_LAX,
+    }
+}
+
+fn write_cookie(manager: &ICoreWebView2CookieManager, cookie: &HistoricCookie) -> Result<(), String> {
+    let name = HSTRING::from(&cookie.name);
+    let value = HSTRING::from(&cookie.value);
+    let domain = HSTRING::from(&cookie.host);
+    let path = HSTRING::from(&cookie.path);
+    // SAFETY: UI thread; all four strings outlive the call.
+    unsafe {
+        let created = manager.CreateCookie(&name, &value, &domain, &path).map_err(|e| e.to_string())?;
+        let _ = created.SetIsSecure(cookie.secure);
+        let _ = created.SetIsHttpOnly(cookie.http_only);
+        let _ = created.SetSameSite(same_site(cookie.same_site));
+        if let Some(expires) = cookie.expires {
+            let _ = created.SetExpires(ole_date(expires));
+        }
+        manager.AddOrUpdateCookie(&created).map_err(|e| e.to_string())
+    }
+}
+
+/// Writes imported cookies into WebView2's own store for this profile.
+///
+/// One live WebView of the profile is enough: WebView2 keeps the cookie jar per
+/// profile, so every tab of it sees the cookies afterwards. Returns how many were
+/// written and how many WebView2 refused.
+pub fn apply_cookies(views: &[ICoreWebView2], cookies: &[HistoricCookie]) -> (usize, usize) {
+    let mut manager: Option<ICoreWebView2CookieManager> = None;
+    for view in views {
+        // SAFETY: the vtable call is made on the UI thread with a live interface.
+        let found = unsafe {
+            view.cast::<ICoreWebView2_2>().and_then(|webview| webview.CookieManager())
+        };
+        if let Ok(found) = found {
+            manager = Some(found);
+            break;
+        }
+    }
+    let Some(manager) = manager else {
+        return (0, cookies.len());
+    };
+    let mut written = 0;
+    let mut refused = 0;
+    for cookie in cookies {
+        match write_cookie(&manager, cookie) {
+            Ok(()) => written += 1,
+            Err(e) => {
+                crate::log_error!("could not write an imported cookie: {e}");
+                refused += 1;
+            }
+        }
+    }
+    (written, refused)
 }

@@ -113,6 +113,47 @@ pub struct Settings {
     pub reduce_motion: bool,
     /// Wallpaper, layout and widgets of the New Tab page.
     pub new_tab: crate::newtab::NewTabConfig,
+    /// Tabs down the left edge instead of across the top.
+    pub vertical_tabs: bool,
+    /// Which toolbar buttons are shown, in order. The address bar is always shown.
+    pub toolbar_buttons: Vec<ToolbarButton>,
+}
+
+/// A button the user can put in the toolbar, keep out of it, or move.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ToolbarButton {
+    Back,
+    Forward,
+    Reload,
+    Home,
+    Downloads,
+    Profile,
+    Menu,
+}
+
+impl ToolbarButton {
+    pub const ALL: [ToolbarButton; 7] = [
+        ToolbarButton::Back,
+        ToolbarButton::Forward,
+        ToolbarButton::Reload,
+        ToolbarButton::Home,
+        ToolbarButton::Downloads,
+        ToolbarButton::Profile,
+        ToolbarButton::Menu,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ToolbarButton::Back => "Back",
+            ToolbarButton::Forward => "Forward",
+            ToolbarButton::Reload => "Reload and stop",
+            ToolbarButton::Home => "Home",
+            ToolbarButton::Downloads => "Downloads",
+            ToolbarButton::Profile => "Profile",
+            ToolbarButton::Menu => "Menu",
+        }
+    }
 }
 
 impl Default for Settings {
@@ -143,6 +184,8 @@ impl Default for Settings {
             permission_defaults: BTreeMap::new(),
             reduce_motion: false,
             new_tab: crate::newtab::NewTabConfig::default(),
+            vertical_tabs: false,
+            toolbar_buttons: ToolbarButton::ALL.to_vec(),
         }
     }
 }
@@ -201,6 +244,9 @@ impl Settings {
 
     fn validate(&mut self) -> Result<(), String> {
         self.new_tab.validate()?;
+        // A button may only appear once; unknown names never reach this list.
+        let mut seen = std::collections::BTreeSet::new();
+        self.toolbar_buttons.retain(|button| seen.insert(*button));
         self.homepage = self.homepage.trim().to_string();
         self.startup_pages.retain(|p| !p.trim().is_empty());
         self.startup_pages.truncate(20);
@@ -330,6 +376,36 @@ mod tests {
             .apply_patch(&json!({ "newTab": { "wallpaper": { "kind": "builtin", "id": "nope" } } }))
             .is_err());
         assert_eq!(s.new_tab, before);
+    }
+
+    #[test]
+    fn toolbar_buttons_keep_one_of_each_and_their_order() {
+        let mut s = Settings::default();
+        assert_eq!(s.toolbar_buttons, ToolbarButton::ALL.to_vec());
+        s.apply_patch(&json!({
+            "toolbarButtons": ["menu", "back", "back", "downloads"],
+            "verticalTabs": true
+        }))
+        .unwrap();
+        assert_eq!(
+            s.toolbar_buttons,
+            vec![ToolbarButton::Menu, ToolbarButton::Back, ToolbarButton::Downloads]
+        );
+        assert!(s.vertical_tabs);
+        // An empty toolbar is allowed (the address bar still there), and a bad name is refused.
+        s.apply_patch(&json!({ "toolbarButtons": [] })).unwrap();
+        assert!(s.toolbar_buttons.is_empty());
+        assert!(s.apply_patch(&json!({ "toolbarButtons": ["nope"] })).is_err());
+    }
+
+    #[test]
+    fn every_toolbar_button_has_a_label() {
+        for button in ToolbarButton::ALL {
+            assert!(!button.label().is_empty());
+        }
+        // The wire names are camelCase, as the UI sends them.
+        assert_eq!(serde_json::to_string(&ToolbarButton::Back).unwrap(), "\"back\"");
+        assert_eq!(serde_json::to_string(&ToolbarButton::Downloads).unwrap(), "\"downloads\"");
     }
 
     #[test]

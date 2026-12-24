@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { query, run } from "../api";
 import { Icon } from "../icons";
-import type { Snapshot, Tab } from "../types";
+import type { Snapshot, Tab, ToolbarButtonName } from "../types";
 import { parseInternal, rectOf } from "../util";
 import { AddressBar, type AddressHandle } from "./AddressBar";
 import { mainMenu, openPage, profileMenu } from "./menus";
@@ -51,6 +51,10 @@ interface Props {
 export function Toolbar({ snapshot, tab, overlay, address, onBookmark }: Props) {
   const { downloads, window: info } = snapshot;
   const web = !!tab && !parseInternal(tab.url);
+  // The user decides which buttons are in the toolbar and in what order; the
+  // address bar always stays between the first group and the rest.
+  const shown = new Set(info.settings.toolbarButtons);
+  const wanted = (button: ToolbarButtonName) => shown.has(button);
 
   const downloadsPopup = (element: Element) =>
     overlay.toggle("downloads", () =>
@@ -86,6 +90,7 @@ export function Toolbar({ snapshot, tab, overlay, address, onBookmark }: Props) 
 
   return (
     <div className="toolbar" role="toolbar">
+      {wanted("back") && (
       <button
         className="icon-button"
         aria-label="Back"
@@ -95,6 +100,8 @@ export function Toolbar({ snapshot, tab, overlay, address, onBookmark }: Props) 
       >
         <Icon name="back" />
       </button>
+      )}
+      {wanted("forward") && (
       <button
         className="icon-button"
         aria-label="Forward"
@@ -104,7 +111,8 @@ export function Toolbar({ snapshot, tab, overlay, address, onBookmark }: Props) 
       >
         <Icon name="forward" />
       </button>
-      {tab?.loading ? (
+      )}
+      {wanted("reload") && (tab?.loading ? (
         <button className="icon-button" aria-label="Stop" title="Stop (Esc)" onClick={() => run({ type: "stop", id: tab.id })}>
           <Icon name="stop" />
         </button>
@@ -118,8 +126,8 @@ export function Toolbar({ snapshot, tab, overlay, address, onBookmark }: Props) 
         >
           <Icon name="reload" />
         </button>
-      )}
-      {info.settings.showHomeButton && (
+      ))}
+      {info.settings.showHomeButton && wanted("home") && (
         <button className="icon-button" aria-label="Home" title="Home (Alt+Home)" onClick={() => run({ type: "goHome" })}>
           <Icon name="home" />
         </button>
@@ -127,6 +135,7 @@ export function Toolbar({ snapshot, tab, overlay, address, onBookmark }: Props) 
 
       <AddressBar ref={address} snapshot={snapshot} tab={tab} overlay={overlay} onBookmark={onBookmark} />
 
+      {wanted("downloads") && (
       <button
         className={`icon-button download-button${downloads.attention ? " attention" : ""}`}
         data-downloads
@@ -138,6 +147,8 @@ export function Toolbar({ snapshot, tab, overlay, address, onBookmark }: Props) 
         <Icon name="download" />
         {downloads.active > 0 && <DownloadRing progress={downloads.progress} />}
       </button>
+      )}
+      {wanted("profile") && (
       <button
         className="icon-button profile-button"
         aria-label={info.private ? "Private window" : `Profile: ${info.profile.name}`}
@@ -153,6 +164,8 @@ export function Toolbar({ snapshot, tab, overlay, address, onBookmark }: Props) 
           </span>
         )}
       </button>
+      )}
+      {wanted("menu") && (
       <button
         className="icon-button"
         aria-label="Menu"
@@ -162,6 +175,7 @@ export function Toolbar({ snapshot, tab, overlay, address, onBookmark }: Props) 
       >
         <Icon name="menu" />
       </button>
+      )}
     </div>
   );
 }

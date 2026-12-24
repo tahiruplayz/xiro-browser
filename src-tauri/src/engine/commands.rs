@@ -220,19 +220,45 @@ impl Engine {
             }
 
             // ---------------------------------------------------------- import
-            C::RunImport { family, profile: source, bookmarks, history } => {
+            C::RunImport { family, profile: source, bookmarks, history, cookies } => {
                 let data = self.stores.get(&profile);
                 let categories = xiro_core::import::Categories { bookmarks, history };
-                let report = super::import_host::run(
-                    &data.store,
-                    family,
-                    &source,
-                    categories,
-                    now_ms(),
-                )?;
+                let mut report =
+                    super::import_host::run(&data.store, family, &source, categories, now_ms())?;
+                if cookies {
+                    // Decrypted here, written straight into WebView2's own jar: the
+                    // values never go through the UI and are never logged.
+                    match super::import_host::cookies_for(family, &source) {
+                        Ok((list, app_bound)) => {
+                            let views = self.live_views(&profile);
+                            let (written, refused) = super::import_host::apply_cookies(&views, &list);
+                            report.cookies_stored = written;
+                            report.cookies_app_bound = app_bound;
+                            if written > 0 {
+                                report.lines.push(format!(
+                                    "{written} cookie(s) written into XIRO's own cookie store. Sites that still hold a valid session may open already signed in — check each one, XIRO does not claim any did."
+                                ));
+                            }
+                            if refused > 0 {
+                                report.lines.push(format!(
+                                    "{refused} cookie(s) were refused by the page engine and were not stored."
+                                ));
+                            }
+                            if views.is_empty() && !list.is_empty() {
+                                report.lines.push(
+                                    "No page engine is running for this profile yet, so the cookies were not written. Open a normal tab and run the import again."
+                                );
+                            }
+                        }
+                        Err(e) => report
+                            .lines
+                            .push(format!("Cookies could not be read, so none were written ({e}).")),
+                    }
+                }
                 self.bump(|v| {
                     v.bookmarks += 1;
                     v.history += 1;
+                    v.settings += 1;
                 });
                 return to_json(report);
             }
@@ -271,6 +297,12 @@ impl Engine {
             C::SetChromeHeight { height } => {
                 if !from_popup {
                     self.set_chrome_height(window, height);
+                }
+            }
+            C::WindowDrag { mode } => self.start_window_drag(window, mode),
+            C::SetChromeInset { width } => {
+                if !from_popup {
+                    self.set_chrome_width(window, width);
                 }
             }
         }

@@ -107,6 +107,8 @@ impl HostWindow {
             )?
         };
         set_dark(hwnd, dark);
+        // Let the window's edge belong to the frame instead of the page.
+        super::frame::install(hwnd);
         Ok(HostWindow(hwnd))
     }
 

@@ -106,6 +106,19 @@ export interface Widget {
   options: Record<string, string>;
 }
 
+export type WindowDragMode =
+  | "move"
+  | "left"
+  | "right"
+  | "top"
+  | "bottom"
+  | "topLeft"
+  | "topRight"
+  | "bottomLeft"
+  | "bottomRight";
+
+export type ToolbarButtonName = "back" | "forward" | "reload" | "home" | "downloads" | "profile" | "menu";
+
 export type NewTabAlign = "left" | "center" | "right";
 export type NewTabLayout = "stacked" | "grid";
 
@@ -132,6 +145,8 @@ export interface UiSettings {
   showHomeButton: boolean;
   showBookmarksBar: boolean;
   windowButtonsLeft: boolean;
+  verticalTabs: boolean;
+  toolbarButtons: ToolbarButtonName[];
   searchEngineName: string;
   searchEngineIsXiro: boolean;
   xiroSearchUrl: string;
@@ -290,7 +305,7 @@ export type Command =
   | { type: "clearSiteData"; id: TabId }
   | { type: "proceedInsecure"; id: TabId }
   | { type: "updateSettings"; patch: Partial<Settings> }
-  | { type: "runImport"; family: ImportFamily; profile: string; bookmarks: boolean; history: boolean }
+  | { type: "runImport"; family: ImportFamily; profile: string; bookmarks: boolean; history: boolean; cookies: boolean }
   | { type: "chooseDownloadFolder" }
   | { type: "createProfile"; name: string; color: string }
   | { type: "updateProfile"; id: string; name: string; color: string }
@@ -300,7 +315,9 @@ export type Command =
   | { type: "hideOverlay" }
   | { type: "overlaySize"; width: number; height: number }
   | { type: "toChrome"; event: OverlayEvent }
-  | { type: "setChromeHeight"; height: number };
+  | { type: "setChromeHeight"; height: number }
+  | { type: "setChromeInset"; width: number }
+  | { type: "windowDrag"; mode: WindowDragMode };
 
 // -------------------------------------------------------------- queries
 
@@ -324,6 +341,8 @@ export interface Settings {
   customSearchUrl: string;
   xiroSearchUrl: string;
   xiroSearchAutostart: boolean;
+  verticalTabs: boolean;
+  toolbarButtons: ToolbarButtonName[];
   newTab: NewTabConfig;
   downloadDir: string;
   askDownloadLocation: boolean;
@@ -375,6 +394,7 @@ export interface ImportPreview {
 export interface ImportCategories {
   bookmarks: boolean;
   history: boolean;
+  cookies: boolean;
 }
 
 export interface ImportReport {
