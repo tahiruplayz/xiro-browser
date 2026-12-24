@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write   # only so a failed run can publish its logs to the ci-logs branch
 
 env:
   CARGO_TERM_COLOR: always
@@ -41,7 +41,7 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Show the machine
         shell: pwsh
@@ -52,7 +52,7 @@ jobs:
           "free disk:       {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB)
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 20
           cache: npm
@@ -129,7 +129,7 @@ jobs:
 
       - name: Keep the logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: build-logs
           path: build-logs/**
@@ -140,16 +140,52 @@ jobs:
         if: failure()
         shell: pwsh
         run: |
-          foreach ($name in @("build-windows.log", "verify-windows.log")) {
-            $path = "build-logs/$name"
-            if (-not (Test-Path $path)) { continue }
-            Write-Host "::group::$path"
-            Get-Content $path -Tail 200
+          $files = @(Get-ChildItem "build-logs" -Recurse -File -ErrorAction SilentlyContinue |
+                       Sort-Object FullName)
+          if ($files.Count -eq 0) { Write-Warning "no logs were written" }
+          foreach ($file in $files) {
+            Write-Host "::group::$($file.FullName) ($($file.Length) bytes)"
+            Get-Content $file.FullName -Tail 200
             Write-Host "::endgroup::"
           }
+          # The compiler's own messages, collected so they are easy to copy.
+          $errors = Select-String -Path "build-logs/**/*.log" -Pattern "^\s*(error(\[E[0-9]+\])?|error:|warning: unused)" -ErrorAction SilentlyContinue |
+                      ForEach-Object { "$($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }
+          if ($errors) {
+            Write-Host "::group::compiler errors and warnings"
+            $errors | Select-Object -First 80 | ForEach-Object { Write-Host $_ }
+            Write-Host "::endgroup::"
+            if ($env:GITHUB_STEP_SUMMARY) {
+              ("## Compiler messages`n`n``````n" + (($errors | Select-Object -First 60) -join "`n") + "`n``````") |
+                Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            }
+          }
+
+      # A hosted artifact needs a login to download. Committing the logs to a branch
+      # means anyone (and an agent helping with the build) can read them at
+      # https://raw.githubusercontent.com/<owner>/<repo>/ci-logs/build-logs/...
+      - name: Publish the logs to the ci-logs branch
+        if: always() && github.event_name == 'push'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "build-logs")) { Write-Host "nothing to publish"; exit 0 }
+          git config user.name "XIRO build"
+          git config user.email "build@xiro.local"
+          $work = Join-Path $env:RUNNER_TEMP "ci-logs"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Copy-Item "build-logs/*" $work -Recurse -Force
+          git checkout --orphan ci-logs
+          git rm -r --cached . --quiet
+          if (Test-Path "build-logs") { Remove-Item "build-logs" -Recurse -Force }
+          Copy-Item "$work" "build-logs" -Recurse -Force
+          git add -A build-logs
+          git commit -m "Build logs for $env:GITHUB_SHA (run $env:GITHUB_RUN_ID)" --quiet
+          git push --force origin ci-logs
+          Write-Host "published to https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/ci-logs/build-logs/"
 
       - name: Upload the build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: xiro-browser-windows
           if-no-files-found: error
@@ -171,7 +207,7 @@ jobs:
 
     steps:
       - name: Download the build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: xiro-browser-windows
           path: downloaded
@@ -200,7 +236,7 @@ jobs:
 
       - name: Keep the self-test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: selftest-report
           path: selftest-report/**

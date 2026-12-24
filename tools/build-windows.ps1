@@ -32,16 +32,48 @@ Set-Location $root
 New-Item -ItemType Directory -Force -Path $LogDirectory | Out-Null
 try { Start-Transcript -Path (Join-Path $LogDirectory "build-windows.log") -Force | Out-Null } catch { Write-Warning "cannot start the transcript: $_" }
 
+$script:currentLog = $null
+
+# A throw from any step lands here: say what failed, print the tail of the step's own
+# log, close the transcript, and exit non-zero so CI marks the step failed.
+trap {
+    Write-Host "`nBUILD FAILED: $($_.Exception.Message)" -ForegroundColor Red
+    if ($script:currentLog -and (Test-Path $script:currentLog)) {
+        Write-Host "Tail of $($script:currentLog):" -ForegroundColor Red
+        Get-Content $script:currentLog -Tail 60 | ForEach-Object { Write-Host "    $_" }
+    }
+    "BUILD FAILED: $($_.Exception.Message)" | Out-File -FilePath (Join-Path $LogDirectory "build-windows.log") -Append -Encoding utf8
+    try { Stop-Transcript | Out-Null } catch { }
+    exit 1
+}
+
 # --------------------------------------------------------------------- helpers
 
 function Note($text) { Write-Host "`n=== $text" -ForegroundColor Cyan }
 
-# Runs a native program and stops the build if it fails. The output goes to the
-# console, to the transcript and therefore to the GitHub Actions log.
+# Runs a native program and stops the build if it fails. Every line goes to the
+# console and to its own file under <LogDirectory>/steps/, because a transcript can
+# be cut short when a step throws — and the compiler's messages are the whole point
+# of keeping a log.
+$script:stepCount = 0
+$stepDir = Join-Path $LogDirectory "steps"
+New-Item -ItemType Directory -Force -Path $stepDir | Out-Null
+
 function Native([string]$label, [string]$program, [string[]]$arguments) {
+    $script:stepCount++
+    $safe = ($label -replace "[^A-Za-z0-9]+", "-").Trim("-")
+    $stepLog = Join-Path $stepDir ("{0:00}-{1}.log" -f $script:stepCount, $safe)
+    $script:currentLog = $stepLog
     Write-Host "> $program $($arguments -join ' ')" -ForegroundColor DarkGray
-    & $program @arguments
-    if ($LASTEXITCODE -ne 0) { throw "$label failed with exit code $LASTEXITCODE" }
+    "> $program $($arguments -join ' ')" | Out-File -FilePath $stepLog -Encoding utf8
+    & $program @arguments 2>&1 | Tee-Object -FilePath $stepLog -Append | Out-Host
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        Write-Host "`n$label failed with exit code $code. Last lines of ${stepLog}:" -ForegroundColor Red
+        Get-Content $stepLog -Tail 40 | ForEach-Object { Write-Host "    $_" }
+        throw "$label failed with exit code $code"
+    }
+    $script:currentLog = $null
 }
 
 # `cargo` may be redirected with CARGO_TARGET_DIR, so never guess the output path.

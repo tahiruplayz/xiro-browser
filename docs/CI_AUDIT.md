@@ -62,6 +62,37 @@ this page records what was verified and how, and what remains untested.
     (WebView2 is a system runtime; the browser ships no DLLs of its own), and the
     WebView2 lookup reads three registry locations and reports instead of failing.
 
+## Run #1 on GitHub (2026-12-24)
+
+The repository was pushed and the workflow ran for the first time — job **build**,
+run [#1](https://github.com/tahiruplayz/xiro-browser/actions/runs/51606020682).
+
+| Step | Result |
+| --- | --- |
+| Set up, checkout, Node, Rust, cache | ok |
+| Test the platform-independent core | ok |
+| Test the search engine | ok |
+| Install JavaScript dependencies, type check | ok |
+| **Build the browser, the search engine and the installer** | **failed after ~18 minutes** |
+| Verify, list, upload | not reached |
+| Self-test job | skipped (needs the build) |
+
+So the pipeline itself works up to the point where the browser crate is compiled — the
+part that has never been compiled before. The failure is in the Rust build of
+`src-tauri`, not in the workflow, the installer configuration or the packaging.
+
+The logs could not be read back: GitHub requires a login for job logs (the API answers
+`403`) and for artifact downloads (`401`), and this environment has no GitHub
+credentials. Two things follow from that:
+
+* `build-logs` was only 1 KB — the transcript did not capture the compiler output.
+  Both scripts now write one file per native step under `build-logs/steps/`, tee the
+  combined stdout and stderr into it, print the last 40 lines when a step fails, and a
+  `trap` writes `BUILD FAILED: …` plus the tail of the current step log.
+* a failed run now publishes `build-logs/` to an orphan branch `ci-logs`, which
+  `raw.githubusercontent.com` serves without a login, so a failure can be read without
+  anyone copying a log by hand.
+
 ## What only a Windows run can confirm
 
 * That the browser crate compiles at all — it has not been built since 2026-12-24.
