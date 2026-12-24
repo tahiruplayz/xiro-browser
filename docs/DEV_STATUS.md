@@ -61,3 +61,38 @@ with 4 GB or more for browser builds; `xiro-search.exe` builds fine here.
 - The site-information popup shows nothing if its query fails.
 - Self-test has no checks for full screen, print or bookmark import/export.
 - Decide whether extra start-up pages should load at once.
+
+## New Tab page, widgets, import and the search service (December 2026)
+
+Added on top of commit `db42000`:
+
+- **New Tab page** (`crates/xiro-core/src/newtab.rs`, `src/pages/NewTab.tsx`,
+  `src/pages/newtab/*`). Wallpaper gallery (12 built-in CSS wallpapers), gradients
+  with an angle, your own picture or video, three moving backgrounds, blur,
+  brightness, shade, spacing, text size, accent colour, alignment, stacked/grid
+  layout, greeting, and per-element switches for the logo, clock, date, search box
+  and most-visited row. Everything is stored in the profile's settings file, so it
+  survives a restart, and every change is validated by core before it is saved.
+- **Widgets** (`src/pages/newtab/Widgets.tsx`). Twelve kinds — clock, date, world
+  clock, weather, notes, to-do, calendar, bookmarks, quick links, recently visited,
+  CPU/memory and battery. Dragged and resized on a 12-column grid, each with its
+  own options menu, all persisted. The data is real: the clock is the system clock,
+  weather comes from Open-Meteo for a place you pick (no key, no account), notes and
+  to-dos are what you typed, bookmarks and recent sites come from the profile
+  database, memory and CPU from `engine/sysinfo.rs`, battery from the platform.
+  A widget with nothing to show says so instead of inventing numbers.
+- **`systemStats` query** (`engine/sysinfo.rs`, `xiro_core::sysinfo`). Win32 counters
+  read through hand-declared `kernel32` calls; the percentage arithmetic is in core
+  and unit-tested.
+- **XIRO Search supervisor** (`engine/search_service.rs`, `xiro_core::searchsvc`).
+  Starts `xiro-search.exe` with the browser, adopts a service that is already
+  answering, restarts it after a crash (three times a minute, then it stops trying),
+  and kills it on exit. The index lives in the browser's data folder and a copy
+  shipped next to the executable is moved there on first run. Only loopback
+  addresses are managed; a remote address is left alone.
+- **Import wizard** (`crates/xiro-core/src/import.rs`, `engine/import_host.rs`,
+  `src/pages/settings/Import.tsx`). See [IMPORT.md](IMPORT.md).
+
+Build status: `xiro-core` cross-compiles to `x86_64-pc-windows-msvc` in release
+(verified, 1 m 22 s). The browser crate cannot be compiled in this sandbox — see
+[KNOWN_ISSUES.md](KNOWN_ISSUES.md).

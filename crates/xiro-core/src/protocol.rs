@@ -116,6 +116,7 @@ pub fn place_popup(anchor: Anchor, align: Align, width: f64, height: f64, window
     (x, y.max(0.0), width, height.max(1.0))
 }
 
+#[allow(dead_code)] // referenced from the `serde(default = "yes")` attribute
 fn yes() -> bool {
     true
 }

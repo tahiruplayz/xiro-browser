@@ -65,3 +65,22 @@ These are probably due to how Wine draws windows (inference):
   heading. None came back after the last fix, in one or two attempts each.
 
 If any of these appear on Windows, treat them as real bugs.
+
+## Cannot be verified in the build environment (December 2026)
+
+- The browser crate (`xiro-browser`, `src-tauri`) cannot be compiled here: compiling
+  the `windows` crate alone needs about 1.3 GB and the sandbox kills `rustc` at its
+  2 GB ceiling, even for `cargo check` with one job. The new engine modules
+  (`sysinfo.rs`, `search_service.rs`, `import_host.rs`) and the protocol wiring were
+  therefore reviewed and syntax-checked with `rustfmt`, not type-checked. Build on a
+  machine with at least 4 GB of RAM and run `cargo check -p xiro-browser` first.
+- Because of that, the Windows features added this round (upper-right window buttons
+  by default, system statistics, the XIRO Search supervisor, import) have **not been
+  run on Windows**. The platform-independent halves have unit tests; the native
+  halves have none yet.
+- Cookies and passwords are decrypted by the importer but not applied: writing a
+  cookie into XIRO needs `ICoreWebView2CookieManager` calls that could not be
+  compiled or exercised here. The wizard says so plainly.
+- No password vault exists yet, so imported passwords have nowhere to go.
+- Vertical tabs and a customisable toolbar are not implemented yet; the window
+  buttons, tab strip, toolbar, sidebar and settings have their existing behaviour.
