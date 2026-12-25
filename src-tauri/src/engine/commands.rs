@@ -872,7 +872,11 @@ impl Engine {
                     web_profile.ClearBrowsingData(kinds, &done)
                 } else {
                     let seconds = |ms: i64| ms as f64 / 1000.0;
-                    web_profile.ClearBrowsingDataInTimeRange(kinds, seconds(since), seconds(now), &done)
+                    // WebView2 keeps whole seconds here. Rounding the end up by one
+                    // second is what makes "the last hour" remove a cookie the page
+                    // set a moment ago, instead of only older ones.
+                    let until = seconds(now.saturating_add(1_000));
+                    web_profile.ClearBrowsingDataInTimeRange(kinds, seconds(since), until, &done)
                 }
             }
         })

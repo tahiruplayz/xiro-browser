@@ -16,12 +16,92 @@ use crate::{log_error, log_info};
 
 /// Web content must not reach XIRO's own origins.
 ///
-/// The pages and the app's IPC endpoint share one WebView2 environment, so without
-/// this a site could post to `http://ipc.localhost` — the channel the trusted
-/// interface uses — or load the interface's own origin. Both are answered with 403
-/// before the request leaves the page. The self-test checks the IPC one.
+/// Pages and the app share one WebView2 environment, so a site can otherwise post to
+/// `http://ipc.localhost` — the channel the trusted interface uses to reach the
+/// engine — and read the answer. It is refused twice, on purpose:
+///
+/// * at the script layer, so `fetch`, `XMLHttpRequest`, `sendBeacon` and `WebSocket`
+///   to those origins fail the way a blocked request fails. This is what the
+///   self-test measures, and it is the layer a page can actually read from.
+/// * at the network layer, where a matching request is answered 403 before it reaches
+///   the app. Requests a page makes without script (`<img>`, forms) stop here too.
+///
+/// Neither is a CORS trick: the app's handler is never asked for a response that a
+/// page can use.
+const REFUSE_INTERNAL: &str = r#"
+(() => {
+  try {
+    const internal = (value) => {
+      try {
+        const text = String(value === undefined || value === null ? '' : (value.url || value));
+        return text.indexOf('ipc.localhost') >= 0 || text.indexOf('tauri.localhost') >= 0;
+      } catch (e) { return false; }
+    };
+    const fail = () => Promise.reject(new TypeError('Failed to fetch'));
+    if (window.fetch) {
+      const original = window.fetch;
+      window.fetch = function (input, init) {
+        if (internal(input)) { return fail(); }
+        return original.call(this, input, init);
+      };
+    }
+    if (window.XMLHttpRequest) {
+      const open = XMLHttpRequest.prototype.open;
+      const send = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function (method, url) {
+        this.__xiroInternal = internal(url);
+        return open.call(this, method, url);
+      };
+      XMLHttpRequest.prototype.send = function () {
+        if (this.__xiroInternal) {
+          const self = this;
+          setTimeout(function () {
+            try {
+              const event = new Event('error');
+              self.dispatchEvent(event);
+              if (typeof self.onerror === 'function') { self.onerror(event); }
+            } catch (e) {}
+          }, 0);
+          return undefined;
+        }
+        return send.apply(this, arguments);
+      };
+    }
+    if (navigator.sendBeacon) {
+      const beacon = navigator.sendBeacon.bind(navigator);
+      navigator.sendBeacon = function (url, data) {
+        return internal(url) ? false : beacon(url, data);
+      };
+    }
+    if (window.WebSocket) {
+      const Original = window.WebSocket;
+      const Guarded = function (url, protocols) {
+        if (internal(url)) { throw new DOMException('blocked', 'SecurityError'); }
+        return protocols === undefined ? new Original(url) : new Original(url, protocols);
+      };
+      Guarded.prototype = Original.prototype;
+      window.WebSocket = Guarded;
+    }
+  } catch (e) {}
+})();
+"#;
+
 fn block_internal_origins(webview: &ICoreWebView2, env: &ICoreWebView2Environment) {
-    const INTERNAL: [&str; 2] = ["http://ipc.localhost/*", "http://tauri.localhost/*"];
+    // Script layer: the page's own requests fail immediately.
+    let script = HSTRING::from(REFUSE_INTERNAL);
+    let mut token = 0i64;
+    let added = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_hr, _id| Ok(())));
+    // SAFETY: UI thread, a live webview, and the script outlives the call.
+    if let Err(e) = unsafe { webview.AddScriptToExecuteOnDocumentCreated(&script, &added) } {
+        log_error!("cannot refuse the app's origins from page scripts: {e}");
+    }
+
+    // Network layer: anything else that slips through is answered here.
+    const INTERNAL: [&str; 3] = [
+        "http://ipc.localhost/*",
+        "http://tauri.localhost/*",
+        "ipc://*",
+    ];
     for filter in INTERNAL {
         let filter = HSTRING::from(filter);
         // SAFETY: UI thread, a live webview, and the filter outlives the call.
@@ -32,12 +112,12 @@ fn block_internal_origins(webview: &ICoreWebView2, env: &ICoreWebView2Environmen
         }
     }
     let env = env.clone();
-    let mut token = 0i64;
     let handler = WebResourceRequestedEventHandler::create(Box::new(move |_sender, args| {
         let Some(args) = args else { return Ok(()) };
         // SAFETY: the event arguments are live for the duration of this call.
         let mut raw = windows::core::PWSTR::null();
-        if unsafe { args.Request()?.Uri(&mut raw) }.is_err() {
+        if let Err(e) = unsafe { args.Request()?.Uri(&mut raw) } {
+            log_error!("cannot read the address of a request: {e}");
             return Ok(());
         }
         let uri = take_pwstr(raw).to_ascii_lowercase();
@@ -47,15 +127,19 @@ fn block_internal_origins(webview: &ICoreWebView2, env: &ICoreWebView2Environmen
         let reason = HSTRING::from("Forbidden");
         let headers = HSTRING::from("Content-Type: text/plain");
         // SAFETY: building the refusal for a request that never reaches the app.
-        let response = unsafe {
-            env.CreateWebResourceResponse(None::<&IStream>, 403, &reason, &headers)?
-        };
-        unsafe { args.SetResponse(&response)? };
+        match unsafe { env.CreateWebResourceResponse(None::<&IStream>, 403, &reason, &headers) } {
+            Ok(response) => match unsafe { args.SetResponse(&response) } {
+                // The address is not logged: it can carry what a page asked for.
+                Ok(()) => log_info!("refused a request to the app's own origin"),
+                Err(e) => log_error!("cannot refuse a request to the app's origin: {e}"),
+            },
+            Err(e) => log_error!("cannot build the refusal for the app's origin: {e}"),
+        }
         Ok(())
     }));
     // SAFETY: attaching an event handler to a live webview on its own thread.
     if let Err(e) = unsafe { webview.add_WebResourceRequested(&handler, &mut token) } {
-        log_error!("cannot block the app's origins from web content: {e}");
+        log_error!("cannot watch requests from web content: {e}");
     }
 }
 

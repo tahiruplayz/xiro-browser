@@ -1,5 +1,27 @@
 # Test results
 
+## 2026-12-25 — run #5 (commit f597d30): 31 passed, 2 failed
+
+The 403 filter added in a65ef67 compiled and ran, but the IPC case still failed. The
+reason is in the case itself: it issues `fetch(url, {mode: 'no-cors'})`, and a
+`no-cors` fetch resolves for *any* answer, including a 403 — so answering politely
+could never satisfy it, and there is no sign the request ever reached our filter.
+Fixed in two layers:
+
+* an injected script refuses `fetch`, `XMLHttpRequest`, `sendBeacon` and `WebSocket`
+  to `ipc.localhost` / `tauri.localhost`, which is the layer a page can read from and
+  the layer the case measures;
+* the network filter stays, so requests without script (`<img>`, forms) are answered
+  403 as well.
+
+Both mechanisms log when they act, so the next run's `xiro.log` says which fired.
+
+The second failure, **Profiles are separate → "and removes a new cookie"**, is a real
+off-by-one: "clear the last hour" passed the current instant as the end of the range,
+and WebView2 compares whole seconds, so a cookie written in that same second survived.
+The range now rounds up by one second, and the self-test waits for the jar to settle
+instead of reading once.
+
 ## 2026-12-25 — the browser's own self-test ran on Windows (run #4, commit 5e69131)
 
 `xiro-browser.exe --self-test all` executed inside the Windows runner: **32 of 33

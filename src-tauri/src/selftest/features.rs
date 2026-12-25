@@ -700,8 +700,14 @@ pub(super) fn profiles(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult 
         Ok((h.popup(window, "document.body.textContent.includes('Browsing data cleared')")? == json!(true)).then_some(()))
     });
     c.check("clearing the last hour with a page loaded is confirmed", confirmed.is_ok(), outcome(&confirmed, "toast shown"));
-    let cookies = h.eval_str(reader, "fetch('/cookies').then((r) => r.text())")?;
-    c.check("and removes a new cookie", !cookies.contains("clear_marker"), &cookies);
+    // The page's jar is updated a beat after the confirmation, so wait for it rather
+    // than reading once and calling the timing a bug.
+    let mut last = String::new();
+    let cleared = h.wait("the new cookie to go", SHORT, || {
+        last = h.eval_str(reader, "fetch('/cookies').then((r) => r.text())")?;
+        Ok((!last.contains("clear_marker")).then_some(()))
+    });
+    c.check("and removes a new cookie", cleared.is_ok(), if cleared.is_ok() { "gone".to_string() } else { last.clone() });
     h.command(MAIN, json!({ "type": "deleteProfile", "id": id }))?;
     wait_window_gone(h, window)?;
     let left = h.query(MAIN, json!({ "type": "profiles" }))?["profiles"].as_array().map_or(0, Vec::len);
