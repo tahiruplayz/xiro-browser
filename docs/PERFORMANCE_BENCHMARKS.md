@@ -170,3 +170,31 @@ the new index, with the before column produced by the same binary. The wins
 measured last round (repeated queries 3.11 → 0.53 ms) are unaffected: this
 round's repeated-query figure of 0.35 ms is the same cached path on a bigger
 index.
+
+### The shipped index after this round (Windows CI)
+
+Run 51790806629, commit `d2acde5`, the same runner image as every table above.
+The self-test case is unchanged, so these are directly comparable to the final
+column of the memory table.
+
+| Measurement | Final #22 (`20e0ddb`) | This round (`d2acde5`) |
+|---|---|---|
+| Shipped index | 3 689 pages, 62.8 MB packed | **4 912 pages, 81.4 MB packed** |
+| Host process, private | 8.93 MB | 8.68 MB |
+| WebView2, private, 2 tabs | 123.80 MB | 123.57 MB |
+| WebView2, private, 5 tabs | 215.58 MB | 206.37 MB |
+| Added cost of one hidden tab | 22.95 MB | 20.70 MB |
+| After closing the four tabs | 125.50 MB | 125.09 MB |
+| IPC round trip, mean / p95 | 1.32 / 1.50 ms | 1.05 / 1.20 ms |
+| Tab switch, mean / p95 | 21.39 / 29.27 ms | 16.54 / 19.84 ms |
+| Idle CPU, % of one core | 0.00 | 0.52 |
+| NSIS installer | 17.1 MB | 20.7 MB |
+
+Every row here is inside the run-to-run spread documented at the top of this
+file (±25–60 % on the timing rows across four runs of identical code), so **no
+improvement is claimed from this table** — the numbers are printed because the
+build changed and the result has to be on the record. The idle-CPU figure
+moving from 0.00 to 0.52 % is the clearest illustration: it is a sampling
+artefact of a 60-second window on a shared runner, not new work per second.
+The one number that did change on purpose is the index: +1 223 pages, +18.6 MB,
+and the installer follows it.

@@ -44,6 +44,12 @@ so the numbers describe the crawler's behaviour rather than a specific machine.
 | Pages with video | 25 |
 | Vocabulary | 84 717 terms |
 | Index file on disk | **88.7 MB** (91.5 MB before `compact`) |
+| Shipped inside the installer (Windows CI, packed) | **81.4 MB**, 4 912 documents from 230 sites |
+
+The table above is the local build used for the measurements below. The Windows
+CI build of the same commit crawled the same seed set and packed **4 912
+documents from 230 sites into 81.4 MB** (self-test 36/36, installer 20.7 MB);
+the difference from the local run is network behaviour, not code.
 
 The crawl that produced it:
 

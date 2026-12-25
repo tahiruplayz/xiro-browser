@@ -1,5 +1,66 @@
 # Test results
 
+## 2026-12-22 — coverage round (run 51790806629, commit d2acde5): 36 passed, 0 failed · index 4 912 pages from 230 sites
+
+The Windows job for this round is green on the first attempt:
+
+`## XIRO self-test (all)` → **`Passed 36 · Failed 0 · Skipped 0`** on GitHub
+Windows (4 vCPU, 16 378 MB, WebView2 158.0.4370.61, Windows build 26100).
+
+The build now crawls five seed lists and takes URLs from each host's advertised
+sitemaps. From the CI build log:
+
+```
+643 seed(s) from search/seeds.txt to seeds5.txt
+crawling 631 seed(s): max 6000 pages, 25 per host, 60 ms delay, depth 2,
+                     40 sitemap page(s) per host
+fetched 6008 pages, indexed 4491, refreshed 0, near-duplicates 926, noindex 91,
+robots-blocked 110, errors 275, non-HTML 239, 1231.7 MiB in 571.3s
+documents        4912
+sites            230
+words indexed    6412447
+compacted ... (87.4 MB to 85.3 MB)
+Crawled and packed 4912 pages (81.4 MB) as src-tauri\bin\xiro-search-index.db
+```
+
+| Check | Previous round (run 51778036914) | This round (run 51790806629) |
+|---|---|---|
+| Self-test | 36 passed, 0 failed | **36 passed, 0 failed** |
+| Pages in the shipped index | 3 689 | **4 912** |
+| Sites they came from | 258 | 230 |
+| Words indexed | — | 6 412 447 |
+| Packed index | 62.8 MB | **81.4 MB** (85.3 MB before packing) |
+| Crawl time inside the build | ~5 min | **9 min 31 s** |
+| NSIS installer | 17.1 MB | **20.7 MB** |
+| Browser exe | 13.4 MB | 13.5 MB |
+| Search exe | 6.0 MB | 6.0 MB |
+
+Two honest notes:
+
+* The CI crawl indexed **4 912** documents against the **5 028** the same code
+  produced locally, from 230 sites against 231. Hosts behave differently from
+  GitHub's network than from this container (throttling, geo-redirects), so the
+  shipped number is the CI one and the local number is only used for the
+  before/after comparison in [XIRO_SEARCH_COVERAGE.md](XIRO_SEARCH_COVERAGE.md).
+* The installer grew 3.6 MB because the index grew 18.6 MB before packing; the
+  compressed index accounts for most of that difference.
+
+### Local runs for the same commit
+
+Run before the push, on the development container:
+
+```
+cd search && cargo test --release      → 27 passed, 0 failed
+cargo test -p xiro-core --release      → 108 passed, 0 failed
+npm run typecheck                      → clean
+npm run build                          → built in 425 ms
+```
+
+Six of the 27 search tests are new this round: robots `Sitemap:` parsing, the
+trap filter (7 URLs that must be skipped, 5 that must not), `rel=canonical`
+resolution, a canonical case built from a 120× repeated `▶` (the byte-boundary
+panic this round fixed), and a robots pattern match on a multi-byte path.
+
 ## 2026-12-25 — run #16 (commit 550d3cd): 35 passed, 0 failed · the index is 10× bigger
 
 The request: "I want all the websites Chrome shows me." The answer this round is
@@ -390,7 +451,7 @@ and repeated imports, apply-to-store, and the wording of the report).
 resizing, CPU/RAM/battery readings, the search-service process supervision,
 DPAPI unwrapping, and reading real Chrome/Edge/Brave profiles.
 
-## 2026-12-22 — coverage round: local runs (Windows CI pending)
+## 2026-12-22 — coverage round: the local runs behind the numbers above
 
 This round expands what XIRO Search crawls. Everything below was run locally in
 the development container; the Windows CI job for this commit is recorded in the
