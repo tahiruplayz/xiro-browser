@@ -29,6 +29,7 @@ and memory that is given back sooner when the machine needs it.
 | Clock | 1 s interval, hidden or not | stopped while hidden, resynchronised on return | `pages/newtab/Widgets.tsx` |
 | Animations in a hidden window | kept running | `animation-play-state: paused` via `:root[data-hidden]` | `motion.css`, `src/main.tsx` |
 | Video wallpaper | decoded while minimised | paused with the window, resumed where it was | `pages/NewTab.tsx` |
+| Address-bar suggestions | one IPC call **and one SQLite query per keystroke** (a 14-letter query = 14 queries, 13 answers thrown away) | one query once typing pauses for 60 ms | `chrome/AddressBar.tsx` |
 
 The probe cadence matters more than it looks: at baseline the browser and the
 search sidecar each woke up once a second for the lifetime of the window, and

@@ -54,6 +54,7 @@ code, is the work that used to happen per second and no longer does:
 | Video wallpaper frames | continuous, minimised included | paused with the window |
 | CSS animations in a hidden window | continuous | paused (`animation-play-state`) |
 | Loopback question before every address-bar search | every time | remembered for 5 minutes per query |
+| Suggestion query while typing | 1 per keystroke | 1 per typing pause (60 ms) — a 14-letter query goes from 14 to 2–4 |
 
 ## Latency
 

@@ -31,6 +31,9 @@ function addressText(tab: Tab | undefined): string {
   return parseInternal(tab.url)?.page === "newtab" ? "" : tab.url;
 }
 
+/** How long typing pauses before the suggestion popup asks the engine. */
+const SUGGEST_DELAY_MS = 60;
+
 export function AddressBar({ ref, snapshot, tab, overlay, onBookmark }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
@@ -39,6 +42,7 @@ export function AddressBar({ ref, snapshot, tab, overlay, onBookmark }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const typed = useRef("");
   const sequence = useRef(0);
+  const suggestTimer = useRef(0);
   const focusedRef = useRef(false);
   const selectOnMouseUp = useRef(false);
   const pressing = useRef(false);
@@ -101,22 +105,32 @@ export function AddressBar({ ref, snapshot, tab, overlay, onBookmark }: Props) {
     overlay.show("suggest", anchor, { kind: "suggestions", items, selected, width: anchor.width, tab: tab.id });
   };
 
+  useEffect(() => () => {
+    if (suggestTimer.current) window.clearTimeout(suggestTimer.current);
+  }, []);
+
+  // Typing a fourteen-letter query used to mean fourteen IPC calls and fourteen
+  // SQLite queries, every keystroke, with the last thirteen answers thrown away.
+  // The popup only needs the answer once the typing pauses.
   const change = (text: string) => {
     typed.current = text;
     setDraft(text);
     const current = ++sequence.current;
+    if (suggestTimer.current) window.clearTimeout(suggestTimer.current);
     if (!text.trim() || !focusedRef.current) {
       closeSuggestions();
       return;
     }
-    query({ type: "suggest", input: text })
-      .then((items) => {
-        if (current !== sequence.current || !focusedRef.current) return;
-        setList({ items, selected: 0 });
-        if (items.length > 0) showSuggestions(items, 0);
-        else overlay.hide("suggest");
-      })
-      .catch((e) => console.error("suggest", e));
+    suggestTimer.current = window.setTimeout(() => {
+      query({ type: "suggest", input: text })
+        .then((items) => {
+          if (current !== sequence.current || !focusedRef.current) return;
+          setList({ items, selected: 0 });
+          if (items.length > 0) showSuggestions(items, 0);
+          else overlay.hide("suggest");
+        })
+        .catch((e) => console.error("suggest", e));
+    }, SUGGEST_DELAY_MS);
   };
 
   const leave = () => {
