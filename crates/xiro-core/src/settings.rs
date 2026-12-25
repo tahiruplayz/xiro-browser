@@ -79,6 +79,52 @@ pub enum PermissionDefault {
     Block,
 }
 
+/// A site the user pinned to the New Tab page. These come before the ones the
+/// browser suggests, in the order they were added. (Not to be confused with
+/// `crate::shortcuts::Shortcut`, which is a keyboard shortcut.)
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PinnedSite {
+    /// What the tile says. Falls back to the host when it is blank.
+    pub name: String,
+    /// Absolute address, e.g. `https://youtube.com`.
+    pub url: String,
+}
+
+/// The most shortcuts a profile keeps; the interface offers the same number.
+pub const MAX_SHORTCUTS: usize = 12;
+
+/// Turns what a person typed into an absolute address, or `None`.
+///
+/// `youtube.com` becomes `https://youtube.com`, `http://intranet` is kept as it is,
+/// and text with spaces or without a dot is refused rather than guessed at.
+pub fn shortcut_url(input: &str) -> Option<String> {
+    let text = input.trim();
+    if text.is_empty() || text.contains(char::is_whitespace) {
+        return None;
+    }
+    if let Some(rest) = text.strip_prefix("https://") {
+        return (!rest.is_empty()).then(|| format!("https://{rest}"));
+    }
+    if let Some(rest) = text.strip_prefix("http://") {
+        return (!rest.is_empty()).then(|| format!("http://{rest}"));
+    }
+    if text.contains("://") {
+        return None;
+    }
+    if !text.split('/').next().unwrap_or_default().contains('.') {
+        return None;
+    }
+    Some(format!("https://{text}"))
+}
+
+/// The host of an absolute address, for a tile with no name.
+fn host_of(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
+    host.strip_prefix("www.").unwrap_or(host).to_string()
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -97,6 +143,9 @@ pub struct Settings {
     pub xiro_search_url: String,
     /// Start `xiro-search.exe` with the browser and stop it on exit.
     pub xiro_search_autostart: bool,
+    /// Pinned New Tab shortcuts, shown before the suggested sites.
+    #[serde(default)]
+    pub shortcuts: Vec<PinnedSite>,
     /// Empty means the Windows Downloads folder.
     pub download_dir: String,
     pub ask_download_location: bool,
@@ -171,6 +220,7 @@ impl Default for Settings {
             custom_search_url: String::new(),
             xiro_search_url: crate::address::DEFAULT_XIRO_SEARCH.to_string(),
             xiro_search_autostart: true,
+            shortcuts: Vec::new(),
             download_dir: String::new(),
             ask_download_location: false,
             memory_saver: MemorySaver::Balanced,
@@ -244,6 +294,16 @@ impl Settings {
 
     fn validate(&mut self) -> Result<(), String> {
         self.new_tab.validate()?;
+        // Shortcuts: absolute addresses only, no duplicates, kept in the order given.
+        let mut seen_addresses = std::collections::BTreeSet::new();
+        self.shortcuts.retain_mut(|shortcut| {
+            let Some(url) = shortcut_url(&shortcut.url) else { return false };
+            shortcut.url = url;
+            let name = shortcut.name.trim().to_string();
+            shortcut.name = if name.is_empty() { host_of(&shortcut.url) } else { name };
+            seen_addresses.insert(shortcut.url.clone())
+        });
+        self.shortcuts.truncate(MAX_SHORTCUTS);
         // A button may only appear once; unknown names never reach this list.
         let mut seen = std::collections::BTreeSet::new();
         self.toolbar_buttons.retain(|button| seen.insert(*button));
@@ -421,5 +481,56 @@ mod tests {
             s.permission_default(PermissionKind::Camera),
             PermissionDefault::Block
         );
+    }
+
+    #[test]
+    fn shortcut_addresses_are_made_absolute() {
+        assert_eq!(shortcut_url("youtube.com").as_deref(), Some("https://youtube.com"));
+        assert_eq!(shortcut_url("  youtube.com/watch?v=1 ").as_deref(), Some("https://youtube.com/watch?v=1"));
+        assert_eq!(shortcut_url("http://nas:8080/").as_deref(), Some("http://nas:8080/"));
+        assert_eq!(shortcut_url("https://example.com").as_deref(), Some("https://example.com"));
+        // Guessing is worse than refusing.
+        assert_eq!(shortcut_url(""), None);
+        assert_eq!(shortcut_url("two words"), None);
+        assert_eq!(shortcut_url("localhost"), None);
+        assert_eq!(shortcut_url("ftp://example.com"), None);
+        assert_eq!(shortcut_url("https://"), None);
+    }
+
+    #[test]
+    fn pinned_shortcuts_keep_their_order_and_are_cleaned_up() {
+        let mut s = Settings::default();
+        s.apply_patch(&json!({
+            "shortcuts": [
+                { "name": "YouTube", "url": "youtube.com" },
+                { "name": "  ", "url": "https://example.com/watch" },
+                { "name": "Nonsense", "url": "not an address" },
+                { "name": "Again", "url": "https://youtube.com" }
+            ]
+        }))
+        .unwrap();
+        assert_eq!(s.shortcuts.len(), 2, "the junk and the repeat are gone");
+        assert_eq!(s.shortcuts[0].name, "YouTube");
+        assert_eq!(s.shortcuts[0].url, "https://youtube.com");
+        assert_eq!(s.shortcuts[1].name, "example.com", "a blank name comes from the host");
+        assert_eq!(
+            serde_json::to_string(&s.shortcuts[0]).unwrap(),
+            "{\"name\":\"YouTube\",\"url\":\"https://youtube.com\"}"
+        );
+    }
+
+    #[test]
+    fn pinned_shortcuts_stop_at_the_limit() {
+        let many: Vec<serde_json::Value> = (0..30)
+            .map(|i| json!({ "name": format!("Site {i}"), "url": format!("site{i}.example") }))
+            .collect();
+        let mut s = Settings::default();
+        s.apply_patch(&json!({ "shortcuts": many })).unwrap();
+        assert_eq!(s.shortcuts.len(), MAX_SHORTCUTS);
+        assert_eq!(s.shortcuts[0].url, "https://site0.example");
+        assert_eq!(s.shortcuts[MAX_SHORTCUTS - 1].url, "https://site11.example");
+        // Old settings files have no shortcuts field at all and still load.
+        let old: Settings = serde_json::from_str(r#"{"homepage":"example.com"}"#).unwrap();
+        assert!(old.shortcuts.is_empty());
     }
 }

@@ -58,6 +58,14 @@ interface BoardProps {
   onOpen: (url: string) => void;
 }
 
+/**
+ * One drag or resize in flight.
+ *
+ * The widget follows the pointer in pixels, untouched by the grid, and only
+ * snaps to a cell when the pointer is released. The transform is written
+ * straight to the node inside a frame callback, so moving never re-renders the
+ * board; the layout is written once, on release.
+ */
 interface DragState {
   id: number;
   mode: "move" | "resize";
@@ -67,31 +75,78 @@ interface DragState {
   originY: number;
   originW: number;
   originH: number;
+  originPxW: number;
+  originPxH: number;
   cellW: number;
   cellH: number;
+  /** One column's width in pixels, without the gap. */
+  rawW: number;
 }
 
 export function WidgetBoard(props: BoardProps) {
   const { widgets, editable, onMove, onResize } = props;
   const board = useRef<HTMLDivElement | null>(null);
-  const [drag, setDrag] = useState<DragState | null>(null);
-  const [ghost, setGhost] = useState<{ id: number; x: number; y: number; w: number; h: number } | null>(null);
+  const nodes = useRef(new Map<number, HTMLElement>());
+  const drag = useRef<DragState | null>(null);
+  const latest = useRef({ dx: 0, dy: 0 });
+  const frame = useRef(0);
+  const [draggingId, setDraggingId] = useState<number | null>(null);
   const [menu, setMenu] = useState<number | null>(null);
 
   const geometry = useCallback(() => {
     const rect = board.current?.getBoundingClientRect();
     const width = rect?.width ?? 960;
     const cellW = (width - GAP * (COLUMNS - 1)) / COLUMNS;
-    return { cellW: cellW + GAP, cellH: ROW_HEIGHT + GAP };
+    return { cellW: cellW + GAP, cellH: ROW_HEIGHT + GAP, rawW: cellW };
+  }, []);
+
+  const paint = useCallback(() => {
+    frame.current = 0;
+    const state = drag.current;
+    if (!state) return;
+    const node = nodes.current.get(state.id);
+    if (!node) return;
+    const { dx, dy } = latest.current;
+    if (state.mode === "move") {
+      node.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+    } else {
+      const minW = state.rawW * 2 + GAP;
+      const minH = ROW_HEIGHT * 2 + GAP;
+      node.style.width = `${Math.max(minW, state.originPxW + dx)}px`;
+      node.style.height = `${Math.max(minH, state.originPxH + dy)}px`;
+    }
+  }, []);
+
+  const snap = useCallback((state: DragState, dx: number, dy: number) => {
+    const stepX = Math.round(dx / state.cellW);
+    const stepY = Math.round(dy / state.cellH);
+    if (state.mode === "move") {
+      return {
+        x: Math.min(Math.max(0, state.originX + stepX), COLUMNS - state.originW),
+        y: Math.max(0, state.originY + stepY),
+        w: state.originW,
+        h: state.originH,
+      };
+    }
+    return {
+      x: state.originX,
+      y: state.originY,
+      w: Math.min(Math.max(2, state.originW + stepX), COLUMNS - state.originX),
+      h: Math.max(2, state.originH + stepY),
+    };
   }, []);
 
   const start = useCallback(
     (event: React.PointerEvent, widget: Widget, mode: "move" | "resize") => {
-      if (!editable) return;
-      const target = event.currentTarget as HTMLElement;
-      target.setPointerCapture(event.pointerId);
-      const { cellW, cellH } = geometry();
-      setDrag({
+      if (!editable || event.button !== 0) return;
+      const node = (event.currentTarget as HTMLElement).closest<HTMLElement>(".nt-widget");
+      if (!node) return;
+      event.preventDefault();
+      (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+      const { cellW, cellH, rawW } = geometry();
+      const rect = node.getBoundingClientRect();
+      latest.current = { dx: 0, dy: 0 };
+      drag.current = {
         id: widget.id,
         mode,
         startX: event.clientX,
@@ -100,37 +155,59 @@ export function WidgetBoard(props: BoardProps) {
         originY: widget.y,
         originW: widget.w,
         originH: widget.h,
+        originPxW: rect.width,
+        originPxH: rect.height,
         cellW,
         cellH,
-      });
-      setGhost({ id: widget.id, x: widget.x, y: widget.y, w: widget.w, h: widget.h });
+        rawW,
+      };
+      node.style.transition = "none";
+      setDraggingId(widget.id);
     },
     [editable, geometry],
   );
 
   useEffect(() => {
-    if (!drag) return;
+    if (draggingId === null) return;
+
     const move = (event: PointerEvent) => {
-      const dx = Math.round((event.clientX - drag.startX) / drag.cellW);
-      const dy = Math.round((event.clientY - drag.startY) / drag.cellH);
-      if (drag.mode === "move") {
-        const x = Math.min(Math.max(0, drag.originX + dx), COLUMNS - drag.originW);
-        const y = Math.max(0, drag.originY + dy);
-        setGhost({ id: drag.id, x, y, w: drag.originW, h: drag.originH });
-      } else {
-        const w = Math.min(Math.max(2, drag.originW + dx), COLUMNS - drag.originX);
-        const h = Math.max(2, drag.originH + dy);
-        setGhost({ id: drag.id, x: drag.originX, y: drag.originY, w, h });
-      }
+      const state = drag.current;
+      if (!state) return;
+      latest.current = {
+        dx: event.clientX - state.startX,
+        dy: event.clientY - state.startY,
+      };
+      if (!frame.current) frame.current = requestAnimationFrame(paint);
     };
+
     const end = () => {
-      if (ghost) {
-        if (drag.mode === "move") onMove(drag.id, ghost.x, ghost.y);
-        else onResize(drag.id, ghost.w, ghost.h);
+      const state = drag.current;
+      drag.current = null;
+      if (frame.current) {
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
       }
-      setDrag(null);
-      setGhost(null);
+      setDraggingId(null);
+      if (!state) return;
+      const { dx, dy } = latest.current;
+      const next = snap(state, dx, dy);
+      const node = nodes.current.get(state.id);
+      if (node) {
+        // Hold the widget where it landed until React has painted the new grid
+        // position; `useEffect` below then clears the inline styles.
+        if (state.mode === "move") {
+          node.style.transform = `translate3d(${(next.x - state.originX) * state.cellW}px, ${
+            (next.y - state.originY) * state.cellH
+          }px, 0)`;
+        } else {
+          node.style.width = "";
+          node.style.height = "";
+        }
+      }
+      if (next.x !== state.originX || next.y !== state.originY) onMove(state.id, next.x, next.y);
+      if (next.w !== state.originW || next.h !== state.originH) onResize(state.id, next.w, next.h);
     };
+
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
@@ -139,7 +216,22 @@ export function WidgetBoard(props: BoardProps) {
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
     };
-  }, [drag, ghost, onMove, onResize]);
+  }, [draggingId, paint, snap, onMove, onResize]);
+
+  // The board has re-rendered with the committed layout: drop the inline styles
+  // that were only holding the widget in place during the drag.
+  useEffect(() => {
+    if (drag.current) return;
+    const id = requestAnimationFrame(() => {
+      for (const node of nodes.current.values()) {
+        node.style.transform = "";
+        node.style.width = "";
+        node.style.height = "";
+        node.style.transition = "";
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [widgets]);
 
   useEffect(() => {
     if (menu === null) return;
@@ -174,18 +266,28 @@ export function WidgetBoard(props: BoardProps) {
       {widgets.map((widget) => (
         <section
           key={widget.id}
-          className={`nt-widget${editable ? " draggable" : ""}${drag?.id === widget.id ? " dragging" : ""}`}
+          ref={(node) => {
+            if (node) nodes.current.set(widget.id, node);
+            else nodes.current.delete(widget.id);
+          }}
+          className={`nt-widget${editable ? " draggable" : ""}${draggingId === widget.id ? " dragging" : ""}`}
           style={{
             gridColumn: `${widget.x + 1} / span ${widget.w}`,
             gridRow: `${widget.y + 1} / span ${widget.h}`,
           }}
-          onPointerDown={(event) => {
-            if (editable && !(event.target as HTMLElement).closest(".nt-widget-body button, .nt-widget-body input, .nt-widget-body textarea, .nt-widget-body a")) {
-              start(event, widget, "move");
-            }
-          }}
         >
-          <header className="nt-widget-head">
+          {/* Only the header drags: a click in the widget body is a click. */}
+          <header
+            className="nt-widget-head"
+            onPointerDown={(event) => {
+              if (editable && !(event.target as HTMLElement).closest("button")) start(event, widget, "move");
+            }}
+          >
+            {editable && (
+              <span className="nt-grip" aria-hidden="true">
+                <Icon name="menu" size={12} />
+              </span>
+            )}
             <Icon name={WIDGET_META[widget.kind].icon} size={13} />
             <span>{WIDGET_META[widget.kind].label}</span>
             {editable && (

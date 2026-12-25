@@ -15,10 +15,11 @@ use std::{
     net::{SocketAddr, TcpStream},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
-use crate::log_error;
+use crate::{log_error, log_info};
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -31,6 +32,9 @@ const STARTUP_GRACE: Duration = Duration::from_secs(12);
 const MAX_RESTARTS: usize = 3;
 const RESTART_WINDOW: Duration = Duration::from_secs(60);
 const DB_FILE: &str = "xiro-search-index.db";
+
+/// The empty-index migration runs at most once per process.
+static MIGRATED: AtomicBool = AtomicBool::new(false);
 
 /// What the engine asks for on every tick.
 pub struct SearchPlan {
@@ -187,28 +191,59 @@ pub fn health(port: u16) -> bool {
 /// The database is kept in the writable data folder; a copy shipped next to the
 /// executable is moved there the first time so an installed XIRO can write to it.
 fn ensure_db(exe: &Path, db: &Path) -> bool {
+    let bundled = exe.parent().map(|dir| dir.join(DB_FILE)).filter(|path| path.is_file());
+
     if db.exists() {
+        // An install that was first started by a build which shipped an empty index
+        // keeps that empty file for good, so every query answers "no results" even
+        // though the installer now carries pages. Replace it — but only when it holds
+        // nothing, so a user's own crawl is never overwritten.
+        if let Some(bundled) = bundled {
+            if !MIGRATED.swap(true, Ordering::Relaxed) {
+                let current = document_count(exe, db);
+                if current == Some(0) && document_count(exe, &bundled).is_some_and(|pages| pages > 0) {
+                    match std::fs::copy(&bundled, db) {
+                        Ok(bytes) => log_info!("replaced the empty index with the bundled one ({bytes} bytes)"),
+                        Err(e) => log_error!("cannot replace the empty index: {e}"),
+                    }
+                }
+            }
+        }
         return true;
     }
+
     if let Some(dir) = db.parent() {
         if let Err(e) = std::fs::create_dir_all(dir) {
             log_error!("cannot create {}: {e}", dir.display());
             return false;
         }
     }
-    if let Some(bundled) = exe.parent().map(|dir| dir.join(DB_FILE)) {
-        if bundled.exists() {
-            match std::fs::copy(&bundled, db) {
-                Ok(bytes) => {
-                    crate::log_info!("copied the bundled index ({bytes} bytes) to {}", db.display());
-                    return true;
-                }
-                Err(e) => log_error!("cannot copy the bundled index: {e}"),
+    if let Some(bundled) = bundled {
+        match std::fs::copy(&bundled, db) {
+            Ok(bytes) => {
+                log_info!("copied the bundled index ({bytes} bytes) to {}", db.display());
+                return true;
             }
+            Err(e) => log_error!("cannot copy the bundled index: {e}"),
         }
     }
     // No bundled index: the service starts with an empty one and can be crawled.
     true
+}
+
+/// How many pages an index holds, or `None` when it cannot be read.
+fn document_count(exe: &Path, db: &Path) -> Option<u64> {
+    let mut command = Command::new(exe);
+    command.arg("stats").arg("--db").arg(db);
+    #[cfg(windows)]
+    command.creation_flags(CREATE_NO_WINDOW);
+    let output = command.output().ok()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("documents")
+            .and_then(|rest| rest.trim().parse().ok())
+    })
 }
 
 fn spawn(exe: &Path, db: &Path, port: u16) -> std::io::Result<Child> {

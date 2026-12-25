@@ -93,6 +93,7 @@ const ALL: &[(&str, &str, CaseFn)] = &[
     ("permissions", "Site permission prompts", features::permissions),
     ("https_only", "HTTPS-only mode", features::https_only),
     ("settings", "Settings", features::settings),
+    ("video_wallpaper", "Video wallpapers are allowed by the content policy", features::video_wallpaper),
     ("profiles", "Profiles are separate", features::profiles),
     ("memory_saver", "Memory saver discards and restores hidden tabs", features::memory_saver),
     ("close_releases", "Closing a tab releases its resources", cases::close_releases_resources),

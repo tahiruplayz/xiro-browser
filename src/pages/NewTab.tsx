@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { command, query, run } from "../api";
 import { SiteIcon } from "../chrome/Bars";
 import { Icon, Logo } from "../icons";
-import type { BookmarkNode, NewTabConfig, Snapshot, Tab, Widget, WidgetKind } from "../types";
+import type { BookmarkNode, NewTabConfig, Shortcut, Snapshot, Tab, Widget, WidgetKind } from "../types";
 import { hostOf } from "../util";
 import { useQuery } from "./useQuery";
 import { Customise } from "./newtab/Customize";
@@ -45,6 +45,28 @@ function XiroSearchStatus({ base }: { base: string }) {
   );
 }
 
+/** The most shortcuts the settings store keeps; the panel says the same. */
+const MAX_SHORTCUTS = 12;
+
+/**
+ * Turns what was typed into an absolute address, or null.
+ * `youtube.com` → `https://youtube.com`; `http://nas:8080/x` is kept; spaces and
+ * dotless text are refused rather than guessed at. The engine applies the same rule.
+ */
+export function shortcutAddress(input: string): string | null {
+  const text = input.trim();
+  if (!text || /\s/.test(text)) return null;
+  if (/^https?:\/\//i.test(text)) return text.length > 8 ? text : null;
+  if (text.includes("://")) return null;
+  if (!text.split("/")[0].includes(".")) return null;
+  return `https://${text}`;
+}
+
+function shortcutLabel(shortcut: Shortcut): string {
+  if (shortcut.name.trim()) return shortcut.name.trim();
+  return hostOf(shortcut.url);
+}
+
 interface Props {
   snapshot: Snapshot;
   tab: Tab;
@@ -64,6 +86,10 @@ export function NewTab({ snapshot, tab, onError }: Props) {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [active, setActive] = useState(-1);
   const [customising, setCustomising] = useState(false);
+  const [addingShortcut, setAddingShortcut] = useState(false);
+  const [shortcutName, setShortcutName] = useState("");
+  const [shortcutUrl, setShortcutUrl] = useState("");
+  const [shortcutError, setShortcutError] = useState<string | null>(null);
 
   // The page works from a local copy so dragging and typing feel instant, then
   // writes the whole configuration back (debounced) so nothing is lost.
@@ -205,6 +231,37 @@ export function NewTab({ snapshot, tab, onError }: Props) {
     command({ type: "navigate", id: tab.id, input: url }).catch((error) => onError(String(error)));
   };
 
+  const shortcuts = settings?.settings.shortcuts ?? [];
+
+  const saveShortcut = (event: FormEvent) => {
+    event.preventDefault();
+    const address = shortcutAddress(shortcutUrl);
+    if (!address) {
+      setShortcutError("Enter an address such as youtube.com");
+      return;
+    }
+    if (shortcuts.length >= MAX_SHORTCUTS) {
+      setShortcutError(`You can pin up to ${MAX_SHORTCUTS} shortcuts.`);
+      return;
+    }
+    const name = shortcutName.trim() || hostOf(address);
+    const next = [...shortcuts, { name, url: address }];
+    setShortcutError(null);
+    setAddingShortcut(false);
+    setShortcutName("");
+    setShortcutUrl("");
+    command({ type: "updateSettings", patch: { shortcuts: next } }).catch((error) =>
+      onError(String(error)),
+    );
+  };
+
+  const removeShortcut = (url: string) => {
+    const next = shortcuts.filter((shortcut) => shortcut.url !== url);
+    command({ type: "updateSettings", patch: { shortcuts: next } }).catch((error) =>
+      onError(String(error)),
+    );
+  };
+
   const now = new Date();
   const greeting = config?.greeting?.trim() || greetingFor(now);
   const wallpaper = config?.wallpaper ?? DEFAULT_WALLPAPER;
@@ -306,7 +363,7 @@ export function NewTab({ snapshot, tab, onError }: Props) {
             </>
           )}
 
-          {isPrivate ? (
+          {isPrivate && (
             <div className="private-note card">
               <Icon name="incognito" size={28} />
               <div>
@@ -318,31 +375,118 @@ export function NewTab({ snapshot, tab, onError }: Props) {
                 </p>
               </div>
             </div>
-          ) : (
-            config?.showQuickLinks &&
-            sites &&
-            sites.length > 0 && (
-              <div className="top-sites" aria-label="Most visited">
-                {sites.map((site) => (
+          )}
+
+          {config?.showQuickLinks !== false && !isPrivate && (shortcuts.length > 0 || (sites?.length ?? 0) > 0 || addingShortcut) && (
+            <div className="top-sites" aria-label="Shortcuts and most visited">
+              {shortcuts.map((shortcut) => (
+                <div className="top-site pinned" key={shortcut.url}>
                   <button
-                    key={site.url}
-                    className="top-site"
-                    title={site.url}
+                    className="top-site-hit"
+                    title={shortcut.url}
                     onClick={(e) =>
                       e.ctrlKey
-                        ? run({ type: "open", url: site.url, disposition: "backgroundTab" })
-                        : open(site.url)
+                        ? run({ type: "open", url: shortcut.url, disposition: "backgroundTab" })
+                        : open(shortcut.url)
                     }
-                    onAuxClick={(e) => e.button === 1 && run({ type: "open", url: site.url, disposition: "backgroundTab" })}
+                    onAuxClick={(e) => e.button === 1 && run({ type: "open", url: shortcut.url, disposition: "backgroundTab" })}
                   >
                     <span className="top-site-icon">
-                      <SiteIcon url={site.url} favicon={site.favicon} />
+                      <SiteIcon url={shortcut.url} favicon={null} />
                     </span>
-                    <span className="top-site-name">{site.title || hostOf(site.url)}</span>
+                    <span className="top-site-name">{shortcutLabel(shortcut)}</span>
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    className="top-site-remove"
+                    title={`Unpin ${shortcutLabel(shortcut)}`}
+                    aria-label={`Unpin ${shortcutLabel(shortcut)}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeShortcut(shortcut.url);
+                    }}
+                  >
+                    <Icon name="close" size={11} />
+                  </button>
+                </div>
+              ))}
+
+              {!isPrivate &&
+                (sites ?? [])
+                  .filter((site) => !shortcuts.some((shortcut) => shortcut.url === site.url))
+                  .map((site) => (
+                    <button
+                      key={site.url}
+                      className="top-site"
+                      title={site.url}
+                      onClick={(e) =>
+                        e.ctrlKey
+                          ? run({ type: "open", url: site.url, disposition: "backgroundTab" })
+                          : open(site.url)
+                      }
+                      onAuxClick={(e) => e.button === 1 && run({ type: "open", url: site.url, disposition: "backgroundTab" })}
+                    >
+                      <span className="top-site-icon">
+                        <SiteIcon url={site.url} favicon={site.favicon} />
+                      </span>
+                      <span className="top-site-name">{site.title || hostOf(site.url)}</span>
+                    </button>
+                  ))}
+
+              {shortcuts.length < MAX_SHORTCUTS && (
+                <button
+                  type="button"
+                  className="top-site top-site-add"
+                  title="Pin a site to this page"
+                  onClick={() => {
+                    setShortcutError(null);
+                    setAddingShortcut((open) => !open);
+                  }}
+                >
+                  <span className="top-site-icon">
+                    <Icon name="plus" size={18} />
+                  </span>
+                  <span className="top-site-name">{addingShortcut ? "Cancel" : "Add shortcut"}</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {addingShortcut && !isPrivate && (
+            <form className="shortcut-form card" onSubmit={saveShortcut} aria-label="Pin a shortcut">
+              <div className="shortcut-fields">
+                <label>
+                  <span>Name</span>
+                  <input
+                    value={shortcutName}
+                    placeholder="YouTube"
+                    autoFocus
+                    onChange={(e) => setShortcutName(e.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>Address</span>
+                  <input
+                    value={shortcutUrl}
+                    placeholder="youtube.com"
+                    spellCheck={false}
+                    onChange={(e) => {
+                      setShortcutUrl(e.target.value);
+                      setShortcutError(null);
+                    }}
+                  />
+                </label>
+                <button type="submit" className="shortcut-save">
+                  Pin it
+                </button>
               </div>
-            )
+              {shortcutError && <p className="shortcut-error">{shortcutError}</p>}
+              {!shortcutError && (
+                <p className="shortcut-hint">
+                  Pinned sites stay at the front of this row. You can pin {MAX_SHORTCUTS} of them.
+                </p>
+              )}
+            </form>
           )}
 
           {config && config.widgets.length > 0 && (

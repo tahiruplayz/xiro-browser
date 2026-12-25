@@ -16,6 +16,10 @@ pub const GRID_COLUMNS: u16 = 12;
 pub const MAX_WIDGETS: usize = 24;
 pub const MAX_NOTE_CHARS: usize = 20_000;
 
+/// How many characters a stored `data:` wallpaper may take: 24 MB of video becomes
+/// roughly 32 MB of base64, so the ceiling sits just above that.
+pub const MAX_WALLPAPER_CHARS: usize = 36_000_000;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Wallpaper {
@@ -78,11 +82,22 @@ impl Wallpaper {
                 }
             }
             Wallpaper::Image { path } | Wallpaper::Video { path } => {
-                let ok = path.starts_with("data:") || path.len() > 3;
-                if !ok || path.chars().count() > 4000 {
-                    Err("a wallpaper path must be a file or data URL".into())
-                } else {
+                if path.starts_with("data:") {
+                    // A picture or video chosen from disk is kept in the settings as a
+                    // data URL, so the limit has to be the size of a real video, not the
+                    // size of a path: anything smaller silently refused to save and the
+                    // wallpaper came back as a black page on the next start.
+                    if path.chars().count() > MAX_WALLPAPER_CHARS {
+                        return Err(format!(
+                            "that wallpaper is too big to keep (the limit is about {} MB)",
+                            MAX_WALLPAPER_CHARS / 1_400_000
+                        ));
+                    }
                     Ok(())
+                } else if path.len() > 3 && path.chars().count() <= 4000 {
+                    Ok(())
+                } else {
+                    Err("a wallpaper path must be a file or data URL".into())
                 }
             }
         }
@@ -686,5 +701,22 @@ mod tests {
             assert!(w <= GRID_COLUMNS);
             assert!(!kind.label().is_empty());
         }
+    }
+
+    #[test]
+    fn a_chosen_video_wallpaper_can_be_saved() {
+        // The regression: a video picked in the panel is held in the settings as a
+        // data URL, and a limit meant for file paths refused it, so the wallpaper
+        // vanished on the next start and the page went black.
+        let video = Wallpaper::Video {
+            path: format!("data:video/mp4;base64,{}", "A".repeat(6_000_000)),
+        };
+        video.validate().expect("a six megabyte video is accepted");
+        let too_big = Wallpaper::Video {
+            path: format!("data:video/mp4;base64,{}", "A".repeat(MAX_WALLPAPER_CHARS + 4)),
+        };
+        assert!(too_big.validate().is_err(), "something larger is refused, with a reason");
+        assert!(Wallpaper::Image { path: "C:\\wallpapers\\one.jpg".into() }.validate().is_ok());
+        assert!(Wallpaper::Image { path: "x".repeat(5000) }.validate().is_err());
     }
 }

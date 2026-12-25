@@ -341,6 +341,8 @@ export interface Settings {
   customSearchUrl: string;
   xiroSearchUrl: string;
   xiroSearchAutostart: boolean;
+  /** Pinned New Tab shortcuts, in the order the user added them. */
+  shortcuts: Shortcut[];
   verticalTabs: boolean;
   toolbarButtons: ToolbarButtonName[];
   newTab: NewTabConfig;
@@ -462,6 +464,12 @@ export interface Suggestion {
   url: string;
   score: number;
   tab?: TabId;
+}
+
+/** A site the user pinned to the New Tab page. */
+export interface Shortcut {
+  name: string;
+  url: string;
 }
 
 export interface TopSite {

@@ -97,10 +97,24 @@ $index = Find-Beside $InstallDir "xiro-search-index.db"
 
 Check "xiro-browser.exe" ($null -ne $browserExe) $(if ($browserExe) { "{0:N0} bytes at {1}" -f (Get-Item $browserExe).Length, $browserExe } else { "missing in $InstallDir" })
 Check "xiro-search.exe" ($null -ne $searchExe) $(if ($searchExe) { "{0:N0} bytes at {1}" -f (Get-Item $searchExe).Length, $searchExe } else { "missing beside the browser, in resources/ or in bin/ — search cannot start" })
+# An index that ships but holds no pages is the reason "search returns nothing"
+# looked like a bug: check the page count, not just the file.
+$documents = -1
 if ($index) {
     Inform "search index" ("{0:N1} MB at {1}" -f ((Get-Item $index).Length / 1MB), $index)
+    if ($searchExe) {
+        $indexStats = & $searchExe stats --db $index 2>&1
+        foreach ($line in $indexStats) {
+            if ($line -match '^documents\s+(\d+)') { $documents = [int]$Matches[1] }
+        }
+        if ($documents -ge 0) {
+            Check "search index is not empty" ($documents -gt 0) ("{0} pages indexed" -f $documents)
+        } else {
+            Inform "search index" "could not read the page count from xiro-search stats"
+        }
+    }
 } else {
-    Inform "search index" "not shipped; the service starts with an empty index that can be crawled"
+    Check "search index ships with the browser" $false "no xiro-search-index.db beside the browser, in resources/ or in bin/ — every query would answer 'no results'"
 }
 
 # A build that was never staged (no installer step) still has the files here.
@@ -139,6 +153,13 @@ if ($SearchSmoke) {
         $port = $listener.LocalEndpoint.Port
         $listener.Stop()
         $smokeDb = Join-Path ([System.IO.Path]::GetTempPath()) ("xiro-smoke-{0}.db" -f $port)
+        # Smoke-test the index that actually ships, on a copy so the shipped file is
+        # never opened for writing: an empty throwaway database proved only that the
+        # service starts, never that search answers anything.
+        if ($index) {
+            Copy-Item $index $smokeDb -Force
+            Say "  (serving a copy of the shipped index: $index)"
+        }
         $started = Get-Date
         $startArgs = @{
             FilePath     = $searchExe
@@ -160,6 +181,16 @@ if ($SearchSmoke) {
             $elapsed = [math]::Round(((Get-Date) - $started).TotalSeconds, 1)
             if ($stats) {
                 Check "search engine answers /api/stats" $true ("port {0}, {1}s, {2} documents, {3} hosts" -f $port, $elapsed, $stats.documents, $stats.hosts)
+                # A real query against the shipped index: the point of the whole engine.
+                if ($index -and $stats.documents -gt 0) {
+                    $query = "browser"
+                    $answer = $null
+                    try {
+                        $answer = Invoke-RestMethod -Uri ("http://127.0.0.1:{0}/api/search?q={1}" -f $port, $query) -TimeoutSec 10 -ErrorAction Stop
+                    } catch { }
+                    $hits = if ($answer -and $answer.results) { @($answer.results).Count } else { 0 }
+                    Check "the shipped index answers a query" ($hits -gt 0) ("'{0}' returned {1} result(s)" -f $query, $hits)
+                }
             } else {
                 Check "search engine answers /api/stats" $false ("no answer on port {0}; exited: {1}" -f $port, $process.HasExited)
             }

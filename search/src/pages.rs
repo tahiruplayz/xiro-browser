@@ -325,12 +325,23 @@ pub fn results_page(response: &SearchResponse, kind: &str) -> String {
     let mut items = String::new();
 
     if response.results.is_empty() {
+        // An empty answer is honest, but it must not be a dead end: the same query is
+        // offered to public engines the user can pick, clearly marked as leaving XIRO.
+        let elsewhere = format!(
+            "<p class=\"small\">Or run the same search on \
+<a href=\"https://duckduckgo.com/?q={q}\">DuckDuckGo</a>, \
+<a href=\"https://www.google.com/search?q={q}\">Google</a>, \
+<a href=\"https://search.brave.com/search?q={q}\">Brave</a> or \
+<a href=\"https://www.bing.com/search?q={q}\">Bing</a> — this leaves the XIRO index.</p>",
+            q = urlencode(q)
+        );
         items.push_str(&format!(
             "<div class=\"empty\"><p>No page in the XIRO index matches <b>{}</b>.</p>\
 <p class=\"small\">The index currently holds {} pages. XIRO never pads a page with results from \
-another search engine — add the site to a crawl instead.</p></div>",
+another search engine — add the site to a crawl instead.</p>{}</div>",
             escape(q),
-            number(response.total.max(0))
+            number(response.total.max(0)),
+            elsewhere
         ));
     } else if kind == "images" || kind == "videos" {
         items.push_str("<div class=\"cards\">");

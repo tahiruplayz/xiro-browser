@@ -11,6 +11,8 @@
 #   -SkipSearch           reuse an existing src-tauri/bin/xiro-search.exe
 #   -NoInstaller          build the executable only, skip the NSIS installer
 #   -Index <path>         index database to ship (default: search/data/search.db)
+#   -NoCrawl              never crawl; ship only an index that already exists
+#   -CrawlPages <n>       page budget for the starter crawl (default: 400)
 #   -LogDirectory <path>  where the build logs go (default: build-logs)
 #
 # Everything it does is written to <LogDirectory>/build-windows.log, so a failed
@@ -21,6 +23,8 @@ param(
     [switch]$SkipSearch,
     [switch]$NoInstaller,
     [string]$Index = "search/data/search.db",
+    [switch]$NoCrawl,
+    [int]$CrawlPages = 400,
     [string]$LogDirectory = "build-logs"
 )
 
@@ -162,28 +166,94 @@ if ($SkipSearch) {
 # starts empty, so an empty-but-valid database is generated rather than failing.
 
 $stagedIndex = Join-Path $stage "xiro-search-index.db"
-if ($Index -and (Test-Path $Index)) {
-    Note "Packing the search index"
+$packed = $false
+
+function Get-PackedIndex([string]$source, [string]$destination) {
     # An interrupted crawl leaves its newest pages in `<index>-wal`. Folding the log
     # into the file first means the installed browser ships everything that was
-    # crawled; it is done on a copy so the developer's index is left alone.
+    # crawled; it is done on a copy so the source index is left alone.
     $work = Join-Path ([System.IO.Path]::GetTempPath()) ("xiro-index-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force -Path $work | Out-Null
     try {
         $workingIndex = Join-Path $work "index.db"
-        Copy-Item $Index $workingIndex -Force
+        Copy-Item $source $workingIndex -Force
         foreach ($suffix in @("-wal", "-shm")) {
-            if (Test-Path "$Index$suffix") { Copy-Item "$Index$suffix" "$workingIndex$suffix" -Force }
+            if (Test-Path "$source$suffix") { Copy-Item "$source$suffix" "$workingIndex$suffix" -Force }
         }
         Native "folding the index" $stagedSearch @("compact", "--db", $workingIndex)
-        Copy-Item $workingIndex $stagedIndex -Force
-        Write-Host "Packed $Index ($(Format-Bytes (Get-Item $stagedIndex).Length)) as $stagedIndex"
+        $report = & $stagedSearch stats --db $workingIndex 2>&1
+        $pages = 0
+        foreach ($line in $report) {
+            if ($line -match '^documents\s+(\d+)') { $pages = [int]$Matches[1] }
+        }
+        if ($pages -le 0) { return 0 }
+        Copy-Item $workingIndex $destination -Force
+        return $pages
     } finally {
         Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
     }
-} else {
+}
+
+if ($Index -and (Test-Path $Index)) {
+    Note "Packing the search index"
+    $pages = Get-PackedIndex $Index $stagedIndex
+    if ($pages -gt 0) {
+        $packed = $true
+        Write-Host "Packed $Index ($(Format-Bytes (Get-Item $stagedIndex).Length)) with $pages pages as $stagedIndex"
+    } else {
+        Write-Warning "'$Index' holds no pages; crawling instead."
+    }
+}
+
+# ------------------------------------------------------------------- the crawl
+#
+# A browser whose index holds nothing answers every query with "no results",
+# which reads as broken search. Unless an index was packed above, crawl the seed
+# lists here so the installer ships real pages. A crawl that cannot reach the
+# network is a warning, never a build failure.
+
+if (-not $packed -and -not $NoCrawl) {
+    Note "Crawling a starter index ($CrawlPages pages)"
+    $work = Join-Path ([System.IO.Path]::GetTempPath()) ("xiro-crawl-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    try {
+        $seedFile = Join-Path $work "seeds.txt"
+        $seedLines = [System.Collections.Generic.List[string]]::new()
+        foreach ($list in @("search/seeds.txt", "search/seeds2.txt")) {
+            if (Test-Path $list) {
+                foreach ($line in Get-Content $list) {
+                    if ($line.Trim() -and -not $line.Trim().StartsWith("#")) { $seedLines.Add($line.Trim()) }
+                }
+            }
+        }
+        $seedLines | Sort-Object -Unique | Set-Content -Path $seedFile -Encoding utf8
+        Write-Host "  $($seedLines.Count) seed(s) from search/seeds.txt and search/seeds2.txt"
+        $crawlLog = Join-Path $stepDir ("{0:00}-{1}.log" -f ($script:stepCount + 1), "crawling-the-starter-index")
+        $crawlDb = Join-Path $work "index.db"
+        Write-Host "> xiro-search crawl --db $crawlDb --seeds $seedFile --max-pages $CrawlPages" -ForegroundColor DarkGray
+        & $stagedSearch crawl --db $crawlDb --seeds $seedFile --max-pages "$CrawlPages" --per-host 20 --delay-ms 250 --depth 2 --concurrency 8 2>&1 |
+            Tee-Object -FilePath $crawlLog | Out-Host
+        $crawlCode = $LASTEXITCODE
+        if ($crawlCode -ne 0) {
+            Write-Warning "the crawl exited with $crawlCode; see $crawlLog"
+        }
+        if (Test-Path $crawlDb) {
+            $pages = Get-PackedIndex $crawlDb $stagedIndex
+            if ($pages -gt 0) {
+                $packed = $true
+                Write-Host "Crawled and packed $pages pages ($(Format-Bytes (Get-Item $stagedIndex).Length)) as $stagedIndex"
+            }
+        }
+    } catch {
+        Write-Warning "the starter crawl failed ($_); falling back to an empty index"
+    } finally {
+        Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+if (-not $packed) {
     Note "Creating an empty search index"
-    Write-Warning "No index at '$Index'; shipping an empty one. Crawl first to ship real results."
+    Write-Warning "No pages were crawled; shipping an empty index. Search will answer 'no results' until one is crawled."
     Native "the empty index" $stagedSearch @("stats", "--db", $stagedIndex)
     if (-not (Test-Path $stagedIndex)) { throw "the search engine did not create $stagedIndex." }
     Write-Host "Created $stagedIndex ($(Format-Bytes (Get-Item $stagedIndex).Length))"

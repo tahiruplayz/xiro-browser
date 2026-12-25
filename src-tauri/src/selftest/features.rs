@@ -602,6 +602,55 @@ pub(super) fn https_only(h: &Harness, c: &mut Case, ctx: &mut Ctx) -> CaseResult
     Ok(())
 }
 
+/// A video wallpaper is a `<video>` element playing a `data:` URL on the New Tab
+/// page. The app's content policy decides whether that is allowed, and when it is
+/// not, the failure is silent: the wallpaper simply stays black. So ask the page
+/// whether the policy objected, using the browser's own violation event.
+pub(super) fn video_wallpaper(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult {
+    let tab = h.open_and_load(h.url("/page?name=newtab_video"))?;
+    let armed = h.chrome(
+        MAIN,
+        "(() => { window.__ntViolations = []; window.__ntOnViolation = \
+         (e) => window.__ntViolations.push(e.violatedDirective + ' ' + e.blockedURI); \
+         document.addEventListener('securitypolicyviolation', window.__ntOnViolation); \
+         const v = document.createElement('video'); v.className = 'nt-video'; v.muted = true; \
+         v.loop = true; v.src = 'data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAG1wNDI='; \
+         document.body.appendChild(v); v.load(); window.__ntVideo = v; return (v.tagName || '') + ':' + v.muted; })()",
+    );
+    c.check("a muted data: video is accepted by the page", armed.is_ok(), outcome(&armed, "accepted"));
+    sleep_ms(400);
+    let violations = h.chrome(MAIN, "JSON.stringify(window.__ntViolations || [])").map(|v| v.as_str().unwrap_or("[]").to_string());
+    let text = violations.clone().unwrap_or_default();
+    c.check(
+        "the content policy lets a video wallpaper play (media-src)",
+        violations.as_deref() == Some("[]"),
+        if text.is_empty() { "no violations reported".to_string() } else { text },
+    );
+    let cleaned = h.chrome(
+        MAIN,
+        "(() => { if (window.__ntVideo) window.__ntVideo.remove(); \
+         document.removeEventListener('securitypolicyviolation', window.__ntOnViolation); \
+         return (window.__ntViolations || []).length; })()",
+    );
+    c.check("the check cleans up after itself", cleaned.is_ok(), outcome(&cleaned, "cleaned"));
+
+    // Videos chosen from disk are stored as data URLs in the settings, so make sure
+    // a wallpaper the user picked is still there after a reload of the page.
+    let saved = update_settings(h, json!({ "newTab": { "wallpaper": { "kind": "video", "path": "data:video/mp4;base64,AAAAHGZ0eXBtcDQyAAAAAG1wNDI=" } } }));
+    if saved.is_ok() {
+        let stored = h.query(MAIN, json!({ "type": "settings" }))?;
+        c.equals(
+            "a chosen video wallpaper survives being saved",
+            stored["settings"]["newTab"]["wallpaper"]["kind"].clone(),
+            json!("video"),
+        );
+    } else {
+        c.check("a chosen video wallpaper survives being saved", false, outcome(&saved, "saved"));
+    }
+    h.close(tab)?;
+    Ok(())
+}
+
 pub(super) fn settings(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult {
     let tab = h.open_and_load(h.url("/page?name=settings"))?;
     let top = || -> Result<i32, String> {
@@ -628,6 +677,34 @@ pub(super) fn settings(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult 
     update_settings(h, json!({ "colorScheme": "system" }))?;
     let system = h.wait_chrome(MAIN, "system colours", "!document.documentElement.dataset.theme");
     c.check("system mode follows Windows", system.is_ok(), outcome(&system, "system"));
+
+    // Pinned New Tab shortcuts: what a person types is turned into a real address,
+    // blanks are filled from the host, junk is dropped, and the order is kept so a
+    // pinned site stays in front of the suggested ones.
+    let pinned = json!([
+        { "name": "YouTube", "url": "youtube.com" },
+        { "name": "", "url": "https://example.com/watch" },
+        { "name": "Nonsense", "url": "no spaces allowed" },
+        { "name": "Again", "url": "https://youtube.com" }
+    ]);
+    let saved = update_settings(h, json!({ "shortcuts": pinned }));
+    c.check("pinned shortcuts are accepted", saved.is_ok(), outcome(&saved, "accepted"));
+    let stored = h.query(MAIN, json!({ "type": "settings" }))?;
+    let shortcuts = stored["settings"]["shortcuts"].as_array().cloned().unwrap_or_default();
+    c.equals("a bare host becomes an https address", shortcuts.first().cloned().unwrap_or_default()["url"].clone(), json!("https://youtube.com"));
+    c.equals("the name given is kept", shortcuts.first().cloned().unwrap_or_default()["name"].clone(), json!("YouTube"));
+    c.equals("a blank name is filled from the host", shortcuts.get(1).cloned().unwrap_or_default()["name"].clone(), json!("example.com"));
+    c.equals("addresses that are not addresses are dropped, and so are repeats", shortcuts.len(), 2);
+    let overflow = json!((0..20).map(|i| json!({ "name": format!("S{i}"), "url": format!("site{i}.example") })).collect::<Vec<_>>());
+    update_settings(h, json!({ "shortcuts": overflow }))?;
+    let capped = h.query(MAIN, json!({ "type": "settings" }))?["settings"]["shortcuts"].as_array().map(|a| a.len()).unwrap_or(0);
+    c.equals("no more than twelve are kept", capped, 12);
+    update_settings(h, json!({ "shortcuts": [] }))?;
+    c.equals(
+        "the row can be emptied again",
+        h.query(MAIN, json!({ "type": "settings" }))?["settings"]["shortcuts"].as_array().map(|a| a.len()).unwrap_or(99),
+        0,
+    );
 
     update_settings(h, json!({ "searchEngine": "duckDuckGo" }))?;
     let first = list(h, json!({ "type": "suggest", "input": "two words" }))?.first().cloned().unwrap_or_default();

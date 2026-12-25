@@ -69,7 +69,10 @@ export function Customise({ config, onChange, onAddWidget, onClose }: Props) {
   const pickFile = async (file: File | undefined, kind: "image" | "video") => {
     if (!file) return;
     try {
-      const path = await readFileAsDataUrl(file, kind === "video" ? 48 * 1024 * 1024 : 16 * 1024 * 1024);
+      // The settings keep the file inline as a data URL, and the engine refuses one
+      // bigger than this, so check here first and say so plainly.
+      const limit = kind === "video" ? 24 * 1024 * 1024 : 12 * 1024 * 1024;
+      const path = await readFileAsDataUrl(file, limit);
       setWallpaper(kind === "image" ? { kind: "image", path } : { kind: "video", path });
       setNotice(`${file.name} is now your wallpaper.`);
     } catch (error) {

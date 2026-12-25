@@ -104,6 +104,25 @@ jobs:
           npm run typecheck
           if ($LASTEXITCODE -ne 0) { throw "the interface does not type-check" }
 
+      # Two failures shipped together in 0.1.0 because nothing checked them: the
+      # content policy had no media-src (so a video wallpaper could never play) and
+      # the installer carried an empty index (so every search answered "no results").
+      - name: Check the content policy and the search index
+        shell: pwsh
+        run: |
+          $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $csp = [string]$conf.app.security.csp
+          if (-not $csp) { throw "tauri.conf.json has no CSP" }
+          foreach ($directive in @("default-src", "img-src", "media-src")) {
+            if ($csp -notmatch ("(^|;\s*)" + $directive)) { throw "the CSP has no ${directive}: that content is blocked (video wallpapers need media-src)" }
+          }
+          if ($csp -notmatch "media-src[^;]*data:") { throw "media-src must allow data: URLs or a chosen video wallpaper cannot play" }
+          Write-Host "CSP ok: $csp"
+          if (-not (Test-Path search/seeds.txt)) { throw "search/seeds.txt is missing; the build would ship an empty index" }
+          $seeds = @(Get-Content search/seeds.txt, search/seeds2.txt | Where-Object { $_.Trim() -and -not $_.Trim().StartsWith("#") })
+          if ($seeds.Count -lt 20) { throw "only $($seeds.Count) seed pages; too few to fill an index" }
+          Write-Host "Search seeds: $($seeds.Count)"
+
       - name: Build the browser, the search engine and the installer
         shell: pwsh
         run: |

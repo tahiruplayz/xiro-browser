@@ -271,16 +271,45 @@
 }
 
 .nt-widget.draggable {
-  cursor: grab;
   outline: 1px dashed rgba(255, 255, 255, 0.14);
   outline-offset: -3px;
+}
+
+/* The header is the handle, so the body stays clickable while editing. */
+.nt-widget.draggable .nt-widget-head {
+  cursor: grab;
+}
+
+.nt-widget.draggable .nt-widget-head:active {
+  cursor: grabbing;
+}
+
+.nt-grip {
+  display: grid;
+  place-items: center;
+  opacity: 0.55;
+  margin-right: 1px;
 }
 
 .nt-widget.dragging {
   cursor: grabbing;
   border-color: var(--nt-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nt-accent) 40%, transparent), 0 18px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--nt-accent) 40%, transparent), 0 18px 40px rgba(0, 0, 0, 0.45);
   z-index: 5;
+  /* No transition while the pointer moves: the widget tracks it exactly. */
+  transition: none;
+  will-change: transform;
+}
+
+/* A snap that lands somewhere new eases into place. */
+.nt-board:not(.dragging-board) .nt-widget {
+  transition: grid-column 0ms, grid-row 0ms;
+}
+
+.nt-board.editing .nt-widget.dragging,
+.nt-board.editing .nt-widget.dragging * {
+  touch-action: none;
+  user-select: none;
 }
 
 .nt-widget-head {
@@ -1170,4 +1199,148 @@
   .nt-quick-form {
     grid-template-columns: 1fr;
   }
+}
+
+/* ------------------------------------------------------- pinned shortcuts */
+/* A pinned shortcut is a wrapper (so it can carry an unpin button) around the
+   same button shape the history tiles use. It always sits before them. */
+
+.nt-root .top-site.pinned {
+  position: relative;
+  padding: 0;
+  background: rgba(16, 16, 20, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(14px);
+}
+
+.nt-root .top-site-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nt-root .top-site-hit:focus-visible {
+  outline: 2px solid var(--nt-accent);
+  outline-offset: 2px;
+}
+
+.nt-root .top-site-remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: rgba(10, 10, 14, 0.85);
+  color: #ececf0;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
+.nt-root .top-site.pinned:hover .top-site-remove,
+.nt-root .top-site-remove:focus-visible {
+  opacity: 1;
+}
+
+.nt-root .top-site-remove:hover {
+  background: var(--nt-accent);
+  border-color: transparent;
+}
+
+.nt-root .top-site.top-site-add {
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(16, 16, 20, 0.28);
+  color: #cfcfd6;
+}
+
+.nt-root .top-site.top-site-add:hover {
+  border-color: color-mix(in srgb, var(--nt-accent) 55%, transparent);
+  color: #fff;
+}
+
+/* The little form that pins a site: name, address, one button. */
+.nt-root .shortcut-form {
+  width: min(540px, 100%);
+  padding: 14px 16px;
+  text-align: left;
+  color: #ececf0;
+  background: rgba(14, 14, 18, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+}
+
+.nt-root .shortcut-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.nt-root .shortcut-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9a9aa4;
+}
+
+.nt-root .shortcut-fields input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.nt-root .shortcut-fields input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--nt-accent) 60%, transparent);
+}
+
+.nt-root .shortcut-save {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--nt-accent);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nt-root .shortcut-hint,
+.nt-root .shortcut-error {
+  margin: 9px 0 0;
+  font-size: 12px;
+}
+
+.nt-root .shortcut-hint {
+  color: #8f8f99;
+}
+
+.nt-root .shortcut-error {
+  color: #ff8b7a;
 }
