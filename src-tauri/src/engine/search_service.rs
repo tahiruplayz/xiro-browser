@@ -28,6 +28,8 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 const HEALTH_TIMEOUT: Duration = Duration::from_millis(400);
+/// A question put to the local index must never hold up a navigation.
+const PROBE_TIMEOUT: Duration = Duration::from_millis(250);
 const STARTUP_GRACE: Duration = Duration::from_secs(12);
 const MAX_RESTARTS: usize = 3;
 const RESTART_WINDOW: Duration = Duration::from_secs(60);
@@ -186,6 +188,80 @@ pub fn health(port: u16) -> bool {
         }
         _ => false,
     }
+}
+
+/// How many pages the local index says it has for `query`.
+///
+/// `None` means the question could not be put — no service, a timeout, an answer
+/// nobody can read — and the caller must behave as it did before. `Some(0)` is a
+/// real answer: the index has nothing, so the search would be an empty page.
+pub fn match_count(base: &str, query: &str) -> Option<u64> {
+    let (host, port) = split_local(base)?;
+    let address = SocketAddr::from((host, port));
+    let mut stream = TcpStream::connect_timeout(&address, PROBE_TIMEOUT).ok()?;
+    let _ = stream.set_read_timeout(Some(PROBE_TIMEOUT));
+    let _ = stream.set_write_timeout(Some(PROBE_TIMEOUT));
+    let path = format!("/api/search?q={}&per_page=1", encode_component(query));
+    let request = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+    stream.write_all(request.as_bytes()).ok()?;
+    let mut body = Vec::new();
+    // The JSON is small (`per_page=1`); read until the socket closes or the
+    // timeout runs out, whichever comes first.
+    let mut buffer = [0u8; 4096];
+    loop {
+        match stream.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(count) => {
+                body.extend_from_slice(&buffer[..count]);
+                if body.len() > 256 * 1024 {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    let text = String::from_utf8_lossy(&body);
+    if !(text.starts_with("HTTP/1.1 200") || text.starts_with("HTTP/1.0 200")) {
+        return None;
+    }
+    total_of(&text)
+}
+
+/// The `"total"` field of a search response, without pulling in a JSON parser.
+fn total_of(text: &str) -> Option<u64> {
+    let start = text.find("\"total\"")?;
+    let rest = &text[start + 7..];
+    let colon = rest.find(':')?;
+    let digits: String = rest[colon + 1..]
+        .trim_start()
+        .chars()
+        .take_while(|c: &char| c.is_ascii_digit())
+        .collect();
+    digits.parse().ok()
+}
+
+/// `http://127.0.0.1:8720` → (`127.0.0.1`, 8720). Anything else is refused.
+fn split_local(base: &str) -> Option<([u8; 4], u16)> {
+    let rest = base.trim().trim_end_matches('/');
+    let rest = rest.strip_prefix("http://")?;
+    let (host, port) = rest.split_once(':')?;
+    let port: u16 = port.split('/').next()?.parse().ok()?;
+    match host {
+        "127.0.0.1" | "localhost" => Some(([127, 0, 0, 1], port)),
+        _ => None,
+    }
+}
+
+/// Percent-encodes a query the way a browser would (spaces become `%20`).
+fn encode_component(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
 }
 
 /// The database is kept in the writable data folder; a copy shipped next to the

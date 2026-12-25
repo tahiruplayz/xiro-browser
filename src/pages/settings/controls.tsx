@@ -83,12 +83,14 @@ export function Select<T extends string>({
   value,
   options,
   onChange,
+  disabled,
 }: {
   label: string;
   detail?: ReactNode;
   value: T;
   options: [T, string][];
   onChange: (value: T) => void;
+  disabled?: boolean;
 }) {
   return (
     <label className="setting">
@@ -96,7 +98,12 @@ export function Select<T extends string>({
         <span>{label}</span>
         {detail && <small>{detail}</small>}
       </div>
-      <select className="text-input" value={value} onChange={(e) => onChange(e.target.value as T)}>
+      <select
+        className="text-input"
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value as T)}
+      >
         {options.map(([v, text]) => (
           <option key={v} value={v}>
             {text}

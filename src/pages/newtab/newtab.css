@@ -2,10 +2,15 @@
    Dark chrome is fixed here on purpose — a wallpaper is a picture, and the page
    has to stay readable on top of any of them. */
 
+/* The page is its own stage: every layer below is positioned against it, not
+   against the window. That is what keeps a wallpaper, its blur and the Customise
+   panel inside the page area instead of filtering the toolbar and the tab strip. */
 .nt-root {
   position: relative;
-  min-height: 100vh;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
+  isolation: isolate;
   color: #f4f4f6;
   --nt-accent: #ff3b52;
   --nt-gap: 12px;
@@ -13,7 +18,7 @@
 }
 
 .nt-wallpaper {
-  position: fixed;
+  position: absolute;
   inset: -24px;
   background-color: #08080a;
   z-index: 0;
@@ -36,7 +41,7 @@
 }
 
 .nt-scrim {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 1;
   background: radial-gradient(120% 90% at 50% 0%, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.72));
@@ -46,7 +51,7 @@
 /* Blur and brightness apply to a copy-free overlay so the photo itself never
    leaves the compositor thread. */
 .nt-wash {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 2;
   background: rgba(8, 8, 10, 0.06);
@@ -56,7 +61,7 @@
 .nt-scroll {
   position: relative;
   z-index: 3;
-  min-height: 100vh;
+  height: 100%;
   overflow-y: auto;
   padding: 48px 32px 96px;
 }
@@ -830,7 +835,7 @@
 /* ------------------------------------------------------ customise panel */
 
 .nt-customise {
-  position: fixed;
+  position: absolute;
   right: 18px;
   bottom: 18px;
   z-index: 8;
@@ -856,7 +861,7 @@
 }
 
 .nt-panel {
-  position: fixed;
+  position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
@@ -993,6 +998,27 @@
   flex-direction: column;
   align-items: stretch;
   gap: 5px;
+}
+
+.nt-field select {
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f4f4f6;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease-out, ease), background 160ms var(--ease-out, ease);
+}
+
+.nt-field select:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.nt-field select:focus-visible {
+  outline: 2px solid var(--nt-accent);
+  outline-offset: 1px;
 }
 
 .nt-field input[type="color"] {
@@ -1343,4 +1369,46 @@
 
 .nt-root .shortcut-error {
   color: #ff8b7a;
+}
+
+/* --------------------------------------------------- free widget placement */
+/* A layer the size of the page, transparent to the pointer except on the
+   widgets themselves, so a widget can sit anywhere on the wallpaper without
+   stealing clicks from the clock, the search box or the shortcuts. */
+
+.nt-freelayer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.nt-board.free {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+.nt-board.free .nt-widget.floating {
+  position: absolute;
+  pointer-events: auto;
+  margin: 0;
+  /* Position comes from the pointer, never from an animation. */
+  transition: none;
+}
+
+.nt-board.free .nt-widget.floating:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.nt-board.free .nt-widget-head {
+  cursor: grab;
+}
+
+.nt-board.free .nt-widget-head:active {
+  cursor: grabbing;
 }

@@ -309,6 +309,54 @@ impl WidgetKind {
     }
 }
 
+/// How the widget board arranges its widgets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum WidgetLayout {
+    /// Snapped to a twelve-column grid, the way a dashboard behaves.
+    Grid,
+    /// Anywhere on the page, in pixels: what the user asked for when they dragged
+    /// a widget over the picture and expected it to stay there.
+    #[default]
+    Free,
+}
+
+/// A widget's free position on the page, in pixels. Only used once the user has
+/// dragged it; until then the grid coordinates are what the page draws.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+/// The smallest a freely placed widget may be, and the largest the page allows.
+const PLACE_MIN_W: f32 = 140.0;
+const PLACE_MIN_H: f32 = 90.0;
+const PLACE_MAX_W: f32 = 2400.0;
+const PLACE_MAX_H: f32 = 1600.0;
+const PLACE_MAX: f32 = 20_000.0;
+
+impl Place {
+    /// Rounds to whole pixels and refuses nonsense, so a stored layout always
+    /// draws where it was left.
+    fn clamp(&mut self) {
+        let fix = |value: f32, low: f32, high: f32| {
+            if value.is_finite() {
+                value.round().clamp(low, high)
+            } else {
+                low
+            }
+        };
+        self.x = fix(self.x, 0.0, PLACE_MAX);
+        self.y = fix(self.y, 0.0, PLACE_MAX);
+        self.w = fix(self.w, PLACE_MIN_W, PLACE_MAX_W);
+        self.h = fix(self.h, PLACE_MIN_H, PLACE_MAX_H);
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Widget {
@@ -320,6 +368,8 @@ pub struct Widget {
     pub y: u16,
     pub w: u16,
     pub h: u16,
+    /// Where the user dropped it, in pixels. `None` means it still follows the grid.
+    pub place: Option<Place>,
     /// Free-form per-widget options: time zone, city, note text, to-do items…
     pub options: BTreeMap<String, String>,
 }
@@ -334,6 +384,7 @@ impl Default for Widget {
             y: 0,
             w,
             h,
+            place: None,
             options: BTreeMap::new(),
         }
     }
@@ -349,8 +400,18 @@ impl Widget {
             y,
             w,
             h,
+            place: None,
             options: BTreeMap::new(),
         }
+    }
+
+    /// A widget that starts life on the page itself, below whatever is already
+    /// there, so adding one never drops it on top of another.
+    pub fn placed(id: u32, kind: WidgetKind, x: f32, y: f32, w: f32, h: f32) -> Self {
+        let mut widget = Widget::new(id, kind, 0, 0);
+        widget.place = Some(Place { x, y, w, h });
+        widget.clamp();
+        widget
     }
 
     fn clamp(&mut self) {
@@ -359,6 +420,14 @@ impl Widget {
         self.h = self.h.clamp(min_h, 12);
         self.x = self.x.min(GRID_COLUMNS - self.w.min(GRID_COLUMNS));
         self.y = self.y.min(48);
+        if let Some(place) = self.place.as_mut() {
+            place.clamp();
+            // A widget dragged off the page would be unreachable; keep its
+            // top-left inside the area the page can scroll to.
+            if place.x > PLACE_MAX || place.y > PLACE_MAX {
+                self.place = None;
+            }
+        }
         // Keys are short in practice; long values (notes, to-do lists) are capped.
         self.options.retain(|key, _| key.chars().count() <= 64);
         for value in self.options.values_mut() {
@@ -395,6 +464,8 @@ pub struct NewTabConfig {
     pub font_scale: f32,
     pub accent: String,
     pub greeting: String,
+    /// Grid or free placement for the widgets.
+    pub widget_layout: WidgetLayout,
     pub widgets: Vec<Widget>,
     next_id: u32,
 }
@@ -419,6 +490,7 @@ impl Default for NewTabConfig {
             font_scale: 1.0,
             accent: "#ff3b52".into(),
             greeting: String::new(),
+            widget_layout: WidgetLayout::Free,
             widgets: vec![
                 Widget::new(1, WidgetKind::Clock, 1, 0),
                 Widget::new(2, WidgetKind::Date, 1, 2),
@@ -718,5 +790,47 @@ mod tests {
         assert!(too_big.validate().is_err(), "something larger is refused, with a reason");
         assert!(Wallpaper::Image { path: "C:\\wallpapers\\one.jpg".into() }.validate().is_ok());
         assert!(Wallpaper::Image { path: "x".repeat(5000) }.validate().is_err());
+    }
+
+    #[test]
+    fn widgets_can_be_placed_anywhere_on_the_page() {
+        let mut config = NewTabConfig::default();
+        assert_eq!(config.widget_layout, WidgetLayout::Free, "free placement is the default");
+
+        let mut widget = Widget::placed(9, WidgetKind::Weather, 120.4, 88.7, 320.2, 180.9);
+        let place = widget.place.expect("a placed widget keeps its position");
+        assert_eq!((place.x, place.y), (120.0, 89.0), "positions are whole pixels");
+        assert_eq!((place.w, place.h), (320.0, 181.0));
+
+        // A drop at the far corner is kept, even outside a twelve-column grid.
+        widget.place = Some(Place { x: 1500.0, y: 900.0, w: 300.0, h: 200.0 });
+        config.widgets.push(widget);
+        config.validate().unwrap();
+        let kept = config.widgets.last().and_then(|w| w.place).expect("kept");
+        assert_eq!((kept.x, kept.y), (1500.0, 900.0));
+
+        // Nonsense is pulled back into something drawable rather than refused.
+        let broken = Widget::placed(10, WidgetKind::Clock, -40.0, f32::NAN, 4.0, 4.0);
+        let fixed = broken.place.expect("still placed");
+        assert_eq!((fixed.x, fixed.y), (0.0, 0.0));
+        assert!(fixed.w >= 140.0 && fixed.h >= 90.0, "{fixed:?}");
+
+        // And it survives the wire, which is what the page reads.
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(json["widgetLayout"], serde_json::json!("free"));
+        let placed_json = json["widgets"].as_array().unwrap().last().unwrap();
+        assert_eq!(placed_json["place"]["x"], serde_json::json!(1500.0));
+        assert_eq!(json["widgets"][0]["place"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn a_widget_without_a_place_stays_on_the_grid() {
+        let widget = Widget::new(3, WidgetKind::Notes, 2, 1);
+        assert!(widget.place.is_none());
+        let json = serde_json::to_value(&widget).unwrap();
+        assert_eq!(json["place"], serde_json::Value::Null);
+        // Older layouts have no place field at all and still load.
+        let old: Widget = serde_json::from_str(r#"{"id":1,"kind":"clock","x":0,"y":0,"w":4,"h":2}"#).unwrap();
+        assert!(old.place.is_none());
     }
 }

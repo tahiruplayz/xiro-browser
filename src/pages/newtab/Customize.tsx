@@ -49,6 +49,7 @@ function placed(kinds: WidgetKind[]): Widget[] {
       y: next[column],
       w: Math.min(meta.w, 6),
       h: meta.h,
+      place: null,
       options: {},
     };
     next[column] += meta.h;
@@ -328,8 +329,23 @@ export function Customise({ config, onChange, onAddWidget, onClose }: Props) {
 
         {tab === "widgets" && (
           <>
+            <h3>Placement</h3>
+            <div className="nt-row">
+              <label className="nt-field">
+                <span>Widgets sit</span>
+                <select
+                  value={config.widgetLayout}
+                  onChange={(e) => patch({ widgetLayout: e.target.value as NewTabConfig["widgetLayout"] })}
+                >
+                  <option value="free">Anywhere on the page</option>
+                  <option value="grid">Snapped to a grid</option>
+                </select>
+              </label>
+            </div>
             <p className="nt-hint">
-              Add a widget, then drag it anywhere on the board. Pull the bottom-right corner to resize.
+              {config.widgetLayout === "free"
+                ? "Drag a widget by its title bar to put it anywhere on the page — the position is kept. Pull the bottom-right corner to resize."
+                : "Widgets snap to a twelve-column grid while you are editing. Pull the bottom-right corner to resize."}
             </p>
             <div className="nt-widget-list">
               {WIDGET_ORDER.map((kind) => (

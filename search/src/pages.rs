@@ -155,6 +155,10 @@ border:1px solid var(--line);background:#101015;color:#c9c9d4}
 .card .body{padding:12px 14px}
 .card .t{font-size:14px;font-weight:600;color:#e9e9f1;line-height:1.4}
 .card .d{font-size:12px;color:#8b8b99;margin-top:6px}
+.webbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px;font-size:12.5px;color:var(--muted)}
+.webbar span{margin-right:2px}
+.webbar a{padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--text);text-decoration:none;transition:border-color .16s ease,background .16s ease}
+.webbar a:hover{border-color:var(--accent);background:rgba(255,255,255,.06)}
 .empty{border:1px dashed var(--line);border-radius:20px;padding:34px;text-align:center;color:var(--muted);background:#0c0c10}
 .didyou{font-size:15px;margin:6px 0 18px;color:#c9c9d4}
 .didyou a{color:var(--accent);font-weight:600}
@@ -476,12 +480,23 @@ another search engine — add the site to a crawl instead.</p>{}</div>",
         "No results in the XIRO index".to_string()
     };
 
+    // The index covers what has been crawled, so the same words are always one
+    // click away on a public engine. It sits above the results, not instead of them.
+    let web_bar = format!(
+        "<div class=\"webbar\"><span>Search the web for the same words:</span> \
+<a href=\"https://duckduckgo.com/?q={q}\">DuckDuckGo</a>\
+<a href=\"https://www.google.com/search?q={q}\">Google</a>\
+<a href=\"https://search.brave.com/search?q={q}\">Brave</a>\
+<a href=\"https://www.bing.com/search?q={q}\">Bing</a></div>",
+        q = urlencode(q)
+    );
+
     format!(
         "{head}<div class=\"wrap\"><header class=\"top\">{brand}<nav class=\"tabs\">{all}{img}{vid}{news}</nav></header>
 <div class=\"kbar\">{box}</div>
 <div class=\"filters\">{f_all}{f_news}{f_images}{f_videos}</div>
 <div class=\"statsline\">{count}{relaxed}<span class=\"badge\">own index</span></div>
-{corrected}{items}{pager}{related}<footer class=\"footerinner\"></footer></div>{footer}",
+{web}{corrected}{items}{pager}{related}<footer class=\"footerinner\"></footer></div>{footer}",
         head = head(
             &format!("{q} — XIRO Search"),
             &format!("XIRO Search results for {q}")
@@ -497,6 +512,7 @@ another search engine — add the site to a crawl instead.</p>{}</div>",
         f_images = type_link(q, "images", kind, "With images"),
         f_videos = type_link(q, "videos", kind, "Video pages"),
         count = count_line,
+        web = web_bar,
         relaxed = relaxed_note,
         corrected = corrected,
         items = items,

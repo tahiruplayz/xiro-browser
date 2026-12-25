@@ -96,6 +96,14 @@ export type WidgetKind =
   | "systemStats"
   | "battery";
 
+/** Where a widget was dropped on the page, in pixels. */
+export interface WidgetPlace {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface Widget {
   id: number;
   kind: WidgetKind;
@@ -103,6 +111,8 @@ export interface Widget {
   y: number;
   w: number;
   h: number;
+  /** Set once the widget has been dragged; null while it still follows the grid. */
+  place: WidgetPlace | null;
   options: Record<string, string>;
 }
 
@@ -138,6 +148,8 @@ export interface NewTabConfig {
   fontScale: number;
   accent: string;
   greeting: string;
+  /** "free" lets a widget sit anywhere on the page; "grid" snaps it to columns. */
+  widgetLayout: "grid" | "free";
   widgets: Widget[];
 }
 
@@ -341,6 +353,9 @@ export interface Settings {
   customSearchUrl: string;
   xiroSearchUrl: string;
   xiroSearchAutostart: boolean;
+  /** Send a query the local index cannot answer to a public engine. */
+  searchWebFallback: boolean;
+  searchWebFallbackEngine: Exclude<Settings["searchEngine"], "xiro" | "custom">;
   /** Pinned New Tab shortcuts, in the order the user added them. */
   shortcuts: Shortcut[];
   verticalTabs: boolean;

@@ -4,6 +4,7 @@ import { webviewLabel } from "./api";
 import App from "./chrome/App";
 import Popup from "./popup/Popup";
 import "./theme.css";
+import "./motion.css";
 
 // One bundle serves a window's UI and its popup WebView.
 const popup = webviewLabel.endsWith("-overlay");

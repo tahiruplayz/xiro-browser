@@ -143,6 +143,12 @@ pub struct Settings {
     pub xiro_search_url: String,
     /// Start `xiro-search.exe` with the browser and stop it on exit.
     pub xiro_search_autostart: bool,
+    /// When XIRO's own index has nothing for a query, send the same search to a
+    /// public engine instead of showing an empty page. Only ever for XIRO Search:
+    /// a public engine is already the whole web.
+    pub search_web_fallback: bool,
+    /// Which engine answers when the local index cannot.
+    pub search_web_fallback_engine: SearchEngineKind,
     /// Pinned New Tab shortcuts, shown before the suggested sites.
     #[serde(default)]
     pub shortcuts: Vec<PinnedSite>,
@@ -220,6 +226,8 @@ impl Default for Settings {
             custom_search_url: String::new(),
             xiro_search_url: crate::address::DEFAULT_XIRO_SEARCH.to_string(),
             xiro_search_autostart: true,
+            search_web_fallback: true,
+            search_web_fallback_engine: SearchEngineKind::DuckDuckGo,
             shortcuts: Vec::new(),
             download_dir: String::new(),
             ask_download_location: false,
@@ -261,6 +269,25 @@ impl Settings {
                 template: self.custom_search_url.clone(),
             },
         }
+    }
+
+    /// The engine used when XIRO's index has nothing, or `None` when the fallback
+    /// is switched off or the selected engine is already a public one.
+    pub fn web_fallback(&self) -> Option<SearchEngine> {
+        if !self.search_web_fallback || !matches!(self.search_engine, SearchEngineKind::Xiro) {
+            return None;
+        }
+        Some(match self.search_web_fallback_engine {
+            SearchEngineKind::Brave => SearchEngine::Brave,
+            SearchEngineKind::Google => SearchEngine::Google,
+            SearchEngineKind::Bing => SearchEngine::Bing,
+            SearchEngineKind::DuckDuckGo => SearchEngine::DuckDuckGo,
+            SearchEngineKind::Startpage => SearchEngine::Startpage,
+            SearchEngineKind::Ecosia => SearchEngine::Ecosia,
+            // Fallback engines are public ones; XIRO and a template-less custom
+            // engine can never answer here.
+            SearchEngineKind::Xiro | SearchEngineKind::Custom => return None,
+        })
     }
 
     pub fn permission_default(&self, kind: PermissionKind) -> PermissionDefault {
@@ -310,6 +337,13 @@ impl Settings {
         self.homepage = self.homepage.trim().to_string();
         self.startup_pages.retain(|p| !p.trim().is_empty());
         self.startup_pages.truncate(20);
+        // A fallback has to be a public engine that needs no template of its own.
+        if matches!(
+            self.search_web_fallback_engine,
+            SearchEngineKind::Xiro | SearchEngineKind::Custom
+        ) {
+            self.search_web_fallback_engine = SearchEngineKind::DuckDuckGo;
+        }
         self.custom_search_url = self.custom_search_url.trim().to_string();
         self.xiro_search_url = self
             .xiro_search_url
@@ -532,5 +566,28 @@ mod tests {
         // Old settings files have no shortcuts field at all and still load.
         let old: Settings = serde_json::from_str(r#"{"homepage":"example.com"}"#).unwrap();
         assert!(old.shortcuts.is_empty());
+    }
+
+    #[test]
+    fn the_web_fallback_only_applies_to_xiro_search() {
+        let mut s = Settings::default();
+        assert_eq!(
+            s.web_fallback(),
+            Some(SearchEngine::DuckDuckGo),
+            "an empty local index should not be the end of a search"
+        );
+        s.apply_patch(&json!({ "searchWebFallbackEngine": "google" })).unwrap();
+        assert_eq!(s.web_fallback(), Some(SearchEngine::Google));
+        // A public engine is already the whole web.
+        s.apply_patch(&json!({ "searchEngine": "google" })).unwrap();
+        assert_eq!(s.web_fallback(), None);
+        s.apply_patch(&json!({ "searchEngine": "xiro", "searchWebFallback": false })).unwrap();
+        assert_eq!(s.web_fallback(), None, "switched off means off");
+        s.apply_patch(&json!({ "searchWebFallback": true })).unwrap();
+        // XIRO cannot fall back to itself, and a template-less custom engine cannot answer.
+        s.apply_patch(&json!({ "searchWebFallbackEngine": "xiro" })).unwrap();
+        assert_eq!(s.search_web_fallback_engine, SearchEngineKind::DuckDuckGo);
+        assert!(s.apply_patch(&json!({ "searchWebFallbackEngine": "custom" })).is_ok());
+        assert_eq!(s.search_web_fallback_engine, SearchEngineKind::DuckDuckGo);
     }
 }

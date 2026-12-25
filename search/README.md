@@ -2,9 +2,18 @@
 
 XIRO Search is the search engine that ships with XIRO Browser. It is a complete,
 self-hosted engine: its own crawler, its own HTML extraction, its own SQLite
-full-text index, its own ranking, its own API and its own front end. No query is
-forwarded to Google, Bing, Brave, DuckDuckGo or any other engine, and no result
-comes from one: if the index has nothing for a query, the results page says so.
+full-text index, its own ranking, its own API and its own front end. The service
+itself never forwards a query to another engine and no result on its pages comes
+from one: what it cannot find, it says it cannot find.
+
+The **browser** decides what happens next, and it is the browser that keeps a
+search from ending on an empty page: when the local index holds no page for a
+query, the same words go to a public engine instead (DuckDuckGo by default, and
+any of Google, Bing, Brave, Startpage or Ecosia can be picked in
+*Settings → Search engine*). That is a browser feature, not a crawler one, and it
+can be switched off there. Every results page also carries a one-click "search the
+web for the same words" line, because an index built on one machine covers what
+has been crawled and nothing more.
 
 ```
 crawl ──► extract ──► index (SQLite FTS5) ──► rank ──► API ──► pages

@@ -150,6 +150,7 @@ export function emptyConfig(): NewTabConfig {
     fontScale: 1,
     accent: "#ff3b52",
     greeting: "",
+    widgetLayout: "free",
     widgets: [],
   };
 }

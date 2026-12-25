@@ -1,0 +1,198 @@
+/* Motion.
+   The feel is deliberately macOS-like rather than decorative: short distances,
+   decelerating curves, one property changing at a time, and nothing that moves
+   under the pointer's own drag. Every rule here is written with :where() so it
+   carries no specificity — a component that wants a different transition keeps
+   it. The "reduce motion" setting stops all of it (see theme.css). */
+
+:root {
+  /* Decelerating, the curve an iOS/Mac panel opens with. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-mac: cubic-bezier(0.32, 0.72, 0, 1);
+  /* A little overshoot, for things that appear (never for things that follow). */
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.44, 1);
+  --dur-1: 110ms;
+  --dur-2: 170ms;
+  --dur-3: 240ms;
+  --dur-4: 360ms;
+}
+
+/* ------------------------------------------------------------- transitions */
+
+:where(button, input, select, textarea, .tab, .bookmark, .chip, label) {
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform;
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-out);
+}
+
+/* Pressed controls give a little, then spring back. */
+:where(.toolbar button, .tab-close, .tab-audio, .menu-item, .icon-button, .chip) :active,
+:where(.toolbar button, .tab-close, .tab-audio, .menu-item, .icon-button, .chip):active {
+  transform: scale(0.94);
+  transition-duration: var(--dur-1);
+}
+
+/* A window's own scrolling uses the same curve, so a jump is not a snap. */
+:where(.page, .nt-scroll, .popup, .vtabs-list, .settings-page) {
+  scroll-behavior: smooth;
+}
+
+/* --------------------------------------------------------------- entrances */
+
+@keyframes xiro-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes xiro-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes xiro-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes xiro-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes xiro-tab-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translate3d(0, 3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A page fades up rather than appearing: every one of the browser's own pages is
+   a column inside the page area. */
+:where(.page > div > .page-column, .page > .page-column, .page > .error-page, .page > .card) {
+  animation: xiro-fade-up var(--dur-4) var(--ease-out) both;
+}
+
+/* Rows and settings arrive in sequence instead of all at once. */
+:where(.settings-group, .history-day, .download-row, .bookmark-card) {
+  animation: xiro-fade var(--dur-4) var(--ease-out) both;
+}
+
+/* Menus and suggestion lists open .965 → 1, the way a Mac popover does. */
+:where(.menu, .suggestions, .popup .surface, .site-info, .downloads-popup) {
+  animation: xiro-pop-in var(--dur-3) var(--ease-out) both;
+  transform-origin: top left;
+}
+
+.tab {
+  animation: xiro-tab-in var(--dur-3) var(--ease-spring) both;
+}
+
+/* The New Tab page arrives in three beats: date, hero, then the tiles. */
+.nt-content > * {
+  animation: xiro-fade-up var(--dur-4) var(--ease-out) both;
+}
+
+.nt-content > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.nt-content > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.nt-content > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+
+.nt-panel {
+  animation: xiro-panel-in var(--dur-3) var(--ease-mac) both;
+}
+
+.nt-scrim,
+.nt-wash,
+.nt-wallpaper {
+  animation: xiro-fade var(--dur-4) var(--ease-out) both;
+}
+
+/* The Customise button lifts under the pointer instead of changing colour only. */
+.nt-customise {
+  transition: transform var(--dur-2) var(--ease-spring), background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+
+.nt-customise:hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+.nt-customise:active {
+  transform: scale(0.97);
+}
+
+/* Cards settle rather than jump when they appear. */
+:where(.card, .settings-section, .download-row, .bookmark-card) {
+  transition: transform var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+
+/* Widgets lift while they are being dragged and settle when dropped. */
+.nt-widget {
+  transition: box-shadow var(--dur-3) var(--ease-out), border-color var(--dur-2) var(--ease-out),
+    transform var(--dur-3) var(--ease-spring);
+}
+
+.nt-widget.dragging {
+  transition: box-shadow var(--dur-2) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+}
+
+/* A toast slides in from the bottom edge. */
+@keyframes xiro-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:where(.toast, .nt-toast) {
+  animation: xiro-toast-in var(--dur-3) var(--ease-spring) both;
+}
+
+/* Everything above still obeys the reduce-motion setting, which empties the
+   durations in theme.css; this is the belt to that braces. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0.01ms;
+    --dur-2: 0.01ms;
+    --dur-3: 0.01ms;
+    --dur-4: 0.01ms;
+  }
+}

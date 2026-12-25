@@ -5,17 +5,19 @@
 A Windows desktop browser built on Microsoft Edge WebView2, with a Rust/Tauri 2
 host and a React interface.
 
-> **Built for Windows, not yet used on Windows.** The executable and installer are
-> produced by a Windows build in CI, but nobody has installed and driven it on a
-> desktop yet; earlier rounds were cross-compiled on Linux and tested under Wine. The binaries are unsigned. Before relying on it, follow the
-> [Windows test procedure](docs/WINDOWS_TEST_PROCEDURE.md) and read the
+> **Built and tested on Windows.** Every release is compiled, packaged and then
+> run through the browser's own 34-case self-test on a real Windows runner
+> ([results](docs/TEST_RESULTS.md)), and the installer from CI has been installed
+> and used on a desktop. Earlier rounds were cross-compiled on Linux and tried under
+> Wine; those results are not Windows results. The binaries are **unsigned**, so
+> SmartScreen warns the first time. Known gaps are in
 > [known issues](docs/KNOWN_ISSUES.md).
 
 ![The new tab page, running under Wine](docs/screenshots/new-tab.png)
 
 [XIRO Search](docs/XIRO_SEARCH.md) is the browser's own search engine: crawler,
-SQLite full-text index, ranking and API in `search/`, with 854 real pages indexed
-at the time of writing. Screenshots: [homepage](docs/screenshots/search-home.png) ·
+SQLite full-text index, ranking and API in `search/`, crawled during the build so
+the installer ships a real index (371 pages from 26 sites in the current release). Screenshots: [homepage](docs/screenshots/search-home.png) ·
 [results](docs/screenshots/search-results.png) ·
 [suggestions](docs/screenshots/search-suggestions.png) ·
 [spelling](docs/screenshots/search-spelling.png) ·

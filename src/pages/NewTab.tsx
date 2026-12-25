@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { command, query, run } from "../api";
 import { SiteIcon } from "../chrome/Bars";
 import { Icon, Logo } from "../icons";
-import type { BookmarkNode, NewTabConfig, Shortcut, Snapshot, Tab, Widget, WidgetKind } from "../types";
+import type { BookmarkNode, NewTabConfig, Shortcut, Snapshot, Tab, Widget, WidgetKind, WidgetPlace } from "../types";
 import { hostOf } from "../util";
 import { useQuery } from "./useQuery";
 import { Customise } from "./newtab/Customize";
@@ -75,6 +75,10 @@ interface Props {
 
 const DEFAULT_WALLPAPER: NewTabConfig["wallpaper"] = { kind: "builtin", id: "midnight" };
 
+/** Rough pixel sizes of one grid cell, used when a widget is created in free mode. */
+const CELL_PX = 88;
+const ROW_PX = 76;
+
 export function NewTab({ snapshot, tab, onError }: Props) {
   const [text, setText] = useState("");
   const [sites] = useQuery({ type: "topSites", limit: 8 }, snapshot.versions.history);
@@ -135,13 +139,28 @@ export function NewTab({ snapshot, tab, onError }: Props) {
     (kind: WidgetKind) => {
       if (!config) return;
       const meta = WIDGET_META[kind];
-      let bottom = 0;
+      let rows = 0;
+      let bottomPx = 24;
       let nextId = 1;
       for (const widget of config.widgets) {
-        bottom = Math.max(bottom, widget.y + widget.h);
+        rows = Math.max(rows, widget.y + widget.h);
+        bottomPx = Math.max(bottomPx, (widget.place ? widget.place.y + widget.place.h : (widget.y + widget.h) * ROW_PX) + 16);
         nextId = Math.max(nextId, widget.id + 1);
       }
-      const widget: Widget = { id: nextId, kind, x: 0, y: bottom, w: meta.w, h: meta.h, options: {} };
+      const widget: Widget =
+        config.widgetLayout === "free"
+          ? {
+              id: nextId,
+              kind,
+              x: 0,
+              y: 0,
+              w: meta.w,
+              h: meta.h,
+              // Below whatever is already on the page, so nothing lands on top.
+              place: { x: 32, y: bottomPx, w: meta.w * CELL_PX, h: meta.h * ROW_PX },
+              options: {},
+            }
+          : { id: nextId, kind, x: 0, y: rows, w: meta.w, h: meta.h, place: null, options: {} };
       apply({ ...config, widgets: [...config.widgets, widget] });
     },
     [config, apply],
@@ -151,6 +170,14 @@ export function NewTab({ snapshot, tab, onError }: Props) {
     (id: number, x: number, y: number) => {
       if (!config) return;
       apply({ ...config, widgets: config.widgets.map((w) => (w.id === id ? { ...w, x, y } : w)) });
+    },
+    [config, apply],
+  );
+
+  const placeWidget = useCallback(
+    (id: number, place: WidgetPlace) => {
+      if (!config) return;
+      apply({ ...config, widgets: config.widgets.map((w) => (w.id === id ? { ...w, place } : w)) });
     },
     [config, apply],
   );
@@ -489,14 +516,16 @@ export function NewTab({ snapshot, tab, onError }: Props) {
             </form>
           )}
 
-          {config && config.widgets.length > 0 && (
+          {config && config.widgetLayout === "grid" && config.widgets.length > 0 && (
             <WidgetBoard
               widgets={config.widgets}
               editable={customising}
+              layout="grid"
               bookmarks={board}
               topSites={sites ?? []}
               onMove={moveWidget}
               onResize={resizeWidget}
+              onPlace={placeWidget}
               onOption={setOption}
               onRemove={removeWidget}
               onOpen={open}
@@ -504,6 +533,27 @@ export function NewTab({ snapshot, tab, onError }: Props) {
           )}
         </div>
       </div>
+
+      {/* Free placement lives on its own layer across the whole page, so a widget
+          can be dropped anywhere on the wallpaper — over the hero, in a corner —
+          and stays exactly where it was left. */}
+      {config && config.widgetLayout === "free" && config.widgets.length > 0 && (
+        <div className="nt-freelayer">
+          <WidgetBoard
+            widgets={config.widgets}
+            editable={customising}
+            layout="free"
+            bookmarks={board}
+            topSites={sites ?? []}
+            onMove={moveWidget}
+            onResize={resizeWidget}
+            onPlace={placeWidget}
+            onOption={setOption}
+            onRemove={removeWidget}
+            onOpen={open}
+          />
+        </div>
+      )}
 
       <button
         type="button"

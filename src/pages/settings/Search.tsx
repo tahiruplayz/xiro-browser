@@ -106,6 +106,30 @@ export function Search({ settings, patch }: SectionProps) {
         }}
       />
       {engine === "xiro" && <XiroSettings settings={settings} patch={patch} />}
+      {engine === "xiro" && (
+        <>
+          <Toggle
+            label="Search the web when XIRO has nothing"
+            detail="XIRO Search reads an index on this computer. When it holds no page for a search, the same words are sent to the engine chosen below instead of showing an empty page."
+            checked={settings.searchWebFallback}
+            onChange={(searchWebFallback) => patch({ searchWebFallback })}
+          />
+          <Select<Settings["searchWebFallbackEngine"]>
+            label="Web fallback engine"
+            value={settings.searchWebFallbackEngine}
+            disabled={!settings.searchWebFallback || engine !== "xiro"}
+            options={[
+              ["duckDuckGo", "DuckDuckGo"],
+              ["google", "Google"],
+              ["bing", "Bing"],
+              ["brave", "Brave Search"],
+              ["startpage", "Startpage"],
+              ["ecosia", "Ecosia"],
+            ]}
+            onChange={(searchWebFallbackEngine) => patch({ searchWebFallbackEngine })}
+          />
+        </>
+      )}
       {engine === "custom" && (
         <Row block label="Custom search engine" detail="Use %s where the search words go.">
           <input

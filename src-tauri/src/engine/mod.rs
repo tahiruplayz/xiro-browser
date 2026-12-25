@@ -52,6 +52,7 @@ use windows::Win32::{
     System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED},
 };
 use xiro_core::{
+    address::Target,
     internal::InternalPage,
     profiles::Profile,
     settings::ColorScheme,
@@ -721,10 +722,31 @@ impl Engine {
     }
 
     /// Resolves address-bar input with the window profile's search engine.
+    ///
+    /// XIRO Search answers from an index that lives on this machine, so a query
+    /// outside what has been crawled would otherwise end on an empty page. When
+    /// the index says it has nothing (and only then), the same query goes to the
+    /// public engine the profile picked. The query is never logged.
     fn resolve_in(&self, window: WindowId, input: &str) -> Result<String, String> {
         let profile = self.profile_of_window(window).map(|(p, _)| p).ok_or("no such window")?;
-        let engine = self.stores.get(&profile).settings.borrow().engine();
-        xiro_core::address::resolve(input, &engine).map(|t| t.as_str()).map_err(|e| e.to_string())
+        let (engine, fallback) = {
+            let settings = self.stores.get(&profile).settings.borrow();
+            (settings.engine(), settings.web_fallback())
+        };
+        let target = xiro_core::address::resolve(input, &engine).map_err(|e| e.to_string())?;
+        if let (Target::Search(_), Some(fallback), Some(base)) = (&target, fallback, engine.xiro_base()) {
+            let query = input.trim();
+            // `Some(0)` is "the index has nothing"; `None` is "the index could not be
+            // asked", which means the local page would fail to load anyway.
+            if !query.is_empty() && matches!(search_service::match_count(base, query), Some(0) | None) {
+                log_info!(
+                    "XIRO Search cannot answer this query; searching the web with {}",
+                    fallback.name()
+                );
+                return Ok(fallback.search_url(query).to_string());
+            }
+        }
+        Ok(target.as_str())
     }
 
     fn shutdown(self: &Rc<Self>) {

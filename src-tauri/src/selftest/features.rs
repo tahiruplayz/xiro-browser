@@ -606,6 +606,38 @@ pub(super) fn https_only(h: &Harness, c: &mut Case, ctx: &mut Ctx) -> CaseResult
 /// page. The app's content policy decides whether that is allowed, and when it is
 /// not, the failure is silent: the wallpaper simply stays black. So ask the page
 /// whether the policy objected, using the browser's own violation event.
+/// Widgets are placed in pixels, so they belong anywhere on the page — and that
+/// position has to survive a save. This writes a placement the way the New Tab
+/// page does, reads it back through the settings query, and checks the values the
+/// engine keeps.
+pub(super) fn free_widgets(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult {
+    let stored = h.query(MAIN, json!({ "type": "settings" }))?;
+    let before = stored["settings"]["newTab"].clone();
+    let mut config = before.clone();
+    config["widgetLayout"] = json!("free");
+    config["widgets"] = json!([
+        { "id": 1, "kind": "clock", "x": 0, "y": 0, "w": 4, "h": 2, "place": { "x": 640, "y": 210, "w": 360, "h": 180 }, "options": {} },
+        { "id": 2, "kind": "notes", "x": 0, "y": 0, "w": 4, "h": 3, "place": { "x": -30, "y": 20, "w": 40, "h": 20 }, "options": {} }
+    ]);
+    let saved = update_settings(h, json!({ "newTab": config }));
+    c.check("a widget can be given a pixel position", saved.is_ok(), outcome(&saved, "saved"));
+    let after = h.query(MAIN, json!({ "type": "settings" }))?["settings"]["newTab"].clone();
+    c.equals("the layout is remembered", after["widgetLayout"].clone(), json!("free"));
+    c.equals("the dropped position is kept exactly", after["widgets"][0]["place"].clone(), json!({ "x": 640.0, "y": 210.0, "w": 360.0, "h": 180.0 }));
+    let clamped = &after["widgets"][1]["place"];
+    c.check(
+        "an impossible position is pulled back onto the page",
+        clamped["x"].as_f64() == Some(0.0) && clamped["w"].as_f64().is_some_and(|w| w >= 140.0),
+        clamped,
+    );
+
+    // The New Tab page asks for the same settings object, so what it draws is what
+    // was just read back above. Put the profile back the way it was.
+    let restored = update_settings(h, json!({ "newTab": before }));
+    c.check("the layout is restored afterwards", restored.is_ok(), outcome(&restored, "restored"));
+    Ok(())
+}
+
 pub(super) fn video_wallpaper(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult {
     let tab = h.open_and_load(h.url("/page?name=newtab_video"))?;
     let armed = h.chrome(

@@ -5,9 +5,9 @@
 // recent sites from the browser's own store, memory and battery from the
 // platform (or an explicit "not available" when the platform says nothing).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { query } from "../../api";
-import type { BookmarkNode, SystemReading, TopSite, Widget, WidgetKind } from "../../types";
+import type { BookmarkNode, SystemReading, TopSite, Widget, WidgetKind, WidgetPlace } from "../../types";
 import { Icon, type IconName } from "../../icons";
 import { hostOf, letterTile } from "../../util";
 import { fetchWeather, geocode, minutesToClock, weatherLabel, type WeatherNow } from "./data";
@@ -49,10 +49,14 @@ const GAP = 12;
 interface BoardProps {
   widgets: Widget[];
   editable: boolean;
+  /** "free" places widgets in pixels anywhere on the page; "grid" snaps them. */
+  layout: "grid" | "free";
   bookmarks: BookmarkNode[];
   topSites: TopSite[];
   onMove: (id: number, x: number, y: number) => void;
   onResize: (id: number, w: number, h: number) => void;
+  /** Free placement, in pixels from the page's top-left corner. */
+  onPlace: (id: number, place: WidgetPlace) => void;
   onOption: (id: number, key: string, value: string) => void;
   onRemove: (id: number) => void;
   onOpen: (url: string) => void;
@@ -81,10 +85,13 @@ interface DragState {
   cellH: number;
   /** One column's width in pixels, without the gap. */
   rawW: number;
+  /** Where the widget is now, in pixels from the page's top-left corner. */
+  originLeft: number;
+  originTop: number;
 }
 
 export function WidgetBoard(props: BoardProps) {
-  const { widgets, editable, onMove, onResize } = props;
+  const { widgets, editable, onMove, onResize, onPlace } = props;
   const board = useRef<HTMLDivElement | null>(null);
   const nodes = useRef(new Map<number, HTMLElement>());
   const drag = useRef<DragState | null>(null);
@@ -92,6 +99,38 @@ export function WidgetBoard(props: BoardProps) {
   const frame = useRef(0);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [menu, setMenu] = useState<number | null>(null);
+  const [boardSize, setBoardSize] = useState({ w: 0, h: 0 });
+  /** Where the widget under the pointer is right now, in free mode. */
+  const [live, setLive] = useState<{ id: number; place: WidgetPlace } | null>(null);
+
+  const free = props.layout === "free";
+  /** Where a widget sits in free mode; grid coordinates when it was never dragged. */
+  const placeOf = useCallback(
+    (widget: Widget, boardW: number): WidgetPlace => {
+      if (widget.place) return widget.place;
+      const cellW = (boardW - GAP * (COLUMNS - 1)) / COLUMNS;
+      return {
+        x: widget.x * (cellW + GAP),
+        y: widget.y * (ROW_HEIGHT + GAP),
+        w: widget.w * cellW + (widget.w - 1) * GAP,
+        h: widget.h * ROW_HEIGHT + (widget.h - 1) * GAP,
+      };
+    },
+    [],
+  );
+  const clampPlace = useCallback(
+    (place: WidgetPlace, boardW: number, boardH: number): WidgetPlace => {
+      const minW = 140;
+      const minH = 90;
+      const w = Math.max(minW, Math.min(place.w, Math.max(minW, boardW)));
+      const h = Math.max(minH, Math.min(place.h, Math.max(minH, boardH)));
+      // A widget may hang over an edge, but never so far that it cannot be grabbed.
+      const x = Math.max(48 - w, Math.min(place.x, boardW - 48));
+      const y = Math.max(0, Math.min(place.y, boardH - 44));
+      return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+    },
+    [],
+  );
 
   const geometry = useCallback(() => {
     const rect = board.current?.getBoundingClientRect();
@@ -104,9 +143,24 @@ export function WidgetBoard(props: BoardProps) {
     frame.current = 0;
     const state = drag.current;
     if (!state) return;
+    const { dx, dy } = latest.current;
+    if (free) {
+      // Free placement is drawn from React state: one inline style changes per
+      // frame, and there is no imperative style to take back afterwards.
+      const place =
+        state.mode === "move"
+          ? { x: state.originLeft + dx, y: state.originTop + dy, w: state.originPxW, h: state.originPxH }
+          : {
+              x: state.originLeft,
+              y: state.originTop,
+              w: Math.max(140, state.originPxW + dx),
+              h: Math.max(90, state.originPxH + dy),
+            };
+      setLive({ id: state.id, place });
+      return;
+    }
     const node = nodes.current.get(state.id);
     if (!node) return;
-    const { dx, dy } = latest.current;
     if (state.mode === "move") {
       node.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
     } else {
@@ -115,7 +169,7 @@ export function WidgetBoard(props: BoardProps) {
       node.style.width = `${Math.max(minW, state.originPxW + dx)}px`;
       node.style.height = `${Math.max(minH, state.originPxH + dy)}px`;
     }
-  }, []);
+  }, [free]);
 
   const snap = useCallback((state: DragState, dx: number, dy: number) => {
     const stepX = Math.round(dx / state.cellW);
@@ -138,13 +192,14 @@ export function WidgetBoard(props: BoardProps) {
 
   const start = useCallback(
     (event: React.PointerEvent, widget: Widget, mode: "move" | "resize") => {
-      if (!editable || event.button !== 0) return;
+      if (!(editable || free) || event.button !== 0) return;
       const node = (event.currentTarget as HTMLElement).closest<HTMLElement>(".nt-widget");
       if (!node) return;
       event.preventDefault();
       (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
       const { cellW, cellH, rawW } = geometry();
       const rect = node.getBoundingClientRect();
+      const boardRect = board.current?.getBoundingClientRect();
       latest.current = { dx: 0, dy: 0 };
       drag.current = {
         id: widget.id,
@@ -160,11 +215,13 @@ export function WidgetBoard(props: BoardProps) {
         cellW,
         cellH,
         rawW,
+        originLeft: rect.left - (boardRect?.left ?? 0),
+        originTop: rect.top - (boardRect?.top ?? 0),
       };
-      node.style.transition = "none";
+      if (!free) node.style.transition = "none";
       setDraggingId(widget.id);
     },
-    [editable, geometry],
+    [editable, free, geometry],
   );
 
   useEffect(() => {
@@ -188,8 +245,23 @@ export function WidgetBoard(props: BoardProps) {
         frame.current = 0;
       }
       setDraggingId(null);
+      setLive(null);
       if (!state) return;
       const { dx, dy } = latest.current;
+      if (free) {
+        const size = board.current?.getBoundingClientRect();
+        const moved =
+          state.mode === "move"
+            ? { x: state.originLeft + dx, y: state.originTop + dy, w: state.originPxW, h: state.originPxH }
+            : {
+                x: state.originLeft,
+                y: state.originTop,
+                w: state.originPxW + dx,
+                h: state.originPxH + dy,
+              };
+        onPlace(state.id, clampPlace(moved, size?.width ?? 960, size?.height ?? 600));
+        return;
+      }
       const next = snap(state, dx, dy);
       const node = nodes.current.get(state.id);
       if (node) {
@@ -216,12 +288,12 @@ export function WidgetBoard(props: BoardProps) {
       window.removeEventListener("pointerup", end);
       window.removeEventListener("pointercancel", end);
     };
-  }, [draggingId, paint, snap, onMove, onResize]);
+  }, [draggingId, free, paint, snap, clampPlace, onMove, onResize, onPlace]);
 
   // The board has re-rendered with the committed layout: drop the inline styles
   // that were only holding the widget in place during the drag.
   useEffect(() => {
-    if (drag.current) return;
+    if (free || drag.current) return;
     const id = requestAnimationFrame(() => {
       for (const node of nodes.current.values()) {
         node.style.transform = "";
@@ -231,7 +303,26 @@ export function WidgetBoard(props: BoardProps) {
       }
     });
     return () => cancelAnimationFrame(id);
-  }, [widgets]);
+  }, [widgets, free]);
+
+  // Free placement is measured against the board, so its size is kept current.
+  // Measured before paint, so the first frame already has real coordinates.
+  useLayoutEffect(() => {
+    const node = board.current;
+    if (!node || !free) return;
+    const measure = () => {
+      const rect = node.getBoundingClientRect();
+      setBoardSize({ w: rect.width, h: rect.height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [free]);
 
   useEffect(() => {
     if (menu === null) return;
@@ -259,28 +350,43 @@ export function WidgetBoard(props: BoardProps) {
 
   return (
     <div
-      className={`nt-board${editable ? " editing" : ""}`}
+      className={`nt-board${free ? " free" : ""}${editable ? " editing" : ""}`}
       ref={board}
-      style={{ gridTemplateRows: `repeat(${rows}, ${ROW_HEIGHT}px)` }}
+      style={free ? undefined : { gridTemplateRows: `repeat(${rows}, ${ROW_HEIGHT}px)` }}
     >
-      {widgets.map((widget) => (
+      {widgets.map((widget) => {
+        return (
         <section
           key={widget.id}
           ref={(node) => {
             if (node) nodes.current.set(widget.id, node);
             else nodes.current.delete(widget.id);
           }}
-          className={`nt-widget${editable ? " draggable" : ""}${draggingId === widget.id ? " dragging" : ""}`}
-          style={{
-            gridColumn: `${widget.x + 1} / span ${widget.w}`,
-            gridRow: `${widget.y + 1} / span ${widget.h}`,
-          }}
+          className={`nt-widget${editable ? " draggable" : ""}${draggingId === widget.id ? " dragging" : ""}${
+            free ? " floating" : ""
+          }`}
+          style={
+            free
+              ? (() => {
+                  const width = boardSize.w > 0 ? boardSize.w : 960;
+                  const place = live && live.id === widget.id ? live.place : placeOf(widget, width);
+                  return { left: `${place.x}px`, top: `${place.y}px`, width: `${place.w}px`, height: `${place.h}px` };
+                })()
+              : {
+                  gridColumn: `${widget.x + 1} / span ${widget.w}`,
+                  gridRow: `${widget.y + 1} / span ${widget.h}`,
+                }
+          }
         >
           {/* Only the header drags: a click in the widget body is a click. */}
           <header
             className="nt-widget-head"
             onPointerDown={(event) => {
-              if (editable && !(event.target as HTMLElement).closest("button")) start(event, widget, "move");
+              // In free mode a widget can always be picked up by its header, the way a
+              // sticky note can; the grid only moves things while the board is being edited.
+              if ((editable || free) && !(event.target as HTMLElement).closest("button")) {
+                start(event, widget, "move");
+              }
             }}
           >
             {editable && (
@@ -332,7 +438,8 @@ export function WidgetBoard(props: BoardProps) {
             </>
           )}
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }
