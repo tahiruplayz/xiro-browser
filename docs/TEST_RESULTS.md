@@ -1,5 +1,18 @@
 # Test results
 
+## 2026-12-24 — Windows build succeeded (run #3, commit a09277d)
+
+| Step | Result |
+| --- | --- |
+| Core tests, search tests, type check on windows-latest | passed |
+| `cargo build` of `src-tauri` on Windows | **passed** (first time ever) |
+| NSIS installer built by `tauri build` | **passed** |
+| `verify-windows.ps1 -SearchSmoke` (starts `xiro-search.exe`, asks `/api/stats`) | passed |
+| Self-test job | failed, exit code 1 — cases unknown until the report is read |
+
+What this does **not** show: that the browser installs, opens, draws, navigates or
+handles cookies on a real desktop. Nobody has run it there yet.
+
 ## 2026-12-24 — first two Windows runs
 
 | | Run #1 (358bfbc) | Run #2 (5e94962) |

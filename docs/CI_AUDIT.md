@@ -110,6 +110,30 @@ errors, all in the engine — code that had never been through rustc:
 All six are fixed, and the wire format of the new command is now pinned by a test
 (`run_import_uses_the_wire_format_the_interface_sends`, 101 core tests passing).
 
+### Run #3 (2026-12-24, commit a09277d) — the build passed
+
+Every step of **Build, package and verify** succeeded: core tests, search tests,
+type check, `tools/build-windows.ps1`, `tools/verify-windows.ps1 -SearchSmoke`,
+the artifact listing and the upload. Artifact `xiro-browser-windows` is 13,014,855
+bytes and contains the browser, the search engine, the index and the NSIS installer.
+
+That is the first Windows executable this project has ever produced by compilation on
+Windows. It has still not been **installed and used** on a Windows desktop by a person.
+
+Two things were wrong and are fixed in the commit after a09277d:
+
+* the log publish step reported success but pushed nothing: `GITHUB_TOKEN` is not an
+  environment variable in a workflow unless the step declares it. The step now takes
+  `env: GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}` and throws if the push fails, so a
+  silent no-op cannot happen again.
+* the self-test job's report and the browser's own log stayed inside an artifact that
+  needs a login. The job now publishes them to `ci-logs-selftest`.
+
+**Self-test on Windows: failed (exit code 1).** The job is `continue-on-error`, so the
+build is unaffected. The browser started, produced a report and reported failing
+cases; which cases, and why, is not yet known — the report is inside an artifact this
+environment cannot download. It is the next thing to read.
+
 ## What only a Windows run can confirm
 
 * That the browser crate compiles at all — it has not been built since 2026-12-24.

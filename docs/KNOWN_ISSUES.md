@@ -78,6 +78,11 @@ If any of these appear on Windows, treat them as real bugs.
   by default, system statistics, the XIRO Search supervisor, import) have **not been
   run on Windows**. The platform-independent halves have unit tests; the native
   halves have none yet.
+- **The build now works; the browser has still not been used on Windows.** CI run #3
+  compiled `xiro-browser.exe`, built the NSIS installer and passed the search-engine
+  smoke test on a Windows runner (see [TEST_RESULTS.md](TEST_RESULTS.md)). Installing
+  it, and the checklist in [WINDOWS_TEST_PROCEDURE.md](WINDOWS_TEST_PROCEDURE.md), are
+  still outstanding — and the browser's own self-test reported failures on the runner.
 - **The Windows build pipeline has never run.** `.github/workflows/windows-build.yml`,
   `tools/build-windows.ps1` and `tools/verify-windows.ps1` were audited and exercised
   with the compiler emulated (see [CI_AUDIT.md](CI_AUDIT.md), ten defects fixed), but

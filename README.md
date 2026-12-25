@@ -5,8 +5,9 @@
 A Windows desktop browser built on Microsoft Edge WebView2, with a Rust/Tauri 2
 host and a React interface.
 
-> **Not yet run on real Windows.** It was cross-compiled on Linux and tested under
-> Wine only. The binaries are unsigned. Before relying on it, follow the
+> **Built for Windows, not yet used on Windows.** The executable and installer are
+> produced by a Windows build in CI, but nobody has installed and driven it on a
+> desktop yet; earlier rounds were cross-compiled on Linux and tested under Wine. The binaries are unsigned. Before relying on it, follow the
 > [Windows test procedure](docs/WINDOWS_TEST_PROCEDURE.md) and read the
 > [known issues](docs/KNOWN_ISSUES.md).
 
@@ -102,14 +103,18 @@ npm ci
 npm run tauri build
 ```
 
-This should produce the exe and the NSIS installer under `target\release\`. The
-released files were instead cross-built on Linux with
-`--runner cargo-xwin --target x86_64-pc-windows-msvc`; a native Windows build has
-not been tried.
+This produces the exe and the NSIS installer under `target\release\`, with
+`xiro-search.exe` and its index packed beside them.
+
+The same thing runs in CI: `.github/workflows/windows-build.yml` builds and packages
+the browser on a Windows runner and uploads the installer as an artifact, and
+`tools/build-windows.ps1` does it on any Windows machine with 4 GB of RAM or more.
+The build now succeeds on Windows; installing the result and working through
+[the test procedure](docs/WINDOWS_TEST_PROCEDURE.md) is what is still missing.
 
 ## Tests
 
-- `cargo test`: 57 unit tests of the platform-independent core (any OS).
+- `cargo test`: 101 unit tests of the platform-independent core (any OS).
 - `xiro-browser --self-test`: 33 end-to-end cases inside the real app.
 
 Results: [test results](docs/TEST_RESULTS.md),

@@ -164,13 +164,17 @@ jobs:
       # A hosted artifact needs a login to download. Publishing the logs to a branch
       # means anyone (and an agent helping with the build) can read them at
       # https://raw.githubusercontent.com/<owner>/<repo>/ci-logs/build-logs/...
-      # It is done in a throwaway repository so the checked-out tree is untouched.
+      # It runs in a throwaway repository so the checked-out tree is untouched, and
+      # a failed push is reported instead of being silently ignored.
       - name: Publish the logs to the ci-logs branch
         if: always() && github.event_name == 'push'
         continue-on-error: true
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if (-not (Test-Path "build-logs")) { Write-Host "nothing to publish"; exit 0 }
+          if (-not $env:GITHUB_TOKEN) { Write-Warning "no token; cannot publish the logs"; exit 0 }
           $work = Join-Path $env:RUNNER_TEMP "ci-logs-$env:GITHUB_RUN_ID"
           New-Item -ItemType Directory -Force -Path $work | Out-Null
           Copy-Item "build-logs" (Join-Path $work "build-logs") -Recurse -Force
@@ -182,8 +186,10 @@ jobs:
           git commit --quiet -m "Build logs for $env:GITHUB_SHA (run $env:GITHUB_RUN_ID, $env:GITHUB_JOB)"
           $url = "https://x-access-token:$env:GITHUB_TOKEN@github.com/$env:GITHUB_REPOSITORY.git"
           git push --force $url HEAD:refs/heads/ci-logs
+          $code = $LASTEXITCODE
           Pop-Location
-          Write-Host "published to https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/ci-logs/build-logs/"
+          if ($code -ne 0) { throw "git push to ci-logs failed with exit code $code" }
+          Write-Host "published: https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/ci-logs/build-logs/build-windows.log"
 
       - name: Upload the build
         uses: actions/upload-artifact@v5
@@ -215,6 +221,8 @@ jobs:
 
       - name: Run the self-test
         shell: pwsh
+        env:
+          RUST_BACKTRACE: 1
         run: |
           $exe = Get-ChildItem -Path downloaded -Filter "xiro-browser.exe" -Recurse |
                    Select-Object -First 1
@@ -242,3 +250,35 @@ jobs:
           name: selftest-report
           path: selftest-report/**
           if-no-files-found: ignore
+
+      # An artifact needs a login; a branch does not. The browser's own log is copied
+      # out of %LOCALAPPDATA% so a failure explains itself without anyone pasting it.
+      - name: Publish the self-test report to ci-logs-selftest
+        if: always() && github.event_name == 'push'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if (-not $env:GITHUB_TOKEN) { Write-Warning "no token; cannot publish"; exit 0 }
+          $work = Join-Path $env:RUNNER_TEMP "ci-logs-selftest-$env:GITHUB_RUN_ID"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          if (Test-Path "selftest-report") { Copy-Item "selftest-report" (Join-Path $work "selftest-report") -Recurse -Force }
+          $appLog = Join-Path $env:LOCALAPPDATA "com.xiro.browser\xiro.log"
+          if (Test-Path $appLog) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $work "app-log") | Out-Null
+            Copy-Item $appLog (Join-Path $work "app-log/xiro.log") -Force
+          }
+          if (-not (Test-Path $work)) { exit 0 }
+          Push-Location $work
+          git init --quiet .
+          git config user.name "XIRO build"
+          git config user.email "build@xiro.local"
+          git add -A
+          git commit --quiet -m "Self-test report for $env:GITHUB_SHA (run $env:GITHUB_RUN_ID)"
+          $url = "https://x-access-token:$env:GITHUB_TOKEN@github.com/$env:GITHUB_REPOSITORY.git"
+          git push --force $url HEAD:refs/heads/ci-logs-selftest
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { throw "git push to ci-logs-selftest failed with exit code $code" }
+          Write-Host "published: https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/ci-logs-selftest/selftest-report/report.md"
