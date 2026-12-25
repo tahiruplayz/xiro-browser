@@ -1,5 +1,82 @@
 # Test results
 
+## 2026-12-25 — run #16 (commit 550d3cd): 35 passed, 0 failed · the index is 10× bigger
+
+The request: "I want all the websites Chrome shows me." The answer this round is
+not a third-party API — it is XIRO's own crawl, enlarged from ~370 pages to a few
+thousand. Build and self-test both green on a real Windows runner.
+
+`## XIRO self-test (all)` → **`Passed 35 · Failed 0 · Skipped 0`** (same 35 cases as
+run #11; the search, widget, motion and page-scoping fixes are untouched).
+
+| Check | Before (run #11) | Now (run #16) |
+|---|---|---|
+| Pages in the shipped index | 371 | **3,687** |
+| Sites they came from | 26 | **258** |
+| Shipped index | 23.6 MB | 62.6 MB |
+| NSIS installer | 10.5 MB | **17.0 MB** |
+| Build artifact | 25.5 MB | 46.8 MB |
+
+The crawl also takes about five minutes of the build now (4,006 pages fetched,
+283.7 s) instead of under one; 5.18 M words are indexed. From the CI log:
+
+```
+crawling 583 seed(s): max 4000 pages, 40 per host, 120 ms delay, depth 2
+fetched 4006 pages, indexed 3306, refreshed 0, near-duplicates 381, noindex 61,
+        robots-blocked 82, errors 255, non-HTML 10, 758.0 MiB in 283.7s
+documents        3687      sites 258      words indexed 5183559
+Crawled and packed 3687 pages (62.6 MB) as src-tauri\bin\xiro-search-index.db
+  XIRO BROWSER_0.1.0_x64-setup.exe   17.0 MB
+```
+
+### What changed
+
+* **Four seed lists** instead of two. `seeds3.txt` adds 209 topic seeds (cooking,
+  cricket, physics, Islam, basic programming) plus science and news hosts
+  (NASA, NOAA, NIH, CDC, FDA, BBC, NPR, AP, Al Jazeera, Gutenberg, arXiv).
+  `seeds4.txt` adds 272 hosts harvested from the outbound links of a finished
+  crawl — the sites Wikipedia, NASA, the BBC and the reference pages actually
+  point at. 583 unique seeds in total.
+* **`--host-caps`**: a big reference site can carry far more of the index than a
+  news front page, so `en.wikipedia.org=500`, `docs.python.org=100` and friends get
+  their own page allowance instead of one global `--per-host` number capping the
+  whole crawl on its richest site.
+* **A per-page storage budget** in `search/src/db.rs`: 3,000 characters of body,
+  900 of anchor text, 400 of headings and of meta description, 40 outbound links,
+  and stemmed copies kept only for the short fields. That is 17 KB a page instead
+  of the 46 KB the first uncapped measurement produced — the same few thousand
+  pages in 62 MB instead of 130 MB.
+* `tools/build-windows.ps1` crawls 4,000 pages by default and reads all four seed
+  lists.
+
+### Measured here before the build
+
+* Local crawl of the same seeds: **3,763 pages / 259 hosts / 5.59 M words /
+  68 MB / 1 min 47 s** (`--max-pages 4000 --per-host 25`).
+* Coverage spot-check on that index, 13 natural queries, all non-zero:
+  `how to cook rice` 35 · `football rules` 365 · `climate change` 185 ·
+  `what is inflation` 64 · `best pizza dough` 464 · `python tutorial` 54 ·
+  `mars rover` 20 · `diabetes symptoms` 10 · `chess openings` 96 ·
+  `electric car battery` 100 · `inflation rate pakistan` 174 ·
+  `how do vaccines work` 33 · `cricket world cup` 1082.
+* `cargo test` in `search/` 21 passed, `cargo test -p xiro-core` 108 passed.
+* `gzip -6` of the 68 MB index is 21.8 MB, which is why a 62.6 MB index still
+  produces a 17 MB installer.
+
+### Honest limits of this round
+
+* **It is still one machine's crawl.** 3,687 pages from 258 sites is a broad
+  starter index for a browser that ships offline search; it is not the web, and no
+  single-machine crawl ever will be. Pages outside the index still fall through to
+  the web fallback (or the "search the web for these words" line), unchanged.
+* Ranking on the popular queries is good but not perfect: `cricket world cup`
+  returns 1,082 pages with a football article first, because the phrase is matched
+  across too many columns. It is a ranking-weight question, not a coverage one.
+* The build now spends about five minutes crawling on every release, and the
+  download is 6.5 MB bigger. That is the trade the user chose.
+* A crawl of this shape still cannot render JavaScript, so client-rendered pages
+  stay thin.
+
 ## 2026-12-25 — run #11 (commit 739c87d): 35 passed, 0 failed
 
 Second round of fixes from the desktop: search that reaches the whole web, widgets

@@ -44,11 +44,11 @@
 - No JavaScript rendering, so client-rendered pages are thin or missing.
 - Images/Videos/News only show pages whose metadata the crawler actually found.
 - Spelling correction handles single words; multi-word correction is not attempted.
-- The index is a single SQLite database: about **68 MB for 3,763 pages** (18 KB a
-  page, mostly page text stored in both the row and the full-text index). It
-  compresses to about 22 MB inside the installer, which is why the download grew
-  from ~26 MB to ~48 MB. Beyond roughly a million documents the storage plan in
-  `search/README.md` has to be followed.
+- The index is a single SQLite database: **62.6 MB for 3,687 pages** (17 KB a
+  page, mostly page text stored in both the row and the full-text index). The
+  installer compresses it solidly, so the download grew from 10.5 MB to 17.0 MB,
+  and the build spends about five more minutes crawling. Beyond roughly a million
+  documents the storage plan in `search/README.md` has to be followed.
 - The crawler has no scheduler: re-crawling is a manual command, and freshness
   only matters for pages that publish a date.
 

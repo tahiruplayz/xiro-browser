@@ -104,7 +104,7 @@ All of this ran in the Linux build sandbox (2 vCPU, 2 GB RAM), not on Windows.
 | Query latency (warm, this machine) | mean **15–25 ms** per search (`bench`, 60 queries; `eval` mean over the labelled set) |
 | API | `/api/search`, `/api/suggest`, `/api/stats`, `/search`, `/about`, `/favicon`, `/opensearch.xml`, `/robots.txt`, `/healthz` all return live data |
 | Pages | homepage, results, images/videos/news filters, pagination (24 pages for "browser"), spelling ("Did you mean…"), related searches, suggestion dropdown, favicon proxy — captured in `docs/screenshots/search-*.png` |
-| Crawling | real HTTP crawl of **3,763 pages from 259 hosts** in 1 min 47 s, robots.txt obeyed, 648 near-duplicates dropped, redirects and errors counted |
+| Crawling | real HTTP crawl in CI: 4,006 pages fetched, **3,687 indexed from 258 hosts**, 381 near-duplicates dropped, 61 noindex, 82 robots-blocked, 255 errors, 758 MiB in 284 s |
 | Browser integration | `xiro-core` tests for engine selection, URL building and moved service address; New Tab and Settings type-check and build (`tsc --noEmit`, `vite build`) |
 
 Two of the 39 labelled queries miss because the pages they expect are not in the
@@ -114,7 +114,7 @@ ranking failed: the crawler never reached them. The full per-query output is in
 
 ## Limits (honest list)
 
-- Coverage is 3,763 pages from 259 sites (the build crawls four seed lists: three
+- Coverage is 3,687 pages from 258 sites (the build crawls four seed lists: three
   rounds of hand-picked topics and reference hosts, plus the hosts that a finished
   crawl's own link graph pointed at). It is not a web index, and it never will be
   from one machine; it is a working engine with an index big enough for ordinary
