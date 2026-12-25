@@ -12,7 +12,7 @@
 #   -NoInstaller          build the executable only, skip the NSIS installer
 #   -Index <path>         index database to ship (default: search/data/search.db)
 #   -NoCrawl              never crawl; ship only an index that already exists
-#   -CrawlPages <n>       page budget for the starter crawl (default: 2400)
+#   -CrawlPages <n>       page budget for the starter crawl (default: 4000)
 #   -HostCaps <spec>      per-host page caps for the crawl, "host=n,host=n"
 #   -LogDirectory <path>  where the build logs go (default: build-logs)
 #
@@ -25,7 +25,7 @@ param(
     [switch]$NoInstaller,
     [string]$Index = "search/data/search.db",
     [switch]$NoCrawl,
-    [int]$CrawlPages = 2400,
+    [int]$CrawlPages = 4000,
     # Big reference sites can carry far more of the index than a news front page,
     # so their allowance is set per host instead of by the single global number.
     [string]$HostCaps = "en.wikipedia.org=500,simple.wikipedia.org=150,developer.mozilla.org=120,nasa.gov=120,docs.python.org=100,go.dev=80,nodejs.org=80,sqlite.org=80,doc.rust-lang.org=80,arxiv.org=80,gutenberg.org=150,openlibrary.org=80",
