@@ -1,5 +1,35 @@
 # Test results
 
+## 2026-12-22 — web search round (SearXNG provider), local run
+
+```
+cd search && cargo test --release   → 63 passed, 0 failed   (23 new this round)
+```
+
+The 23 new tests, all runnable with no network:
+
+| Area | Tests |
+|---|---|
+| Provider failure matrix (in-process HTTP server) | JSON parsed with engine attribution (`engines: []` merged, URL-less rows dropped), 403 when JSON is disabled, **200 + HTML anti-bot page**, limiter 429, slow instance → `Timeout` inside the budget, empty set → `Empty`, refused connection → `Failed` not a panic |
+| Provider config | nothing configured by default, bare host gets a scheme, timeout floor of 250 ms |
+| Hybrid merge | `canonical_key` agreement across `www.`/scheme/fragment/`utm_*`, real query parameters preserved, cache bounded at 128 entries, index duplicates dropped (`section_for`), pending ≠ result, no provider ≠ failure |
+| Page rendering | pending block promises nothing, unconfigured says so plainly, external rows carry `web · <engine>` and the external tag, empty snippet stays empty, titles/URLs escaped, timeout explained |
+
+### Search quality with the web layer (165 held-out queries)
+
+Full report: [XIRO_WEB_EVAL.md](XIRO_WEB_EVAL.md). Index `/var/tmp/full/index.db`
+(5 028 docs / 231 sites), stand-in instance from `tools/mock_searxng.py`.
+
+| provider state | hit@1 | hit@10 | zero-result | p50 | p95 |
+|---|---|---|---|---|---|
+| not configured | 0.430 | 0.461 | 9 / 165 | — | — |
+| answering | 0.473 | **0.782** | 0 / 165 | 44 ms | 44 ms |
+| flaky (83 % success) | 0.467 | 0.721 | 1 / 165 | 44 ms | 1 444 ms |
+| 403 / anti-bot HTML / refused / 10 s slow | 0.430 | 0.461 | 9 / 165 | 2–2 501 ms | — |
+
+Page latency is independent of the provider: **7–13 ms** with a dead, slow or
+misconfigured instance, because the web block loads after the page is sent.
+
 ## 2026-12-22 — navigational search round (run 51816618610, commit 970b61a): 36 passed, 0 failed
 
 The Windows job is green on the first attempt for this commit: **`Passed 36 ·

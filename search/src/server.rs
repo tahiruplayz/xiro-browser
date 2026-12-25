@@ -17,10 +17,12 @@ use std::time::{Duration, Instant};
 
 use crate::db::Store;
 use crate::pages;
+use crate::hybrid::{self, WebCache};
+use crate::providers::searxng::Searxng;
 use crate::search::{self, SearchOptions};
 
 pub struct App {
-    pub store: Mutex<Store>,
+    pub store: Arc<Mutex<Store>>,
     client: reqwest::Client,
     icons: Mutex<IconCache>,
     /// Answers already computed for the same words, keyed by the full query
@@ -28,6 +30,11 @@ pub struct App {
     /// index know this?" probe all repeat the same query; the index only changes
     /// when something crawls, so a short-lived copy is always correct.
     answers: Mutex<HashMap<String, (String, Instant)>>,
+    /// The external provider, when one is configured. `None` is the shipped
+    /// state and is not an error: XIRO then answers from its own index.
+    searxng: Option<Arc<Searxng>>,
+    /// Short-lived copies of provider answers, bounded by count and TTL.
+    web_cache: WebCache,
 }
 
 /// How many recent answers are kept, and for how long.
@@ -36,16 +43,25 @@ const ANSWER_TTL: Duration = Duration::from_secs(120);
 
 impl App {
     pub fn new(store: Store) -> Result<Self> {
+        Self::with_provider(store, None)
+    }
+
+    /// Build the app with an optional external provider. The endpoint comes from
+    /// `--searxng`, `XIRO_SEARXNG_URL` or `search/searxng.txt`; see
+    /// docs/XIRO_SEARXNG.md.
+    pub fn with_provider(store: Store, searxng: Option<Arc<Searxng>>) -> Result<Self> {
         let client = reqwest::Client::builder()
             .user_agent("XiroSearchBot/0.1 (+http://127.0.0.1:8720/about)")
             .timeout(Duration::from_secs(8))
             .redirect(reqwest::redirect::Policy::limited(4))
             .build()?;
         Ok(Self {
-            store: Mutex::new(store),
+            store: Arc::new(Mutex::new(store)),
             client,
             icons: Mutex::new(IconCache::default()),
             answers: Mutex::new(HashMap::new()),
+            searxng,
+            web_cache: WebCache::default(),
         })
     }
 }
@@ -122,26 +138,74 @@ async fn search_page(
     if raw_query.is_empty() {
         return axum::response::Redirect::to("/").into_response();
     }
-    let response = {
-        let mut store = app.store.lock().unwrap();
-        let _ = store.ensure_vocab();
-        let result = search::search(&store, &raw_query, &opts);
-        if let Ok(response) = &result {
-            let _ = store.log_query(&raw_query);
-            if response.total == 0 {
-                let _ = store.log_follow_up(&raw_query, &raw_query);
-            }
-        }
-        result
-    };
-    match response {
-        Ok(response) => Html(pages::results_page(&response, &kind)).into_response(),
-        Err(error) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Html(pages::error_page(500, &format!("Search failed: {error}"))),
-        )
-            .into_response(),
+    {
+        let store = Arc::clone(&app.store);
+        let _ = tokio::task::spawn_blocking(move || {
+            let guard = store.lock().unwrap_or_else(|p| p.into_inner());
+            let _ = guard.ensure_vocab();
+        })
+        .await;
     }
+    // Local index and external provider run together; the local answer is used
+    // The page does not wait on the provider: the index answers in a few
+    // milliseconds and the web block arrives through `/api/web` behind it.
+    let (response, web) = hybrid::search_for_page(
+        &app.store,
+        &raw_query,
+        &opts,
+        app.searxng.clone(),
+        &app.web_cache,
+    )
+    .await;
+    if let Ok(mut store) = app.store.lock() {
+        let _ = store.log_query(&raw_query);
+    }
+    let kind = kind;
+    Html(pages::results_page(&response, &kind, web.as_ref())).into_response()
+}
+
+/// The web half of a result page, fetched by the page itself after it renders.
+///
+/// Returns an HTML fragment, not JSON: the block is rendered by exactly the
+/// same builder the page uses, so the two can never drift apart. When no
+/// provider is configured this is never called — the page already says so.
+async fn api_web(
+    State(app): State<Arc<App>>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let raw = params.get("q").cloned().unwrap_or_default();
+    let raw = raw.trim().to_string();
+    if raw.is_empty() || app.searxng.is_none() {
+        return (StatusCode::NO_CONTENT, "").into_response();
+    }
+    let opts = SearchOptions::default();
+
+    // The local results are needed only to suppress pages the index already
+    // shows; they are cheap (a few milliseconds) and do not go out again.
+    let local = {
+        let store = Arc::clone(&app.store);
+        let raw = raw.clone();
+        tokio::task::spawn_blocking(move || {
+            let guard = store.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            search::search(&guard, &raw, &opts)
+        })
+        .await
+    };
+    let local_urls: Vec<String> = match local {
+        Ok(Ok(response)) => response.results.iter().map(|r| r.url.clone()).collect(),
+        // Without them the fragment can still be shown: only de-duplication is
+        // weaker, and duplicates are better than an empty section.
+        _ => Vec::new(),
+    };
+
+    let (results, report, cached) = hybrid::fetch_web(
+        app.searxng.clone(),
+        &app.web_cache,
+        &raw,
+    )
+    .await;
+    let section = hybrid::section_for(&report, results, cached, &local_urls);
+    Html(pages::web_section_html(&section)).into_response()
 }
 
 /// The XIRO mark, straight from the brand file (see tools/brand/make-icons.py).
@@ -242,25 +306,27 @@ async fn api_search(
     if let Some(body) = cached_answer(&app, &key) {
         return json(StatusCode::OK, serde_json::from_str(&body).unwrap_or_default());
     }
-    let result = {
-        let mut store = app.store.lock().unwrap();
-        let outcome = search::search(&store, &raw_query, &opts);
-        if outcome.is_ok() {
-            let _ = store.log_query(&raw_query);
-        }
-        outcome
-    };
-    match result {
-        Ok(response) => {
-            let value = serde_json::to_value(&response).unwrap_or_default();
-            remember_answer(&app, key, &value.to_string());
-            json(StatusCode::OK, value)
-        }
-        Err(error) => json(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            serde_json::json!({"error": error.to_string()}),
-        ),
+    let outcome = hybrid::search(
+        &app.store,
+        &raw_query,
+        &opts,
+        app.searxng.clone(),
+        &app.web_cache,
+    )
+    .await;
+    if let Ok(mut store) = app.store.lock() {
+        let _ = store.log_query(&raw_query);
     }
+    let mut value = serde_json::to_value(&outcome.local).unwrap_or_default();
+    if let (Some(section), Some(object)) = (&outcome.web, value.as_object_mut()) {
+        object.insert("web".to_string(), serde_json::to_value(section).unwrap_or_default());
+    }
+    // Only a purely local answer is safe to cache: an external answer must not
+    // outlive its own provider cache.
+    if app.searxng.is_none() {
+        remember_answer(&app, key, &value.to_string());
+    }
+    json(StatusCode::OK, value)
 }
 
 async fn api_suggest(
@@ -461,6 +527,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/", get(index))
         .route("/search", get(search_page))
         .route("/api/search", get(api_search))
+        .route("/api/web", get(api_web))
         .route("/api/suggest", get(api_suggest))
         .route("/api/stats", get(api_stats))
         .route("/about", get(about))

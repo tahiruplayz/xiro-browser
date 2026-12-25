@@ -1,0 +1,38 @@
+# XIRO's SearXNG settings: the smallest change that makes the JSON API work.
+#
+# Stock SearXNG enables only `html`, and a request for another format is
+# answered with 403 on purpose. XIRO needs `json`.
+use_default_settings: true
+
+general:
+  instance_name: "XIRO web provider"
+  contact_url: false
+
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
+
+server:
+  # Generate your own: openssl rand -hex 32
+  secret_key: "please-change-this-to-a-random-string"
+  # The limiter blocks non-browser clients with 429. Leave it off for a private
+  # instance on localhost/LAN; turn it on if you expose this to the internet.
+  limiter: false
+  image_proxy: false
+
+ui:
+  static_use_hash: true
+
+# Keep the engine list short: every enabled engine is another chance for the
+# whole search to be slow. These four cover general web, news and reference.
+engines:
+  - name: google
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: wikipedia
+    disabled: false

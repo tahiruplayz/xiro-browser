@@ -121,6 +121,9 @@ pub struct SearchResult {
     pub source: String,
     /// For a registry result: whether XIRO also has pages from this site.
     pub indexed: bool,
+    /// For a web result: the upstream engine that produced it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub engine: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -140,6 +143,38 @@ pub struct SearchResponse {
     /// `navigational` when the query named a destination and the official
     /// address is pinned first, `informational` otherwise.
     pub intent: String,
+    /// What the external provider did, when one is configured. `None` until the
+    /// hybrid layer fills it in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provider: Option<crate::providers::ProviderReport>,
+}
+
+impl SearchResponse {
+    /// A response that says a search could not run, instead of an error page
+    /// that discards the query.
+    pub fn failed(query: &str, why: &str) -> SearchResponse {
+        SearchResponse {
+            query: query.trim().to_string(),
+            total: 0,
+            page: 1,
+            per_page: PER_PAGE,
+            pages: 0,
+            elapsed_ms: 0.0,
+            corrected: None,
+            relaxed: false,
+            results: Vec::new(),
+            related: Vec::new(),
+            took_candidates: 0,
+            intent: "informational".to_string(),
+            provider: Some(crate::providers::ProviderReport {
+                provider: "xiro-index".to_string(),
+                state: crate::providers::ProviderState::Failed,
+                results: 0,
+                took_ms: 0.0,
+                detail: Some(why.to_string()),
+            }),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -617,6 +652,7 @@ pub fn search(store: &Store, raw: &str, opts: &SearchOptions) -> Result<SearchRe
         related: Vec::new(),
         took_candidates: 0,
         intent: "informational".to_string(),
+        provider: None,
     };
 
     if parsed.is_empty() {
@@ -805,6 +841,7 @@ pub fn search(store: &Store, raw: &str, opts: &SearchOptions) -> Result<SearchRe
             matched_terms: *hits,
             source: "index".to_string(),
             indexed: true,
+            engine: None,
         });
     }
 
@@ -864,6 +901,7 @@ fn official_result(
         matched_terms: parsed.tokens.len(),
         source: "registry".to_string(),
         indexed,
+        engine: None,
     })
 }
 

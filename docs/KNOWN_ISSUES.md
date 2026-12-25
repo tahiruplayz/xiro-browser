@@ -172,3 +172,38 @@ If any of these appear on Windows, treat them as real bugs.
   crops the tile out of the 1536×1024 PNG, masks the corners and writes the icon
   set; it does not redraw the mark. A transparent master (PNG or SVG) would give
   a cleaner edge at 16–32 px and should replace it when it exists.
+
+## Web search round (SearXNG provider)
+
+- **No web provider is configured out of the box, and there cannot honestly be
+  one.** Public SearXNG instances disable the JSON API by default (a request for
+  `format=json` is answered with **403** on purpose), several answer **200 with
+  an HTML anti-bot page**, and the ones that do answer enforce a limiter (**429**
+  for non-browser clients). Every free hosting option either needs a credit card,
+  sleeps (Render 15 min, Koyeb 1 h) or reclaims idle instances (Oracle). So the
+  shipped build answers from its own index and says so in one line under the
+  results; a web provider is one line of configuration for whoever wants one. See
+  [XIRO_SEARXNG.md](XIRO_SEARXNG.md).
+- **The 165-query web set is scored against a mock instance, not the open web.**
+  `search/tools/mock_searxng.py` returns hand-written canonical URLs; it exists to
+  exercise the code path and the failure modes, and its numbers prove the
+  plumbing, not ranking quality against a real engine. The evaluation report says
+  this in the same words: [XIRO_WEB_EVAL.md](XIRO_WEB_EVAL.md).
+- **Only page 1 of an external search is ever requested.** Providers paginate
+  differently, so XIRO's pager applies to the index; the web block is one page by
+  design. A query whose answer is on page 2 of someone else's engine will not get
+  there through XIRO.
+- **The web block is not part of `/api/search` ranking.** The JSON API appends
+  external results after the index results and reports the provider in a `web`
+  object; it does not re-rank across sources. That is deliberate (a crawled result
+  and an external one are not comparable), but it does mean a very good external
+  answer can never outrank a weak index answer inside the same page — except for
+  the "thin index" rule, which moves the whole block to the top.
+- **Two labels in `search/eval/web_queries.tsv` name one form of an address.**
+  `gmail` is labelled `mail.google.com` and `spotify` `open.spotify.com`; the
+  registry card and the index answer `gmail.com` and `www.spotify.com`, which
+  redirect to the same places. Both count as misses in the numbers, and the file
+  was *not* edited afterwards to turn misses into hits.
+- **The mock's ~44 ms provider latency is an artefact.** Python's
+  `BaseHTTPRequestHandler` writes headers and body separately, which interacts
+  with delayed ACKs; a real instance's latency is dominated by its engines.

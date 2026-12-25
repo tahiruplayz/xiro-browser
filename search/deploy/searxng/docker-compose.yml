@@ -1,0 +1,28 @@
+# A SearXNG instance for XIRO Search, reachable only from this machine.
+#
+#   docker compose up -d
+#   curl -s 'http://127.0.0.1:8080/search?q=rust&format=json' | head -c 120
+#   xiro-search serve --db index.db --searxng http://127.0.0.1:8080
+#
+# Nothing here is bundled with XIRO's Windows installer: this file is for the
+# person who wants a web provider, and it stays outside the application.
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: xiro-searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      - SEARXNG_BASE_URL=http://127.0.0.1:8080/
+      - SEARXNG_SETTINGS_PATH=/etc/searxng/settings.yml
+    # A single-user metasearch proxy does not need a datacentre's worth of RAM.
+    mem_limit: 512m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

@@ -14,8 +14,10 @@ mod crawl;
 mod db;
 mod eval;
 mod extract;
+mod hybrid;
 mod intent;
 mod pages;
+mod providers;
 mod registry;
 mod search;
 mod server;
@@ -23,7 +25,7 @@ mod text;
 
 use anyhow::{bail, Context, Result};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -33,6 +35,29 @@ use crate::db::Store;
 struct Args {
     command: String,
     flags: HashMap<String, String>,
+}
+
+/// Where the SearXNG endpoint comes from, in priority order:
+///
+/// 1. `--searxng <url>` on the command line;
+/// 2. `XIRO_SEARXNG_URL` in the environment;
+/// 3. a one-line `searxng.txt` next to the index database.
+///
+/// All three are ways to configure a deployment. None of them require a key, an
+/// account or a paid service, and none of them run by default: with no endpoint
+/// configured XIRO answers from its own index and says so.
+fn provider_from(args: &Args, db: &Path) -> Option<std::sync::Arc<providers::searxng::Searxng>> {
+    let timeout = args.number("searxng-timeout-ms", providers::searxng::DEFAULT_TIMEOUT_MS);
+    let endpoint = args
+        .get("searxng")
+        .map(|v| v.to_string())
+        .or_else(|| std::env::var("XIRO_SEARXNG_URL").ok())
+        .or_else(|| {
+            let side = db.parent().unwrap_or(Path::new(".")).join("searxng.txt");
+            std::fs::read_to_string(side).ok()
+        });
+    let endpoint = endpoint.as_deref().map(str::trim).filter(|e| !e.is_empty());
+    providers::searxng::Searxng::new(endpoint, timeout).map(std::sync::Arc::new)
 }
 
 fn parse_args() -> Result<Args> {
@@ -351,14 +376,34 @@ fn run_index_dir(args: &Args) -> Result<()> {
     Ok(())
 }
 
-fn run_eval(args: &Args) -> Result<()> {
+async fn run_eval(args: &Args) -> Result<()> {
     let store = open_store(args)?;
     let file = args.get("file").context("--file queries.tsv is required")?;
     let cases = eval::load_cases_with_categories(std::path::Path::new(file))?;
     if cases.is_empty() {
         bail!("no cases in {file}");
     }
-    let report = eval::run_categorised(&store, &cases)?;
+    let provider = provider_from(args, std::path::Path::new(
+        args.get("db").unwrap_or("index.db"),
+    ));
+    let report = if provider.is_some() {
+        // Same query set, measured through the path users actually hit: local
+        // index and external provider running in parallel.
+        let shared = Arc::new(Mutex::new(store));
+        let gap = args.number("gap-ms", 0);
+        let mut measured = Vec::new();
+        for (index, (query, expected, _)) in cases.iter().enumerate() {
+            if gap > 0 && index > 0 {
+                tokio::time::sleep(Duration::from_millis(gap)).await;
+            }
+            measured.push((query.clone(), expected.clone()));
+        }
+        let mut report = eval::run_hybrid(&shared, &measured, provider).await?;
+        report.categories = eval::categorise(&cases, &report.details, report.mean_ms);
+        report
+    } else {
+        eval::run_categorised(&store, &cases)?
+    };
     println!("cases            {}", report.cases);
     println!("hit@1            {:.3}", report.hit_at_1);
     println!("hit@3            {:.3}", report.hit_at_3);
@@ -368,6 +413,23 @@ fn run_eval(args: &Args) -> Result<()> {
     println!("ndcg@10          {:.3}", report.ndcg_at_10);
     println!("zero-result      {}", report.zero_result_queries);
     println!("mean latency     {:.2} ms", report.mean_ms);
+    if let (Some(p50), Some(p95)) = (report.p50_ms, report.p95_ms) {
+        println!("p50 latency      {:.2} ms", p50);
+        println!("p95 latency      {:.2} ms", p95);
+    }
+    if let Some(provider) = &report.provider {
+        println!();
+        println!("provider         {}", if provider.provider.is_empty() { "none configured" } else { &provider.provider });
+        println!(
+            "  states         ok {} / empty {} / timeout {} / failed {} / not-configured {}",
+            provider.ok, provider.empty, provider.timeout, provider.failed, provider.not_configured
+        );
+        println!("  success rate   {:.3}", provider.success_rate);
+        println!("  dups removed   {}", provider.duplicates_removed);
+        if !provider.provider.is_empty() {
+            println!("  provider p50   {:.1} ms / p95 {:.1} ms", provider.p50_ms, provider.p95_ms);
+        }
+    }
     if !report.categories.is_empty() {
         println!();
         println!("{:<14}{:>7}{:>9}{:>8}{:>8}{:>8}", "category", "cases", "no-result", "hit@1", "hit@5", "hit@10");
@@ -437,7 +499,20 @@ async fn main() -> Result<()> {
     match args.command.as_str() {
         "serve" => {
             let store = open_store(&args)?;
-            let app = Arc::new(server::App::new(store)?);
+            let db_path = args.get("db").unwrap_or("index.db").to_string();
+            let provider = provider_from(&args, Path::new(&db_path));
+            match &provider {
+                Some(searxng) => println!(
+                    "web provider: SearXNG at {} ({} ms timeout)",
+                    searxng.endpoint(),
+                    searxng.timeout().as_millis()
+                ),
+                None => println!(
+                    "web provider: none configured (own index only). Set --searxng, \
+                     XIRO_SEARXNG_URL or search/searxng.txt to add one."
+                ),
+            }
+            let app = Arc::new(server::App::with_provider(store, provider)?);
             let port = args.number("port", 8720) as u16;
             let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
             server::serve(app, addr).await?;
@@ -450,7 +525,7 @@ async fn main() -> Result<()> {
             print_stats(&store)?;
         }
         "compact" => run_compact(&args)?,
-        "eval" => run_eval(&args)?,
+        "eval" => run_eval(&args).await?,
         "bench" => run_bench(&args)?,
         other => bail!("unknown command {other:?}; try serve, crawl, index, compact, stats, eval, bench"),
     }

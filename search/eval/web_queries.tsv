@@ -1,0 +1,169 @@
+# Held-out web-style query set for `xiro-search eval --file eval/web_queries.tsv`.
+# query <TAB> expected URL prefix(es) <TAB> category
+# Written from where a person would expect to land, before any ranking run;
+# the expected column was not edited after seeing results.
+youtube	https://www.youtube.com/	navigational-brand
+github	https://github.com/	navigational-brand
+google	https://www.google.com/	navigational-brand
+gmail	https://mail.google.com/	navigational-brand
+reddit	https://www.reddit.com/	navigational-brand
+wikipedia	https://www.wikipedia.org/	navigational-brand
+facebook	https://www.facebook.com/	navigational-brand
+instagram	https://www.instagram.com/	navigational-brand
+netflix	https://www.netflix.com/	navigational-brand
+amazon	https://www.amazon.com/	navigational-brand
+whatsapp	https://www.whatsapp.com/	navigational-brand
+chatgpt	https://chatgpt.com/	navigational-brand
+openai	https://openai.com/	navigational-brand
+stack overflow	https://stackoverflow.com/	navigational-brand
+linkedin	https://www.linkedin.com/	navigational-brand
+microsoft	https://www.microsoft.com/	navigational-brand
+apple	https://www.apple.com/	navigational-brand
+spotify	https://open.spotify.com/	navigational-brand
+twitch	https://www.twitch.tv/	navigational-brand
+discord	https://discord.com/	navigational-brand
+pinterest	https://www.pinterest.com/	navigational-brand
+quora	https://www.quora.com/	navigational-brand
+notion	https://www.notion.so/	navigational-brand
+figma	https://www.figma.com/	navigational-brand
+canva	https://www.canva.com/	navigational-brand
+dropbox	https://www.dropbox.com/	navigational-brand
+slack	https://slack.com/	navigational-brand
+zoom	https://zoom.us/	navigational-brand
+telegram	https://telegram.org/	navigational-brand
+duckduckgo	https://duckduckgo.com/	navigational-brand
+bing	https://www.bing.com/	navigational-brand
+yahoo	https://www.yahoo.com/	navigational-brand
+youtub	https://www.youtube.com/	navigational-typo
+youtue	https://www.youtube.com/	navigational-typo
+githb	https://github.com/	navigational-typo
+gihub	https://github.com/	navigational-typo
+googel	https://www.google.com/	navigational-typo
+gogle	https://www.google.com/	navigational-typo
+redit	https://www.reddit.com/	navigational-typo
+reditt	https://www.reddit.com/	navigational-typo
+wikipeda	https://www.wikipedia.org/	navigational-typo
+wikedpedia	https://www.wikipedia.org/	navigational-typo
+facebok	https://www.facebook.com/	navigational-typo
+instagrm	https://www.instagram.com/	navigational-typo
+netflx	https://www.netflix.com/	navigational-typo
+amazn	https://www.amazon.com/	navigational-typo
+whatsap	https://www.whatsapp.com/	navigational-typo
+linkdin	https://www.linkedin.com/	navigational-typo
+micrsoft	https://www.microsoft.com/	navigational-typo
+spotfy	https://open.spotify.com/	navigational-typo
+twich	https://www.twitch.tv/	navigational-typo
+discrd	https://discord.com/	navigational-typo
+daraz	https://www.daraz.pk/	pakistan
+olx pakistan	https://www.olx.com.pk/	pakistan
+jazz	https://www.jazz.com.pk/	pakistan
+jazzcash	https://www.jazzcash.com.pk/	pakistan
+zong	https://www.zong.com.pk/	pakistan
+ufone	https://www.ufone.com/	pakistan
+telenor pakistan	https://www.telenor.com.pk/	pakistan
+easypaisa	https://easypaisa.com.pk/	pakistan
+hbl	https://www.hbl.com/	pakistan
+meezan bank	https://www.meezanbank.com/	pakistan
+nadra	https://www.nadra.gov.pk/	pakistan
+pta	https://www.pta.gov.pk/	pakistan
+hec	https://www.hec.gov.pk/	pakistan
+aiou	https://www.aiou.edu.pk/	pakistan
+nust	https://nust.edu.pk/	pakistan
+lums	https://lums.edu.pk/	pakistan
+fast nuces	https://www.nu.edu.pk/	pakistan
+punjab university	https://pu.edu.pk/	pakistan
+gc university lahore	https://gcu.edu.pk/	pakistan
+bise lahore	https://www.biselahore.com/	pakistan
+fbr	https://www.fbr.gov.pk/	pakistan
+punjab government	https://punjab.gov.pk/	pakistan
+pakistan railways	https://www.pakrail.gov.pk/	pakistan
+pia	https://www.piac.com.pk/	pakistan
+ppsc	https://www.ppsc.gop.pk/	pakistan
+nts	https://www.nts.org.pk/	pakistan
+rust documentation	https://doc.rust-lang.org/book/ https://doc.rust-lang.org/	programming
+python docs	https://docs.python.org/3/	programming
+python documentation	https://docs.python.org/3/	programming
+mdn javascript	https://developer.mozilla.org/en-US/docs/Web/JavaScript	programming
+javascript map method	https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map	programming
+react documentation	https://react.dev/	programming
+react hooks	https://react.dev/reference/react	programming
+node js docs	https://nodejs.org/docs/latest/api/ https://nodejs.org/	programming
+typescript handbook	https://www.typescriptlang.org/docs/handbook/	programming
+go documentation	https://go.dev/doc/	programming
+django documentation	https://docs.djangoproject.com/	programming
+numpy documentation	https://numpy.org/doc/	programming
+pandas documentation	https://pandas.pydata.org/docs/	programming
+pytorch docs	https://pytorch.org/docs/	programming
+tensorflow api	https://www.tensorflow.org/api_docs	programming
+docker documentation	https://docs.docker.com/	programming
+kubernetes docs	https://kubernetes.io/docs/	programming
+git documentation	https://git-scm.com/doc	programming
+github actions	https://docs.github.com/en/actions	programming
+npm registry	https://www.npmjs.com/	programming
+crates.io	https://crates.io/	programming
+pypi	https://pypi.org/	programming
+sql join types	https://en.wikipedia.org/wiki/Join_(SQL)	programming
+css grid	https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout	programming
+tailwind css docs	https://tailwindcss.com/docs	programming
+vite	https://vitejs.dev/	programming
+next.js docs	https://nextjs.org/docs	programming
+regex tester	https://regex101.com/	programming
+json formatter	https://jsonformatter.org/	programming
+vim cheatsheet	https://vim.rtorr.com/	programming
+bash scripting tutorial	https://www.gnu.org/software/bash/manual/	programming
+how to use github actions	https://docs.github.com/en/actions	programming
+what is a race condition	https://en.wikipedia.org/wiki/Race_condition	programming
+difference between git merge and rebase	https://git-scm.com/book/en/v2	programming
+matric past papers	https://www.biselahore.com/	education
+fsc physics notes	https://www.ilmkidunya.com/	education
+ielts	https://www.ielts.org/	education
+css exam pakistan	https://www.fpsc.gov.pk/	education
+khan academy	https://www.khanacademy.org/	education
+coursera	https://www.coursera.org/	education
+edx	https://www.edx.org/	education
+mit opencourseware	https://ocw.mit.edu/	education
+duolingo	https://www.duolingo.com/	education
+sat	https://satsuite.collegeboard.org/sat	education
+hecf scholarship	https://www.hec.gov.pk/	education
+nust entry test	https://nust.edu.pk/	education
+how to prepare for ppsc	https://www.ppsc.gop.pk/	education
+online learning platforms	https://www.coursera.org/	education
+what is photosynthesis	https://en.wikipedia.org/wiki/Photosynthesis	education
+punjab university admissions	https://pu.edu.pk/	education
+best books for css english	https://www.fpsc.gov.pk/	education
+nts test result	https://www.nts.org.pk/	education
+fsc part 1 chemistry chapters	https://www.ilmkidunya.com/	education
+how long is a semester	https://en.wikipedia.org/wiki/Academic_term	education
+what is quantum computing	https://en.wikipedia.org/wiki/Quantum_computing	informational
+how does wifi work	https://en.wikipedia.org/wiki/Wi-Fi	informational
+what is an api	https://en.wikipedia.org/wiki/API	informational
+how does https work	https://en.wikipedia.org/wiki/HTTPS	informational
+what is machine learning	https://en.wikipedia.org/wiki/Machine_learning	informational
+how do solar panels work	https://en.wikipedia.org/wiki/Solar_panel	informational
+what is inflation	https://en.wikipedia.org/wiki/Inflation	informational
+how to make a budget	https://en.wikipedia.org/wiki/Budget	informational
+what is a vpn	https://en.wikipedia.org/wiki/Virtual_private_network	informational
+why is the sky blue	https://en.wikipedia.org/wiki/Rayleigh_scattering	informational
+how do vaccines work	https://en.wikipedia.org/wiki/Vaccine	informational
+what causes earthquakes	https://en.wikipedia.org/wiki/Earthquake	informational
+how to improve english speaking	https://www.britishcouncil.org/	informational
+what is cloud computing	https://en.wikipedia.org/wiki/Cloud_computing	informational
+how does a refrigerator work	https://en.wikipedia.org/wiki/Refrigerator	informational
+what is the difference between ram and rom	https://en.wikipedia.org/wiki/Random-access_memory	informational
+how to write a cv	https://en.wikipedia.org/wiki/Curriculum_vitae	informational
+what is cryptocurrency	https://en.wikipedia.org/wiki/Cryptocurrency	informational
+how do search engines work	https://en.wikipedia.org/wiki/Search_engine	informational
+best minecraft pvp clients	https://www.lunarclient.com/	topic
+best laptops under 100000 in pakistan	https://www.daraz.pk/	topic
+cheapest mobile packages pakistan	https://www.jazz.com.pk/ https://www.zong.com.pk/	topic
+best free code editors	https://code.visualstudio.com/	topic
+best python web frameworks	https://flask.palletsprojects.com/ https://www.djangoproject.com/	topic
+top universities in pakistan	https://www.hec.gov.pk/	topic
+best online courses for programming	https://www.coursera.org/	topic
+cheap flights from lahore	https://www.piac.com.pk/	topic
+best budget smartphones 2026	https://www.gsmarena.com/	topic
+recommended vpn for pakistan	https://en.wikipedia.org/wiki/Virtual_private_network	topic
+best books to learn rust	https://doc.rust-lang.org/book/	topic
+fastest way to learn javascript	https://developer.mozilla.org/en-US/docs/Web/JavaScript	topic
+best sites to learn english	https://www.britishcouncil.org/	topic
+good budget laptops for students	https://www.daraz.pk/	topic

@@ -2,6 +2,7 @@
 //! script, SVG) so the pages work with no third-party requests at all.
 
 use crate::db::Stats;
+use crate::hybrid::WebSection;
 use crate::search::SearchResponse;
 
 pub fn escape(s: &str) -> String {
@@ -126,6 +127,16 @@ padding:8px 14px;border-radius:999px;transition:.16s}
 main.results{padding:8px 0 80px}
 .statsline{color:var(--muted);font-size:13px;margin:14px 0 18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .badge{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:#b8b8c4;background:#101015}
+.badge.web{color:#cdd7ff;border-color:rgba(124,92,255,.45);background:rgba(124,92,255,.12)}
+.webhead{display:flex;align-items:center;gap:10px;margin:30px 0 4px;padding-top:20px;border-top:1px solid var(--line)}
+.webhead h2{font-size:15px;font-weight:600;color:#e9e9f1;margin:0;letter-spacing:.01em}
+.webtag{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:#8b8b98;background:#0f0f14}
+.webresults .result{border-bottom:0;padding:14px 0 12px}
+.webstatus{margin:14px 0 4px;color:#8b8b98;font-size:12.5px;line-height:1.5}
+.webstatus .muted{color:#63636f}
+.webstatus.pending{color:#a9a9b8;animation:webpulse 1.6s ease-in-out infinite}
+@keyframes webpulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.webstatus.pending{animation:none}}
 .badge.hot{color:#ffb3bd;border-color:rgba(255,59,82,.35);background:rgba(255,59,82,.08)}
 .result{padding:16px 18px;border-radius:16px;margin-bottom:10px;transition:.16s;border:1px solid transparent}
 .result:hover{background:#0e0e12;border-color:#1d1d24}
@@ -324,7 +335,102 @@ fn type_link(query: &str, kind: &str, current: &str, label: &str) -> String {
     )
 }
 
-pub fn results_page(response: &SearchResponse, kind: &str) -> String {
+fn web_status_text(section: &WebSection) -> String {
+    use crate::providers::ProviderState;
+    let status = match section.state {
+        ProviderState::Ok if section.cached => "Web results served from a 90-second cache.",
+        ProviderState::Ok => "Web results came from the configured web provider.",
+        ProviderState::Empty => "The web provider answered with no results for this query.",
+        ProviderState::Timeout => {
+            "The web provider did not answer in time; showing XIRO's own results only."
+        }
+        ProviderState::Failed => {
+            "The web provider could not be used; showing XIRO's own results only."
+        }
+        ProviderState::NotConfigured => {
+            "These results come from the XIRO index. Web results are not enabled on this installation."
+        }
+        ProviderState::Pending => "Searching the web for more results…",
+    };
+    let detail = section
+        .detail
+        .as_deref()
+        .map(|d| format!(" <span class=\"muted\">({})</span>", escape(d)))
+        .unwrap_or_default();
+    let deduped = if section.duplicates_removed > 0 {
+        format!(
+            " {} duplicate(s) already in the index were removed.",
+            section.duplicates_removed
+        )
+    } else {
+        String::new()
+    };
+    format!("{status}{detail}{deduped}")
+}
+
+/// The web half of a result page, as one self-contained block.
+///
+/// Used three ways: inline when the answer was already cached or when no
+/// provider is configured, as an empty placeholder that `/api/web` fills in,
+/// and as the fragment `/api/web` returns. One builder, so all three look and
+/// read the same.
+pub fn web_section_html(section: &WebSection) -> String {
+    use crate::providers::ProviderState;
+    let mut out = String::from("<div class=\"webwrap\">");
+    if matches!(section.state, ProviderState::Pending) {
+        // Nothing is claimed here and nothing spins forever: the block is
+        // replaced as soon as the provider answers, or says it could not.
+        out.push_str(
+            "<div class=\"webhead\"><h2>From the web</h2>\
+<span class=\"webtag\">not from XIRO's index</span></div>\
+<p class=\"webstatus pending\">Searching the web for more results…</p></div>",
+        );
+        return out;
+    }
+    if !section.results.is_empty() {
+        out.push_str(
+            "<div class=\"webhead\"><h2>From the web</h2>\
+<span class=\"webtag\">not from XIRO's index</span></div><div class=\"webresults\">",
+        );
+        for item in &section.results {
+            let host = url::Url::parse(&item.url)
+                .ok()
+                .and_then(|u| u.host_str().map(|h| h.to_string()))
+                .unwrap_or_default();
+            let snippet = if item.snippet.is_empty() {
+                // Nothing is invented to fill the gap.
+                String::new()
+            } else {
+                format!("<p class=\"desc\">{}</p>", escape(&item.snippet))
+            };
+            out.push_str(&format!(
+                r#"<article class="result webb">
+<div class="site"><img src="/favicon?u={url}" alt="" loading="lazy" width="18" height="18">
+<span>{host}</span><span class="badge web">web · {engine}</span></div>
+<h3><a href="{url}">{title}</a></h3>
+{snippet}
+</article>"#,
+                url = escape(&item.url),
+                host = escape(&host),
+                engine = escape(&item.engine),
+                title = escape(&item.title),
+                snippet = snippet
+            ));
+        }
+        out.push_str("</div>");
+    }
+    out.push_str(&format!(
+        "<p class=\"webstatus\">{}</p></div>",
+        web_status_text(section)
+    ));
+    out
+}
+
+pub fn results_page(
+    response: &SearchResponse,
+    kind: &str,
+    web: Option<&crate::hybrid::WebSection>,
+) -> String {
     let q = &response.query;
     let mut items = String::new();
 
@@ -430,6 +536,99 @@ Pages that only mention it are left out of a navigational result.</p>",
         }
     }
 
+    // External results, in their own block with their own attribution. They are
+    // never mixed into the crawled list: a reader can always tell which half of
+    // the page came from XIRO's crawler.
+    //
+    // A page that answered almost nothing from the index leads with the web
+    // block instead of making people scroll past an empty list.
+    let (mut web_top, mut web_section) = match web {
+        None => (String::new(), String::new()),
+        Some(section) => {
+            let block = web_section_html(section);
+            use crate::providers::ProviderState;
+            let local_count = response.results.len();
+            let has_web = !section.results.is_empty();
+            // A pending section is a placeholder that gets filled in by script;
+            // it belongs where the results would have been.
+            // The web block leads when the index has little to say — fewer than
+            // three results, or a result set that only matched after relaxing
+            // the query. A weak answer first is worse than an honest one second.
+            let thin_index = local_count < 3 || response.relaxed;
+            let lead = (has_web || section.state == ProviderState::Pending) && thin_index;
+            if lead {
+                (block, String::new())
+            } else {
+                (String::new(), block)
+            }
+        }
+    };
+
+    // A pending web block is announced before it arrives, so the count line
+    // never implies the index is the only source when it is not.
+    // A pending web block is announced before it arrives, so the count line
+    // never implies the index is the only source when it is not.
+    let web_pending = matches!(
+        web.map(|section| section.state),
+        Some(crate::providers::ProviderState::Pending)
+    );
+
+    // A pending block is a placeholder: mark it so the loader below can find it
+    // and ask for the web half once the page is already on screen.
+    if web_pending {
+        let tag = format!(
+            "<div class=\"webwrap\" id=\"xiro-web\" data-q=\"{}\">",
+            escape(q)
+        );
+        web_top = web_top.replacen("<div class=\"webwrap\">", &tag, 1);
+        web_section = web_section.replacen("<div class=\"webwrap\">", &tag, 1);
+    }
+    let web_loader = if web_pending {
+        r#"<script>
+(function(){
+  var el = document.getElementById('xiro-web');
+  if(!el || !window.fetch){ return; }
+  var q = el.getAttribute('data-q') || '';
+  var done = false;
+  // Slow is not the same as broken: say so once, then keep waiting.
+  var slow = setTimeout(function(){
+    if(done || !el){ return; }
+    var line = el.querySelector('.webstatus');
+    if(line){ line.textContent = 'The web provider is taking longer than usual…'; }
+  }, 1500);
+  function finish(html){
+    done = true; clearTimeout(slow);
+    if(!el){ return; }
+    if(!html){ el.parentNode.removeChild(el); return; }
+    var box = document.createElement('div');
+    box.innerHTML = html;
+    if(box.firstElementChild){ el.parentNode.replaceChild(box.firstElementChild, el); }
+    else { el.parentNode.removeChild(el); }
+    // The count line promised web results below. If none arrived, take the
+    // promise back instead of leaving it standing.
+    if(!document.querySelector('.webb')){
+      var note = document.querySelector('.webnote');
+      if(note){ note.parentNode.removeChild(note); }
+    }
+  }
+  fetch('/api/web?q=' + encodeURIComponent(q), {headers: {'Accept': 'text/html'}})
+    .then(function(r){ if(!r.ok){ throw new Error(String(r.status)); } return r.text(); })
+    .then(finish)
+    .catch(function(){
+      done = true; clearTimeout(slow);
+      if(!el){ return; }
+      el.innerHTML = '<div class="webhead"><h2>From the web</h2>' +
+        '<span class="webtag">not from the XIRO index</span></div>' +
+        '<p class="webstatus">The web provider could not be reached. ' +
+        'The XIRO results above are complete.</p>';
+    });
+})();
+</script>"#
+            .to_string()
+    } else {
+        String::new()
+    };
+
     let mut pager = String::new();
     if response.pages > 1 {
         let link = |page: usize| {
@@ -499,16 +698,45 @@ Pages that only mention it are left out of a navigational result.</p>",
         String::new()
     };
 
-    let count_line = if response.total > 0 {
+    // On the page path the index results and the web block are counted
+    // separately; they are never merged into one list.
+    let external = response
+        .results
+        .iter()
+        .filter(|r| r.source == "web")
+        .count()
+        + web.map(|section| section.results.len()).unwrap_or(0);
+    let local_shown = response.results.len().saturating_sub(
+        response
+            .results
+            .iter()
+            .filter(|r| r.source == "web")
+            .count(),
+    );
+    let web_note = if web_pending {
+        " <span class=\"muted webnote\">· web results below</span>"
+    } else {
+        ""
+    };
+    let count_line = if external > 0 {
         format!(
-            "About <b>{}</b> result{s} from the XIRO index ({q} searched in {ms} ms)",
+            "{local} result{s1} from the XIRO index and {web} from the web ({ms} ms)",
+            local = number(local_shown as i64),
+            s1 = if local_shown == 1 { "" } else { "s" },
+            web = number(external as i64),
+            ms = response.elapsed_ms
+        )
+    } else if response.total > 0 {
+        format!(
+            "About <b>{}</b> result{s} from the XIRO index ({q} searched in {ms} ms){note}",
             number(response.total),
             s = if response.total == 1 { "" } else { "s" },
             q = "the index",
-            ms = response.elapsed_ms
+            ms = response.elapsed_ms,
+            note = web_note
         )
     } else {
-        "No results in the XIRO index".to_string()
+        format!("No results in the XIRO index{web_note}")
     };
 
     // The index covers what has been crawled, so the same words are always one
@@ -527,7 +755,7 @@ Pages that only mention it are left out of a navigational result.</p>",
 <div class=\"kbar\">{box}</div>
 <div class=\"filters\">{f_all}{f_news}{f_images}{f_videos}</div>
 <div class=\"statsline\">{count}{relaxed}<span class=\"badge\">own index</span></div>
-{web}{corrected}{items}{pager}{related}<footer class=\"footerinner\"></footer></div>{footer}",
+{web}{corrected}{web_top}{items}{web_section}{pager}{related}{web_loader}<footer class=\"footerinner\"></footer></div>{footer}",
         head = head(
             &format!("{q} — XIRO Search"),
             &format!("XIRO Search results for {q}")
@@ -544,6 +772,9 @@ Pages that only mention it are left out of a navigational result.</p>",
         f_videos = type_link(q, "videos", kind, "Video pages"),
         count = count_line,
         web = web_bar,
+        web_loader = web_loader,
+        web_top = web_top,
+        web_section = web_section,
         relaxed = relaxed_note,
         corrected = corrected,
         items = items,
@@ -614,4 +845,94 @@ pub fn error_page(code: u16, message: &str) -> String {
         code = code,
         footer = footer()
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hybrid::WebSection;
+    use crate::providers::WebResult;
+    use crate::providers::ProviderState;
+
+    fn section(state: ProviderState, results: Vec<WebResult>) -> WebSection {
+        WebSection {
+            provider: "searxng".to_string(),
+            state,
+            took_ms: 12.0,
+            detail: None,
+            results,
+            duplicates_removed: 0,
+            cached: false,
+        }
+    }
+
+    fn row(url: &str, title: &str, snippet: &str, engine: &str) -> WebResult {
+        WebResult {
+            url: url.to_string(),
+            title: title.to_string(),
+            snippet: snippet.to_string(),
+            engine: engine.to_string(),
+            rank: 1,
+        }
+    }
+
+    #[test]
+    fn a_pending_block_promises_nothing_and_shows_no_result() {
+        let html = web_section_html(&section(ProviderState::Pending, Vec::new()));
+        assert!(html.contains("Searching the web"));
+        assert!(html.contains("webstatus pending"));
+        assert!(!html.contains("<article"), "no results before the provider answers");
+        assert!(!html.contains("result(s)"));
+    }
+
+    #[test]
+    fn an_unconfigured_provider_says_so_plainly() {
+        let html = web_section_html(&section(ProviderState::NotConfigured, Vec::new()));
+        assert!(html.contains("not enabled on this installation"));
+        // The configured service is not named to the reader.
+        assert!(!html.contains("SearXNG"));
+    }
+
+    #[test]
+    fn external_results_carry_their_source_and_are_marked_external() {
+        let html = web_section_html(&section(
+            ProviderState::Ok,
+            vec![row("https://example.org/a", "A page", "A snippet.", "bing")],
+        ));
+        assert!(html.contains("From the web"));
+        assert!(html.contains("not from XIRO&#39;s index") || html.contains("not from XIRO's index"));
+        assert!(html.contains("web · bing"));
+        assert!(html.contains("A snippet."));
+    }
+
+    #[test]
+    fn an_empty_snippet_stays_empty_instead_of_being_filled_in() {
+        let html = web_section_html(&section(
+            ProviderState::Ok,
+            vec![row("https://example.org/a", "A page", "", "bing")],
+        ));
+        assert!(!html.contains("class=\"desc\""));
+    }
+
+    #[test]
+    fn titles_from_the_web_are_escaped() {
+        let html = web_section_html(&section(
+            ProviderState::Ok,
+            vec![row(
+                "https://example.org/?a=1&b=2",
+                "<script>alert(1)</script>",
+                "",
+                "bing",
+            )],
+        ));
+        assert!(!html.contains("<script>alert"));
+        assert!(html.contains("&lt;script&gt;"));
+        assert!(html.contains("a=1&amp;b=2"));
+    }
+
+    #[test]
+    fn a_timeout_is_explained_rather_than_hidden() {
+        let html = web_section_html(&section(ProviderState::Timeout, Vec::new()));
+        assert!(html.contains("did not answer in time"));
+    }
 }
