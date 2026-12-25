@@ -114,12 +114,14 @@ ranking failed: the crawler never reached them. The full per-query output is in
 
 ## Limits (honest list)
 
-- Coverage is 3,687 pages from 258 sites (the build crawls four seed lists: three
-  rounds of hand-picked topics and reference hosts, plus the hosts that a finished
-  crawl's own link graph pointed at). It is not a web index, and it never will be
-  from one machine; it is a working engine with an index big enough for ordinary
-  lookups and a documented path to a bigger one.
-- No JavaScript rendering: pages whose text is drawn by scripts contribute little.
+- Coverage is 5,028 pages from 231 sites (the build crawls five seed lists and
+  takes URLs from each host's advertised sitemaps). It is not a web index, and it
+  never will be from one machine; it is a working engine with an index big enough
+  for ordinary lookups. [XIRO_SEARCH_COVERAGE.md](XIRO_SEARCH_COVERAGE.md) lists
+  exactly which domains came back and which were blocked.
+- No JavaScript rendering: pages whose text is drawn by scripts contribute little,
+  and about one in three of the popular domains in the coverage brief cannot be
+  crawled from a plain HTML client at all (see the coverage report).
 - Images/Videos/News tabs filter on metadata the crawler really extracted
   (OG image/video, publish date, article paths). A site that declares none shows
   nothing there, and no thumbnail is invented.

@@ -1,0 +1,125 @@
+# Coverage query set: 120 queries a person would plausibly type.
+# query <TAB> expected URL prefixes <TAB> category
+# Written before the crawl, from what someone would expect to land on, so that
+# a domain missing from the index is recorded as a coverage gap, not excused.
+
+github actions workflow syntax	https://docs.github.com/	Technology
+git rebase vs merge	https://git-scm.com/ https://gitlab.com/	Technology
+stack overflow how to reverse a list in python	https://stackoverflow.com/	Technology
+mdn javascript array map	https://developer.mozilla.org/	Technology
+css flexbox justify-content	https://www.w3schools.com/ https://developer.mozilla.org/	Technology
+python tutorial lists	https://docs.python.org/	Technology
+rust ownership borrowing	https://doc.rust-lang.org/	Technology
+rust standard library vec	https://doc.rust-lang.org/ https://docs.rs/	Technology
+c# async await	https://learn.microsoft.com/	Technology
+android activity lifecycle	https://developer.android.com/	Technology
+windows 11 install usb	https://learn.microsoft.com/ https://www.microsoft.com/	Technology
+sql join types	https://www.w3schools.com/ https://learn.microsoft.com/	Technology
+docker getting started	https://docs.docker.com/	Technology
+kubernetes pod deployment	https://kubernetes.io/	Technology
+node js fs readfile	https://nodejs.org/	Technology
+postgresql select distinct	https://www.postgresql.org/	Technology
+linux chmod permissions	https://www.gnu.org/ https://man7.org/	Technology
+gitlab ci pipeline	https://docs.gitlab.com/ https://gitlab.com/	Technology
+ncurses terminal colors	https://invisible-island.net/ https://www.gnu.org/	Technology
+typescript generics	https://www.typescriptlang.org/	Technology
+python dictionary comprehension	https://docs.python.org/ https://stackoverflow.com/	Programming
+javascript promise all	https://developer.mozilla.org/	Programming
+c pointer to pointer	https://www.gnu.org/ https://en.cppreference.com/	Programming
+java arraylist vs linkedlist	https://docs.oracle.com/ https://stackoverflow.com/	Programming
+go struct embedding	https://go.dev/	Programming
+bash for loop range	https://www.gnu.org/ https://tldp.org/	Programming
+regex lookahead	https://developer.mozilla.org/ https://www.regular-expressions.info/	Programming
+sqlite fts5 match	https://www.sqlite.org/	Programming
+react useEffect dependency array	https://react.dev/	Programming
+rust tokio spawn	https://docs.rs/ https://tokio.rs/	Programming
+khan academy algebra basics	https://www.khanacademy.org/	Education
+mit opencourseware linear algebra	https://ocw.mit.edu/	Education
+coursera machine learning course	https://www.coursera.org/	Education
+edx computer science	https://www.edx.org/	Education
+openstax calculus volume 1	https://openstax.org/	Education
+what is photosynthesis	https://openstax.org/ https://www.britannica.com/ https://en.wikipedia.org/	Education
+pythagorean theorem proof	https://en.wikipedia.org/ https://www.khanacademy.org/	Education
+essay writing structure	https://www.bbc.co.uk/ https://en.wikipedia.org/	Education
+periodic table groups	https://www.britannica.com/ https://en.wikipedia.org/	Education
+newton laws of motion	https://www.britannica.com/ https://en.wikipedia.org/	Education
+minecraft redstone circuits	https://minecraft.wiki/ https://www.minecraft.net/	Gaming
+minecraft crafting table recipes	https://minecraft.wiki/ https://www.minecraft.net/	Gaming
+roblox studio scripting	https://create.roblox.com/ https://www.roblox.com/	Gaming
+steam refund policy	https://store.steampowered.com/ https://help.steampowered.com/	Gaming
+ign elden ring review	https://www.ign.com/	Gaming
+pcgamer best gaming mouse	https://www.pcgamer.com/	Gaming
+twitch streaming settings	https://www.twitch.tv/ https://help.twitch.tv/	Gaming
+gta 6 release date	https://www.ign.com/ https://www.pcgamer.com/	Gaming
+esports world cup	https://www.espn.com/ https://www.ign.com/	Gaming
+playstation 5 specs	https://www.ign.com/ https://en.wikipedia.org/	Gaming
+bbc world news today	https://www.bbc.com/ https://www.bbc.co.uk/	News
+cnn breaking news	https://www.cnn.com/	News
+reuters business news	https://www.reuters.com/	News
+ap news politics	https://apnews.com/	News
+npr science news	https://www.npr.org/	News
+al jazeera middle east	https://www.aljazeera.com/	News
+the guardian climate news	https://www.theguardian.com/	News
+ycombinator hacker news startup	https://news.ycombinator.com/	News
+election results latest	https://www.reuters.com/ https://www.bbc.com/ https://apnews.com/	News
+ukraine war update	https://www.bbc.com/ https://www.reuters.com/ https://www.aljazeera.com/	News
+dawn news pakistan	https://www.dawn.com/	Pakistan
+geo news urdu headlines	https://www.geo.tv/	Pakistan
+ary news live	https://arynews.tv/	Pakistan
+tribune pakistan lahore	https://tribune.com.pk/	Pakistan
+propakistani mobile prices	https://propakistani.pk/	Pakistan
+the news international islamabad	https://www.thenews.com.pk/	Pakistan
+pakistan budget 2026	https://www.dawn.com/ https://tribune.com.pk/ https://www.thenews.com.pk/	Pakistan
+pakistan cricket team squad	https://www.dawn.com/ https://www.cricbuzz.com/	Pakistan
+karachi weather forecast	https://www.dawn.com/ https://www.geo.tv/	Pakistan
+pakistan rupee dollar rate	https://propakistani.pk/ https://www.dawn.com/	Pakistan
+cricket world cup winners	https://www.icc-cricket.com/ https://www.cricbuzz.com/ https://en.wikipedia.org/	Cricket
+how to play cricket rules	https://www.icc-cricket.com/ https://en.wikipedia.org/	Cricket
+cricbuzz live score	https://www.cricbuzz.com/	Cricket
+icc test rankings	https://www.icc-cricket.com/	Cricket
+babar azam batting average	https://www.cricbuzz.com/ https://www.espn.com/	Cricket
+india vs australia series	https://www.cricbuzz.com/ https://www.icc-cricket.com/	Cricket
+t20 world cup schedule	https://www.icc-cricket.com/ https://www.cricbuzz.com/	Cricket
+off spin vs leg spin	https://en.wikipedia.org/ https://www.cricbuzz.com/	Cricket
+big bash league teams	https://www.espn.com/ https://en.wikipedia.org/	Cricket
+history of cricket	https://en.wikipedia.org/ https://www.britannica.com/	Cricket
+nasa mars rover mission	https://science.nasa.gov/ https://www.nasa.gov/	Science
+what is dark matter	https://science.nasa.gov/ https://en.wikipedia.org/	Science
+esa ariane launch	https://www.esa.int/	Science
+noaa hurricane season forecast	https://www.noaa.gov/	Science
+nih clinical trials diabetes	https://www.nih.gov/ https://pubmed.ncbi.nlm.nih.gov/	Science
+pubmed covid vaccine studies	https://pubmed.ncbi.nlm.nih.gov/	Science
+arxiv large language models	https://arxiv.org/	Science
+nature climate change study	https://www.nature.com/	Science
+science journal crispr	https://www.science.org/	Science
+climate change causes	https://science.nasa.gov/ https://www.noaa.gov/ https://en.wikipedia.org/	Science
+allrecipes banana bread	https://www.allrecipes.com/	Food
+bbc good food chicken curry	https://www.bbcgoodfood.com/	Food
+serious eats pizza dough	https://www.seriouseats.com/	Food
+how to cook rice	https://www.allrecipes.com/ https://www.bbcgoodfood.com/ https://en.wikipedia.org/	Food
+recipe maker	https://www.allrecipes.com/ https://www.bbcgoodfood.com/	Food
+best pasta sauce	https://www.seriouseats.com/ https://www.allrecipes.com/	Food
+roast turkey time	https://www.bbcgoodfood.com/ https://www.allrecipes.com/	Food
+vegetarian dinner ideas	https://www.bbcgoodfood.com/ https://www.allrecipes.com/	Food
+sourdough starter guide	https://www.seriouseats.com/ https://www.bbcgoodfood.com/	Food
+pakistani biryani recipe	https://www.bbcgoodfood.com/ https://www.allrecipes.com/	Food
+what is inflation	https://en.wikipedia.org/ https://www.investopedia.com/	General
+history of pakistan	https://en.wikipedia.org/ https://www.britannica.com/	General
+how to learn english grammar	https://en.wiktionary.org/ https://www.britannica.com/ https://en.wikipedia.org/	General
+definitions dictionary word	https://en.wiktionary.org/ https://www.merriam-webster.com/	General
+britannica world war 2	https://www.britannica.com/	General
+internet archive search	https://archive.org/	General
+gutenberg free ebooks	https://www.gutenberg.org/	General
+reddit programming discussion	https://www.reddit.com/	General
+quora how does gps work	https://www.quora.com/ https://en.wikipedia.org/	General
+medium productivity article	https://medium.com/	General
+youtube video tutorials	https://www.youtube.com/	General
+vimeo video hosting	https://vimeo.com/	General
+ebay selling fees	https://www.ebay.com/	General
+etsy handmade shop	https://www.etsy.com/	General
+walmart store hours	https://www.walmart.com/	General
+aliexpress shipping time	https://www.aliexpress.com/	General
+espn nba scores	https://www.espn.com/	General
+fifa world cup 2026	https://www.fifa.com/	General
+olympics medal table	https://www.espn.com/ https://en.wikipedia.org/	General
+time in pakistan now	https://www.timeanddate.com/ https://www.dawn.com/	General

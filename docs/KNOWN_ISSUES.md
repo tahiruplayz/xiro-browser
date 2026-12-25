@@ -119,3 +119,33 @@ If any of these appear on Windows, treat them as real bugs.
   `ICoreWebView2_2::CookieManager`, which compiled-signature-checked but was never
   executed. Whether a site opens already signed in must be checked by hand, site by
   site; `v20` app-bound cookies cannot move and the wizard says so.
+
+## XIRO Search coverage round
+
+- **Navigational queries lost their first result when the index grew.** Adding
+  58 % more documents (3 177 → 5 028) moved some previously-correct first results
+  down: `rust programming language` (now an `internals.rust-lang.org` welcome
+  thread), `rust blog` (a `rustfoundation.org` guest post), `sqlite`
+  (`sqlite.org/tclsqlite.html`), `chrome developer blog` (`web.dev/blog`). The
+  39-query set went from Hit@1 0.641 to 0.462 while the 120-query coverage set
+  went from 0.250 to 0.450. Two candidate rules — a browse-page penalty and a
+  root-of-matching-host bonus — were measured and both were reverted; see the
+  table in [XIRO_SEARCH_COVERAGE.md](XIRO_SEARCH_COVERAGE.md). The next attempt
+  needs a real authority signal (per-host inbound links already exist in the
+  `hosts` table but are not used per-URL), not another hand-tuned constant.
+- **`c#`, `c++` and `f#` queries match too broadly.** The FTS tokenizer drops the
+  `#`/`+`, so `c#` becomes `c`. Fixing it means writing alias tokens
+  (`csharp`, `cpp`, `fsharp`) into the `stems` column at index time plus
+  query-side expansion, which requires a full re-crawl; it is not done yet.
+- **One in three of the popular domains in the coverage brief cannot be crawled
+  at all.** `stackoverflow.com`, `britannica.com`, `medium.com`, `apnews.com`,
+  `science.org`, `cricbuzz.com`, `ebay.com`, `etsy.com`, `allrecipes.com`,
+  `seriouseats.com`, `nature.com` and the `noaa.gov` apex answer 403/503 to a
+  plain HTML client; `reddit.com`, `quora.com` and `reuters.com` disallow
+  crawling in `robots.txt`; `youtube.com`, `twitch.tv`, `khanacademy.org`,
+  `openstax.org`, `roblox.com`, `fifa.com`, `aliexpress.com`, `vimeo.com` and
+  `espn.com` are JavaScript shells. None of these is bypassed on purpose. The
+  full table is in [XIRO_SEARCH_COVERAGE.md](XIRO_SEARCH_COVERAGE.md).
+- **`npr.org` and `minecraft.net` did not connect** from the build host at all
+  (no HTTP status, a transport failure). They need a re-run from a different
+  network before they are called blocked or crawlable.

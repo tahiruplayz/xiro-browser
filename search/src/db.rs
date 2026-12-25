@@ -342,39 +342,53 @@ impl Store {
         self.conn.execute_batch(
             "UPDATE hosts SET pages = (SELECT COUNT(*) FROM docs WHERE docs.host = hosts.host);",
         )?;
-        let mut inbound: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        // One pass over `links`, not one pass per host.
+        //
+        // This used to run `links.dst LIKE '%' || host || '/%'` once for every
+        // host, which no index can answer: a 4 000-page crawl with 200 hosts and
+        // a quarter of a million links meant tens of millions of substring
+        // comparisons, and it took longer than the crawl itself. SQLite cannot
+        // parse a URL, but it can cut the authority out of the string once.
+        self.conn.execute_batch(
+            "CREATE TEMP TABLE IF NOT EXISTS inbound_by_host(host TEXT PRIMARY KEY, links INTEGER);
+             DELETE FROM inbound_by_host;
+             INSERT INTO inbound_by_host(host, links)
+             SELECT host, COUNT(*) FROM (
+                 SELECT CASE
+                            WHEN instr(rest, '/') > 0 THEN substr(rest, 1, instr(rest, '/') - 1)
+                            ELSE rest
+                        END AS host
+                 FROM (
+                     SELECT substr(LOWER(dst), instr(dst, '://') + 3) AS rest
+                     FROM links
+                     WHERE instr(dst, '://') > 0
+                 )
+             )
+             WHERE host <> ''
+             GROUP BY host;",
+        )?;
+        self.conn.execute_batch(
+            "UPDATE hosts SET
+                 inbound = COALESCE((SELECT links FROM inbound_by_host b WHERE b.host = hosts.host), 0);",
+        )?;
+        // The score is a log curve over the inbound count, clamped to 1.
+        let mut rows: Vec<(String, i64)> = Vec::new();
         {
-            let mut stmt = self
-                .conn
-                .prepare("SELECT host, inbound FROM hosts")?;
-            let rows = stmt.query_map([], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-            })?;
-            for row in rows {
-                let (host, _) = row?;
-                let count: i64 = self
-                    .conn
-                    .query_row(
-                        "SELECT COUNT(*) FROM links
-                         WHERE links.dst LIKE '%' || ?1 || '/%'
-                            OR links.dst LIKE 'https://' || ?1
-                            OR links.dst LIKE 'http://' || ?1",
-                        params![host],
-                        |r| r.get(0),
-                    )
-                    .unwrap_or(0);
-                inbound.insert(host, count);
+            let mut stmt = self.conn.prepare("SELECT host, inbound FROM hosts")?;
+            let iter = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)))?;
+            for row in iter {
+                rows.push(row?);
             }
         }
-        for (host, count) in inbound {
+        for (host, count) in rows {
             let score = if count <= 0 {
                 0.0
             } else {
                 (1.0f64 + count as f64).ln() / 200.0f64.ln()
             };
             self.conn.execute(
-                "UPDATE hosts SET inbound = ?2, score = MIN(1.0, ?3) WHERE host = ?1",
-                params![host, count, score],
+                "UPDATE hosts SET score = MIN(1.0, ?2) WHERE host = ?1",
+                params![host, score],
             )?;
         }
         Ok(())

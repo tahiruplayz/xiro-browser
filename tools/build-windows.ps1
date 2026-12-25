@@ -12,7 +12,7 @@
 #   -NoInstaller          build the executable only, skip the NSIS installer
 #   -Index <path>         index database to ship (default: search/data/search.db)
 #   -NoCrawl              never crawl; ship only an index that already exists
-#   -CrawlPages <n>       page budget for the starter crawl (default: 4000)
+#   -CrawlPages <n>       page budget for the starter crawl (default: 6000)
 #   -HostCaps <spec>      per-host page caps for the crawl, "host=n,host=n"
 #   -LogDirectory <path>  where the build logs go (default: build-logs)
 #
@@ -25,10 +25,14 @@ param(
     [switch]$NoInstaller,
     [string]$Index = "search/data/search.db",
     [switch]$NoCrawl,
-    [int]$CrawlPages = 4000,
+    [int]$CrawlPages = 6000,
     # Big reference sites can carry far more of the index than a news front page,
     # so their allowance is set per host instead of by the single global number.
-    [string]$HostCaps = "en.wikipedia.org=500,simple.wikipedia.org=150,developer.mozilla.org=120,nasa.gov=120,docs.python.org=100,go.dev=80,nodejs.org=80,sqlite.org=80,doc.rust-lang.org=80,arxiv.org=80,gutenberg.org=150,openlibrary.org=80",
+    [string]$HostCaps = "en.wikipedia.org=700,en.wiktionary.org=150,gutenberg.org=150,developer.mozilla.org=120,docs.python.org=100,go.dev=80,nodejs.org=80,sqlite.org=80,doc.rust-lang.org=80,arxiv.org=80,nasa.gov=120,openlibrary.org=80,learn.microsoft.com=120,w3schools.com=100,khanacademy.org=60,allrecipes.com=60,bbcgoodfood.com=60,seriouseats.com=60,espn.com=60,cricbuzz.com=60,dawn.com=60,geo.tv=50,tribune.com.pk=50,minecraft.wiki=60,stackoverflow.com=80",
+    # Sitemaps: how many URLs may come from each seeded site's own sitemap, and
+    # how long the whole sitemap pass may take.
+    [int]$SitemapPages = 40,
+    [int]$SitemapSeconds = 150,
     [string]$LogDirectory = "build-logs"
 )
 
@@ -223,7 +227,7 @@ if (-not $packed -and -not $NoCrawl) {
     try {
         $seedFile = Join-Path $work "seeds.txt"
         $seedLines = [System.Collections.Generic.List[string]]::new()
-        foreach ($list in @("search/seeds.txt", "search/seeds2.txt", "search/seeds3.txt", "search/seeds4.txt")) {
+        foreach ($list in @("search/seeds.txt", "search/seeds2.txt", "search/seeds3.txt", "search/seeds4.txt", "search/seeds5.txt")) {
             if (Test-Path $list) {
                 foreach ($line in Get-Content $list) {
                     if ($line.Trim() -and -not $line.Trim().StartsWith("#")) { $seedLines.Add($line.Trim()) }
@@ -231,11 +235,11 @@ if (-not $packed -and -not $NoCrawl) {
             }
         }
         $seedLines | Sort-Object -Unique | Set-Content -Path $seedFile -Encoding utf8
-        Write-Host "  $($seedLines.Count) seed(s) from search/seeds.txt to seeds4.txt"
+        Write-Host "  $($seedLines.Count) seed(s) from search/seeds.txt to seeds5.txt"
         $crawlLog = Join-Path $stepDir ("{0:00}-{1}.log" -f ($script:stepCount + 1), "crawling-the-starter-index")
         $crawlDb = Join-Path $work "index.db"
         Write-Host "> xiro-search crawl --db $crawlDb --seeds $seedFile --max-pages $CrawlPages" -ForegroundColor DarkGray
-        & $stagedSearch crawl --db $crawlDb --seeds $seedFile --max-pages "$CrawlPages" --per-host 40 --host-caps "$HostCaps" --delay-ms 120 --depth 2 --concurrency 10 2>&1 |
+        & $stagedSearch crawl --db $crawlDb --seeds $seedFile --max-pages "$CrawlPages" --per-host 25 --host-caps "$HostCaps" --sitemaps "$SitemapPages" --sitemap-seconds "$SitemapSeconds" --delay-ms 60 --depth 2 --concurrency 14 2>&1 |
             Tee-Object -FilePath $crawlLog | Out-Host
         $crawlCode = $LASTEXITCODE
         if ($crawlCode -ne 0) {

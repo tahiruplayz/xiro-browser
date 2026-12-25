@@ -2,6 +2,8 @@
 //!
 //!   xiro-search serve  [--db PATH] [--port N]
 //!   xiro-search crawl   --seeds FILE [--max-pages N] [--per-host N] [--delay-ms N] [--depth N]
+//!                        [--host-caps "host=N,..."] [--sitemaps N]
+//!   xiro-search coverage [--db PATH]   (per-domain outcome of the last crawl)
 //!   xiro-search index   --dir PATH          (index HTML files already on disk)
 //!   xiro-search stats   [--db PATH]
 //!   xiro-search compact [--db PATH]        (fold the write-ahead log into the file)
@@ -128,6 +130,66 @@ fn parse_host_caps(raw: Option<&str>) -> Vec<(String, usize)> {
     caps
 }
 
+
+/// Per-domain outcome of the last crawl: what is indexed, and what was refused,
+/// blocked, too thin or not HTML. This is the command the coverage report is
+/// written from, so a domain can never be called "covered" because it is in a
+/// seed file.
+fn run_coverage(args: &Args) -> Result<()> {
+    let store = open_store(args)?;
+    println!("{:<34}{:>7}{:>9}{:>7}{:>7}  notes", "host", "pages", "robots", "errors", "skipped");
+    let mut stmt = store.conn.prepare(
+        "SELECT h.host,
+                (SELECT COUNT(*) FROM docs d WHERE d.host = h.host),
+                (SELECT COUNT(*) FROM frontier f WHERE f.host = h.host AND f.note = 'robots'),
+                (SELECT COUNT(*) FROM frontier f WHERE f.host = h.host AND f.state = 'error'),
+                (SELECT COUNT(*) FROM frontier f WHERE f.host = h.host AND f.state = 'skip' AND f.note <> 'robots')
+         FROM hosts h ORDER BY 2 DESC, 1",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, i64>(1)?,
+            row.get::<_, i64>(2)?,
+            row.get::<_, i64>(3)?,
+            row.get::<_, i64>(4)?,
+        ))
+    })?;
+    let mut indexed = 0;
+    let mut empty = 0;
+    for row in rows {
+        let (host, pages, robots, errors, skipped) = row?;
+        if pages == 0 {
+            empty += 1;
+        } else {
+            indexed += 1;
+        }
+        // The most common reason the host's URLs did not end up indexed.
+        let note: Option<String> = store
+            .conn
+            .query_row(
+                "SELECT note FROM frontier WHERE host = ?1 AND state IN ('skip','error') AND note <> ''
+                 GROUP BY note ORDER BY COUNT(*) DESC LIMIT 1",
+                rusqlite::params![host],
+                |row| row.get(0),
+            )
+            .ok();
+        println!(
+            "{:<34}{:>7}{:>9}{:>7}{:>7}  {}",
+            host,
+            pages,
+            robots,
+            errors,
+            skipped,
+            note.unwrap_or_default()
+        );
+    }
+    println!();
+    println!("hosts with pages   {indexed}");
+    println!("hosts with none    {empty}");
+    Ok(())
+}
+
 async fn run_crawl(args: &Args) -> Result<()> {
     let store = Arc::new(Mutex::new(open_store(args)?));
     let mut seeds: Vec<String> = Vec::new();
@@ -153,6 +215,8 @@ async fn run_crawl(args: &Args) -> Result<()> {
         max_pages: args.number("max-pages", 200) as usize,
         per_host_limit: args.number("per-host", 25) as usize,
         host_caps: parse_host_caps(args.get("host-caps")),
+        sitemap_pages: args.number("sitemaps", 0) as usize,
+        sitemap_budget: Duration::from_secs(args.number("sitemap-seconds", 90)),
         delay: Duration::from_millis(args.number("delay-ms", 1000)),
         max_depth: args.number("depth", 2) as usize,
         concurrency: args.number("concurrency", 6) as usize,
@@ -160,12 +224,13 @@ async fn run_crawl(args: &Args) -> Result<()> {
         follow_external: args.get("follow-external").map(|v| v == "true").unwrap_or(false),
     };
     println!(
-        "crawling {} seed(s): max {} pages, {} per host, {} ms delay, depth {}",
+        "crawling {} seed(s): max {} pages, {} per host, {} ms delay, depth {}, {} sitemap page(s) per host",
         config.seeds.len(),
         config.max_pages,
         config.per_host_limit,
         config.delay.as_millis(),
-        config.max_depth
+        config.max_depth,
+        config.sitemap_pages
     );
     let crawler = Arc::new(crawl::Crawler::new(Arc::clone(&store), config)?);
     let report = crawler.run().await?;
@@ -250,19 +315,36 @@ fn run_index_dir(args: &Args) -> Result<()> {
 fn run_eval(args: &Args) -> Result<()> {
     let store = open_store(args)?;
     let file = args.get("file").context("--file queries.tsv is required")?;
-    let cases = eval::load_cases(std::path::Path::new(file))?;
+    let cases = eval::load_cases_with_categories(std::path::Path::new(file))?;
     if cases.is_empty() {
         bail!("no cases in {file}");
     }
-    let report = eval::run(&store, &cases)?;
+    let report = eval::run_categorised(&store, &cases)?;
     println!("cases            {}", report.cases);
     println!("hit@1            {:.3}", report.hit_at_1);
     println!("hit@3            {:.3}", report.hit_at_3);
+    println!("hit@5            {:.3}", report.hit_at_5);
     println!("hit@10           {:.3}", report.hit_at_10);
     println!("mrr@10           {:.3}", report.mrr_at_10);
     println!("ndcg@10          {:.3}", report.ndcg_at_10);
     println!("zero-result      {}", report.zero_result_queries);
     println!("mean latency     {:.2} ms", report.mean_ms);
+    if !report.categories.is_empty() {
+        println!();
+        println!("{:<14}{:>7}{:>9}{:>8}{:>8}{:>8}", "category", "cases", "no-result", "hit@1", "hit@5", "hit@10");
+        for category in &report.categories {
+            println!(
+                "{:<14}{:>7}{:>9}{:>8.2}{:>8.2}{:>8.2}",
+                category.name,
+                category.cases,
+                category.zero_results,
+                category.hit_at_1,
+                category.hit_at_5,
+                category.hit_at_10
+            );
+        }
+    }
+    println!();
     for case in &report.details {
         match case.found_at {
             Some(index) => println!("  found@{}  {}", index + 1, case.query),
@@ -322,6 +404,7 @@ async fn main() -> Result<()> {
             server::serve(app, addr).await?;
         }
         "crawl" => run_crawl(&args).await?,
+        "coverage" => run_coverage(&args)?,
         "index" => run_index_dir(&args)?,
         "stats" => {
             let store = open_store(&args)?;

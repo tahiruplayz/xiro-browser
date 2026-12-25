@@ -1,0 +1,68 @@
+# Popular-site seeds added for the launch index.
+#
+# Each line is a *starting point* inside a site, not a claim that the site allows
+# crawling: the build records what actually happened per domain in
+# docs/XIRO_SEARCH_COVERAGE.md. Sites that answer with JavaScript-only pages, a
+# paywall, an anti-bot challenge or a robots.txt refusal are listed there as such
+# rather than being counted as covered.
+#
+# Technology
+https://gitlab.com/public/
+https://www.w3schools.com/
+https://learn.microsoft.com/en-us/
+https://developer.android.com/docs
+# Reference
+https://en.wiktionary.org/wiki/Wiktionary:Main_Page
+https://www.britannica.com/
+# Communities
+https://news.ycombinator.com/
+https://www.reddit.com/r/programming/
+https://www.quora.com/topic/Technology
+https://medium.com/topic/technology
+# Video
+https://www.youtube.com/
+https://vimeo.com/
+https://www.twitch.tv/
+# News
+https://www.cnn.com/
+https://www.reuters.com/
+# Education
+https://www.khanacademy.org/
+https://www.coursera.org/
+https://www.edx.org/
+https://ocw.mit.edu/
+https://openstax.org/
+# Science
+https://www.esa.int/
+https://pubmed.ncbi.nlm.nih.gov/
+https://www.nature.com/
+https://www.science.org/
+# Gaming
+https://www.minecraft.net/
+https://www.roblox.com/
+https://store.steampowered.com/
+https://www.ign.com/
+https://www.pcgamer.com/
+https://minecraft.wiki/
+# Pakistan
+https://www.dawn.com/
+https://www.geo.tv/
+https://arynews.tv/
+https://tribune.com.pk/
+https://propakistani.pk/
+https://www.thenews.com.pk/
+# Sports
+https://www.espn.com/
+https://www.cricbuzz.com/
+https://www.fifa.com/
+https://www.icc-cricket.com/
+https://www.bbc.com/sport
+# Shopping
+https://www.ebay.com/
+https://www.etsy.com/
+https://www.walmart.com/
+https://www.aliexpress.com/
+# Food
+https://www.allrecipes.com/
+https://www.bbcgoodfood.com/
+https://www.seriouseats.com/

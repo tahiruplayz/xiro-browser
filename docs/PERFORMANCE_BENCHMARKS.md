@@ -121,3 +121,52 @@ re-asks the prefix. A query the index has never seen still costs the old 2–3 m
   absolute figures above are from a 16 GB, 4-vCPU machine; the code paths and the
   direction of every change are the same, and the tab-suspension and pressure
   behaviour is worth *more* on a smaller machine, not less.
+
+## Coverage round: a bigger index, measured
+
+This round grew the shipped index on purpose. Everything below was measured on
+the development container (2 vCPU / 2 GB Xeon), on the two indexes built for
+[XIRO_SEARCH_COVERAGE.md](XIRO_SEARCH_COVERAGE.md) — the "before" build uses the
+four original seed lists with sitemap discovery off, the "after" build is what
+`tools/build-windows.ps1` now produces.
+
+| | Before | After | Change |
+|---|---|---|---|
+| Documents | 3 177 | 5 028 | +58 % |
+| Sites | 194 | 231 | +19 % |
+| Index size | 57.0 MB | 88.7 MB | +56 % |
+| Words indexed | 5 086 164 | 7 026 951 | +38 % |
+| Crawl wall time | 109 s | 294 s + 159 s sitemap pass | +3.2× |
+| Crawler peak RSS | not recorded | 220 MB | — (capped by `--max-pages`, not by corpus size) |
+
+### Search latency on the bigger index
+
+Both daemons were freshly started for this measurement, served the same 120
+distinct queries plus 200 repeated ones, and were read for RSS immediately
+afterwards. Same binary, same machine, same query set.
+
+| Path | Before (57.0 MB index) | After (88.7 MB index) |
+|---|---|---|
+| In-process eval, 39-query set | 3.03 ms mean | **2.87 ms** mean |
+| In-process eval, 120-query set | — | 3.94 ms mean |
+| `bench`, 50 queries | 2.44 ms mean | 3.16 ms mean |
+| HTTP daemon, 200 repeated requests (answer cache) | 0.38 ms mean, p50 0.36, p95 0.58 | **0.35 ms** mean, p50 0.33, p95 0.49 |
+| HTTP daemon, 120 distinct queries | 4.37 ms mean, p50 4.34, p95 6.64 | **4.48 ms** mean, p50 4.36, p95 8.03 |
+| Daemon RSS after both runs | 3.1 MB | **3.1 MB** |
+
+The reading: a 56 % larger index costs **+2.5 % on the mean of a distinct-query
+HTTP loop** and nothing measurable anywhere else. The daemon does not load the
+index into memory: SQLite's page cache stays capped at 8 MB and the resident
+size is the same 3.1 MB with either index open.
+
+One earlier measurement on this round's bigger index showed 6.05 ms and 41 MB
+RSS; it was taken against a daemon that had also served rendered HTML pages, and
+re-running both servers from a cold start under identical load produced the
+table above. The higher figures are not a second result, they are a sloppier
+one, which is why they are retracted here rather than quoted.
+
+No optimisation claim is made from any of this: it is a size/latency ledger for
+the new index, with the before column produced by the same binary. The wins
+measured last round (repeated queries 3.11 → 0.53 ms) are unaffected: this
+round's repeated-query figure of 0.35 ms is the same cached path on a bigger
+index.

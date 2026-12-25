@@ -389,3 +389,56 @@ and repeated imports, apply-to-store, and the wording of the report).
 **Not tested here:** anything that needs Windows — window buttons, dragging,
 resizing, CPU/RAM/battery readings, the search-service process supervision,
 DPAPI unwrapping, and reading real Chrome/Edge/Brave profiles.
+
+## 2026-12-22 — coverage round: local runs (Windows CI pending)
+
+This round expands what XIRO Search crawls. Everything below was run locally in
+the development container; the Windows CI job for this commit is recorded in the
+section above it once it completes.
+
+### Search engine tests
+
+```
+cd search && cargo test --release
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+```
+
+Six of those are new this round: robots `Sitemap:` parsing, the trap filter
+(7 URLs that must be skipped, 5 that must not), `rel=canonical` resolution, a
+`rel=canonical` case built from a 120× repeated `▶` (the byte-boundary panic this
+round fixed), and a robots pattern match on a multi-byte path.
+
+### Crawl
+
+| Measurement | Value |
+|---|---|
+| Pages fetched | 6 012 |
+| Pages indexed | 4 598 |
+| Near-duplicates dropped | 986 |
+| `noindex` respected | 61 |
+| `robots.txt` blocked | 127 |
+| Fetch errors | 227 |
+| Non-HTML responses | 132 |
+| Downloads | 1 185.6 MiB in 294 s, plus a 159 s sitemap pass |
+| Documents in the index | 5 028 across 231 sites, 7.03 M words, 88.7 MB |
+
+### Evaluation
+
+| Query set | Cases | Zero-result | Hit@1 | Hit@5 | Hit@10 | MRR | nDCG |
+|---|---|---|---|---|---|---|---|
+| `coverage.tsv` (new, 120 queries, 10 categories) | 120 | 0 | 0.450 | 0.642 | 0.675 | 0.527 | 0.606 |
+| `queries.tsv` (39 queries, older set) | 39 | 0 | 0.462 | 0.769 | 0.769 | 0.598 | 0.731 |
+
+The same 120-query file on a "before" index built from the previous four seed
+lists with sitemap discovery off: hit@1 0.250, hit@5 0.317, hit@10 0.342. The
+comparison, the per-category table, the domain-by-domain results and the two
+ranking rules that were measured and reverted are in
+[XIRO_SEARCH_COVERAGE.md](XIRO_SEARCH_COVERAGE.md).
+
+### Not tested locally
+
+- The Windows build, the installer and the browser self-test: this container has
+  2 GB of RAM and cannot compile the `windows` crate. Those come from GitHub
+  Actions only, and no result is claimed for them until the job is green.
+- `npr.org` and `minecraft.net` could not be reached from this network at all,
+  so they are "unreachable from here", not "blocked".
