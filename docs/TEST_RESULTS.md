@@ -1,5 +1,34 @@
 # Test results
 
+## 2026-12-22 — web search round (run 51832135997, commit c397fe9): 36 passed, 0 failed
+
+The Windows job is green on the first attempt for this commit: **`Passed 36 ·
+Failed 0`**, installer **20.80 MiB**, index **4 912 pages from 232 sites**
+(81.4 MB packed). The 23 new search tests ran as part of step 9 (*Test the search
+engine*) and passed under Windows as well.
+
+| Check | Previous round (run 51818962423) | This round (run 51832135997) |
+|---|---|---|
+| Self-test | 36 passed, 0 failed | **36 passed, 0 failed** |
+| Search tests (`cargo test`) | 40 | **63** |
+| Pages fetched / indexed | 6 009 / 4 494 | 6 009 / 4 482 |
+| Pages in the shipped index | 4 920 | **4 912** |
+| Sites | 232 | 232 |
+| NSIS installer | 20.78 MiB | **20.80 MiB** |
+| Crawl time | 492.5 s | 541.6 s (1 219.6 MiB) |
+| `real_sites` / `performance` cases | pass | **pass** |
+| WebView2 runtime | 158.0.4370.61 | 158.0.4370.61 (Windows build 26100) |
+
+Installer: `XIRO-BROWSER_0.1.0_x64-setup-r5.exe`, 21 811 525 B, sha256
+`9c3512f7d1738ff7be6af73aa368fc5bc399f1f6e1f2549b0c92514d9693ef4a`
+(`/home/user/downloads/`; the build log's hash prefix `9C3512F7D1738FF7` matches).
+
+The Windows build ships with **no web provider configured** — there is no
+dependable free central instance, so the default is the index-only row of the
+evaluation below and the page says so in one sentence. The web layer is
+exercised on Windows by pointing `--searxng` at a local instance, as in
+[XIRO_SEARXNG.md](XIRO_SEARXNG.md).
+
 ## 2026-12-22 — web search round (SearXNG provider), local run
 
 ```
