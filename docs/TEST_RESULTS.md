@@ -1,5 +1,66 @@
 # Test results
 
+## 2026-12-22 — navigational search round (run 51816618610, commit 970b61a): 36 passed, 0 failed
+
+The Windows job is green on the first attempt for this commit: **`Passed 36 ·
+Failed 0 · Skipped 0`**, installer **20.78 MiB**, index **4 920 pages from 232
+sites** (81.4 MB packed), crawl 492.5 s inside the build.
+
+| Check | Previous round (run 51792878513) | This round (run 51816618610) |
+|---|---|---|
+| Self-test | 36 passed, 0 failed | **36 passed, 0 failed** |
+| Pages fetched / indexed | 6 008 / 4 491 | 6 009 / 4 494 |
+| Pages in the shipped index | 4 912 | **4 920** |
+| Sites | 230 | 232 |
+| NSIS installer | 20.7 MB | **20.78 MiB** |
+| `real_sites` case | pass | **pass** |
+| `performance` case | pass | **pass** (`idleCpu 0.00`, 5 tabs 206 MB, `ipcMean 1.19 ms`) |
+
+### Search engine, local
+
+```
+cd search && cargo test --release   → 40 passed, 0 failed   (13 new this round)
+cargo test -p xiro-core             → 108 passed, 0 failed
+npm run typecheck                   → clean
+npm run build                       → built in 475 ms
+```
+
+The 13 new tests cover the registry (table parses, brands resolve, domains and
+`open` prefixes resolve, misspellings resolve while rubbish does not, a site
+covers its own sub-domains) and the intent test (bare brands, the forms people
+type, questions that must stay informational, unknown domains, and the recorded
+match type). Three more in `search.rs` assert the pinned card, the dropped
+mention-pages and that questions keep the old ranking.
+
+### Search quality, before and after
+
+Same index, same machine, same harness; the "before" binary is commit `8bca328`
+built from a clean worktree.
+
+| Set | Cases | Hit@1 | Hit@5 | MRR@10 | Empty result pages |
+|---|---|---|---|---|---|
+| `navigational.tsv` before | 186 | 0.290 | 0.306 | 0.300 | 22 |
+| `navigational.tsv` after | 186 | **1.000** | **1.000** | **1.000** | **0** |
+| `queries.tsv` before → after | 39 | 0.513 → 0.513 | 0.795 → 0.795 | 0.637 → 0.637 | 0 → 0 |
+| `coverage.tsv` before → after | 120 | 0.467 → 0.467 | 0.642 → 0.642 | 0.539 → 0.539 | 0 → 0 |
+
+Rendered results were checked in a real browser, not only in the harness: the
+results page served by `xiro-search serve` over the shipped index was captured
+with Chromium for `youtube` and `github`, before and after, in
+`docs/screenshots/` and reproduced in
+[XIRO_NAVIGATIONAL.md](XIRO_NAVIGATIONAL.md). Before the change `youtube`
+returned four W3C accessibility pages and an empty page for several other
+brands; after it, the official site is the first result with an "official site"
+badge and the indexed pages of that same site below it.
+
+### Not verified
+
+- The address bar's behaviour when a page is opened from the card: CI exercises
+  the search service and the browser separately, and no automated case drives a
+  click from the results page into a new tab.
+- A registry answer on a machine with no network: the card is local, but the
+  favicon request is not, so the icon falls back to a letter tile.
+
 ## 2026-12-22 — coverage round (run 51790806629, commit d2acde5): 36 passed, 0 failed · index 4 912 pages from 230 sites
 
 The Windows job for this round is green on the first attempt:
