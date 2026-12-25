@@ -16,7 +16,7 @@ use windows::Win32::{
         Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS},
         ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX},
         SystemInformation::{GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX},
-        Threading::{GetCurrentProcess, GetSystemTimes},
+        Threading::{GetCurrentProcess, GetProcessTimes, GetSystemTimes},
     },
 };
 use xiro_core::sysinfo::SystemStats;
@@ -101,6 +101,29 @@ fn battery() -> Option<(Option<u8>, bool)> {
         return None;
     }
     Some((percent, status.ACLineStatus == 1))
+}
+
+/// CPU time this process has used (user plus kernel) in seconds. Two reads a
+/// known interval apart give the browser's own CPU share, which unlike the
+/// machine-wide number is not disturbed by whatever else the test machine runs.
+pub fn process_cpu_seconds() -> Option<f64> {
+    let mut creation = FILETIME::default();
+    let mut exit = FILETIME::default();
+    let mut kernel = FILETIME::default();
+    let mut user = FILETIME::default();
+    // SAFETY: four distinct out-parameters of the documented layout.
+    unsafe { GetProcessTimes(GetCurrentProcess(), &mut creation, &mut exit, &mut kernel, &mut user) }.ok()?;
+    // FILETIME counts 100 ns ticks; kernel time includes the drivers' share only.
+    let ticks = ticks(kernel).saturating_add(ticks(user));
+    Some(ticks as f64 / 10_000_000.0)
+}
+
+/// True when the machine is running on its battery rather than mains power.
+pub fn on_battery() -> bool {
+    match battery() {
+        Some((_, charging)) => !charging,
+        None => false,
+    }
 }
 
 /// Reads the platform counters. Called from the UI thread only when a widget asks.

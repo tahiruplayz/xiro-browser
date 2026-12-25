@@ -31,7 +31,7 @@ mod overlay;
 mod permissions;
 pub mod process;
 mod search_service;
-mod sysinfo;
+pub(crate) mod sysinfo;
 mod tabs;
 mod view;
 mod window;

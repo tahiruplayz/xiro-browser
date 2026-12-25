@@ -1,7 +1,11 @@
 //! Core cases: independent WebViews, isolation, navigation, input, the
 //! toolbar, resource release and crash recovery. Later cases reuse tabs A and B.
 
-use std::{collections::BTreeMap, net::TcpListener, time::Duration};
+use std::{
+    collections::BTreeMap,
+    net::TcpListener,
+    time::{Duration, Instant},
+};
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -703,6 +707,112 @@ pub(super) fn close_releases_resources(h: &Harness, c: &mut Case, _ctx: &mut Ctx
         None => c.note("renderer process of the tab could not be identified"),
     }
     c.measure("after closing", counts(h)?);
+    Ok(())
+}
+
+// -------------------------------------------------------------- performance
+
+/// Shared CPU-time reader, so a run without the Windows counter still passes.
+fn own_cpu_share(window: Duration) -> Option<f64> {
+    let start = engine::sysinfo::process_cpu_seconds()?;
+    let wall = Instant::now();
+    sleep_ms(window.as_millis() as u64);
+    let used = engine::sysinfo::process_cpu_seconds()? - start;
+    let elapsed = wall.elapsed().as_secs_f64();
+    (elapsed > 0.0).then(|| (used / elapsed * 100.0 * 100.0).round() / 100.0)
+}
+
+fn round2(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+/// Measured, not estimated: the numbers this case records are the ones the
+/// performance documents quote, and every run of the suite records them again so
+/// a change can be compared against the same runner with the same steps.
+pub(super) fn performance_probe(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> CaseResult {
+    const EXTRA_TABS: [&str; 4] = ["perf-one", "perf-two", "perf-three", "perf-four"];
+    let before_tabs = h.ids()?.len();
+    let base = counts(h)?;
+    c.measure("tabsBefore", before_tabs);
+    c.measure("hostMegabytes", round2(base.host.private_bytes as f64 / 1_048_576.0));
+    c.measure("webviewMegabytes", round2(base.webview_private_bytes as f64 / 1_048_576.0));
+    c.measure("processes", base.processes);
+
+    let mut opened = Vec::new();
+    for name in EXTRA_TABS {
+        let url = h.url_on("perf.localhost", &format!("/page?name={name}"));
+        opened.push(h.open_and_load(url)?);
+    }
+    // One visible tab, the rest hidden: the ordinary state of a busy window.
+    if let Some(first) = opened.first() {
+        h.activate(*first)?;
+    }
+    sleep_ms(1500);
+    let loaded = counts(h)?;
+    let grew = loaded.webview_private_bytes.saturating_sub(base.webview_private_bytes);
+    let per_tab = grew as f64 / opened.len() as f64 / 1_048_576.0;
+    c.measure("webviewMegabytesWithFiveTabs", round2(loaded.webview_private_bytes as f64 / 1_048_576.0));
+    c.measure("perHiddenTabMegabytes", round2(per_tab));
+    c.measure("processesWithFiveTabs", loaded.processes);
+    c.check("a hidden tab costs less than 80 MB", per_tab < 80.0, format!("{per_tab:.1} MB per tab"));
+
+    if let Some(cpu) = own_cpu_share(Duration::from_millis(3000)) {
+        c.measure("idleCpuPercentOfOneCore", cpu);
+        c.check("the idle browser uses less than 5% of one core", cpu < 5.0, format!("{cpu:.2}%"));
+    } else {
+        c.note("the process CPU counter is not available on this machine");
+    }
+
+    // The real toolbar -> engine path: the same command the UI sends, timed in
+    // the UI's own JavaScript so serialisation and the IPC hop are included.
+    let ipc_js = r#"(async () => {
+        const seen = [];
+        for (let i = 0; i < 40; i += 1) {
+            const t0 = performance.now();
+            await window.__TAURI_INTERNALS__.invoke('browser_query', { query: { type: 'closedTabs' } });
+            seen.push(performance.now() - t0);
+        }
+        seen.sort((a, b) => a - b);
+        return JSON.stringify({
+            mean: seen.reduce((a, b) => a + b, 0) / seen.length,
+            p50: seen[20],
+            p95: seen[38],
+            max: seen[39],
+        });
+    })()"#;
+    let ipc_text = h.chrome(MAIN, ipc_js)?;
+    let ipc_stats: serde_json::Value = serde_json::from_str(&as_text(ipc_text)).unwrap_or(serde_json::Value::Null);
+    if let Some(mean) = ipc_stats.get("mean").and_then(|v| v.as_f64()) {
+        c.measure("ipcMeanMilliseconds", round2(mean));
+        c.measure("ipcP95Milliseconds", round2(ipc_stats.get("p95").and_then(|v| v.as_f64()).unwrap_or(0.0)));
+        c.check("a toolbar query answers in under 25 ms", mean < 25.0, format!("{mean:.2} ms mean of 40"));
+    } else {
+        c.note(format!("the IPC latency probe returned no timing: {ipc_stats}"));
+    }
+
+    if opened.len() >= 2 {
+        let (first, second) = (opened[0], opened[1]);
+        let mut times = Vec::new();
+        for i in 0..20 {
+            let target = if i % 2 == 0 { second } else { first };
+            let t0 = Instant::now();
+            h.activate(target)?;
+            times.push(t0.elapsed().as_secs_f64() * 1000.0);
+        }
+        times.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let mean = times.iter().sum::<f64>() / times.len() as f64;
+        c.measure("tabSwitchMeanMilliseconds", round2(mean));
+        c.measure("tabSwitchP95Milliseconds", round2(times[times.len() - 1]));
+        c.check("switching tabs takes under 40 ms", mean < 40.0, format!("{mean:.2} ms mean of 20"));
+    }
+
+    for tab in opened {
+        h.close(tab)?;
+    }
+    sleep_ms(500);
+    let after = counts(h)?;
+    c.measure("webviewMegabytesAfterClosing", round2(after.webview_private_bytes as f64 / 1_048_576.0));
+    c.check("the tabs opened for the measurement are gone", after.views < loaded.views, format!("{} -> {}", loaded.views, after.views));
     Ok(())
 }
 

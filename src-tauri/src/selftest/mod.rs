@@ -102,6 +102,7 @@ const ALL: &[(&str, &str, CaseFn)] = &[
     ("renderer_crash", "Renderer crash is contained and recoverable", cases::renderer_crash),
     ("browser_crash", "Browser process crash is recovered", cases::browser_process_crash),
     ("real_sites", "Real websites in separate tabs", cases::real_sites),
+    ("performance", "CPU, memory and latency measurements", cases::performance_probe),
     ("persist_setup", "Write data for the restart test", features::persist_setup),
 ];
 
