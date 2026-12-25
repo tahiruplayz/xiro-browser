@@ -479,6 +479,22 @@ impl Store {
         Ok(())
     }
 
+    /// Whether any page from `domain` (or a sub-domain of it) is in the index.
+    ///
+    /// A navigational answer uses this to tell the reader the truth: the site is
+    /// indexed, or it is an official address XIRO has no pages for.
+    pub fn domain_is_indexed(&self, domain: &str) -> Result<bool> {
+        let found: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT 1 FROM docs WHERE host = ?1 OR host LIKE '%.' || ?1 LIMIT 1",
+                params![domain],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(found.is_some())
+    }
+
     pub fn get_doc(&self, id: i64) -> Result<Option<StoredDoc>> {
         Ok(self
             .conn

@@ -144,6 +144,9 @@ async fn search_page(
     }
 }
 
+/// The XIRO mark, straight from the brand file (see tools/brand/make-icons.py).
+const XIRO_MARK: &[u8] = include_bytes!("../assets/xiro-mark-128.png");
+
 /// Favicons, bounded by both count and bytes.
 ///
 /// The previous cache cleared itself at 2 000 entries with no byte limit, so a
@@ -355,8 +358,10 @@ async fn favicon(
     Query(params): Query<HashMap<String, String>>,
 ) -> Response {
     let target = param(&params, "u").unwrap_or("").to_string();
-    if target.is_empty() {
-        return image_response(svg_avatar("xiro"), "image/svg+xml");
+    // XIRO's own icon for the search pages, served from the real brand asset
+    // rather than a drawn stand-in.
+    if target.is_empty() || target == "xiro" {
+        return image_response(XIRO_MARK.to_vec(), "image/png");
     }
     let host = url::Url::parse(&target)
         .ok()

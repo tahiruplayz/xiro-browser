@@ -119,6 +119,10 @@ ranking failed: the crawler never reached them. The full per-query output is in
   never will be from one machine; it is a working engine with an index big enough
   for ordinary lookups. [XIRO_SEARCH_COVERAGE.md](XIRO_SEARCH_COVERAGE.md) lists
   exactly which domains came back and which were blocked.
+- Navigational queries (a whole query that names a site, like `youtube` or
+  `github.com`) are answered from a curated registry of official addresses, not
+  from the crawl; see [XIRO_NAVIGATIONAL.md](XIRO_NAVIGATIONAL.md). Anything
+  longer than a site name goes through the normal ranking.
 - No JavaScript rendering: pages whose text is drawn by scripts contribute little,
   and about one in three of the popular domains in the coverage brief cannot be
   crawled from a plain HTML client at all (see the coverage report).

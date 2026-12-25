@@ -7,6 +7,8 @@ use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+use crate::intent;
+use crate::registry;
 use crate::db::Store;
 use crate::text;
 
@@ -113,6 +115,12 @@ pub struct SearchResult {
     pub words: i64,
     pub score: f64,
     pub matched_terms: usize,
+    /// `index` for a page XIRO crawled, `registry` for an official address from
+    /// the navigational registry. The UI must never present the second as the
+    /// first, so the field travels with every result.
+    pub source: String,
+    /// For a registry result: whether XIRO also has pages from this site.
+    pub indexed: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -129,6 +137,9 @@ pub struct SearchResponse {
     pub results: Vec<SearchResult>,
     pub related: Vec<String>,
     pub took_candidates: usize,
+    /// `navigational` when the query named a destination and the official
+    /// address is pinned first, `informational` otherwise.
+    pub intent: String,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -605,12 +616,27 @@ pub fn search(store: &Store, raw: &str, opts: &SearchOptions) -> Result<SearchRe
         results: Vec::new(),
         related: Vec::new(),
         took_candidates: 0,
+        intent: "informational".to_string(),
     };
 
     if parsed.is_empty() {
         response.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
         return Ok(response);
     }
+
+    // Navigational layer: only whole-query brand/domain matches reach this, and
+    // only on the unfiltered web tab. Everything else keeps the old path.
+    let navigational = if opts.kind.is_none() {
+        match intent::classify(raw) {
+            intent::Intent::Navigational { site, matched_by } => {
+                response.intent = "navigational".to_string();
+                Some((site, matched_by))
+            }
+            intent::Intent::Informational => None,
+        }
+    } else {
+        None
+    };
 
     // Strict (all terms) first, then relax to "any term" only if the strict
     // query is thin.  Both counts are real counts from the index.
@@ -667,6 +693,13 @@ pub fn search(store: &Store, raw: &str, opts: &SearchOptions) -> Result<SearchRe
     let mut host_scores: HashMap<String, f64> = HashMap::new();
     let mut scored: Vec<(f64, usize, Candidate, usize)> = Vec::new();
     for c in candidates {
+        // For a navigational query, any page that merely mentions the brand is
+        // exactly the noise the reader is trying to get past.
+        if let Some((site, _)) = &navigational {
+            if !site.covers(&c.host) {
+                continue;
+            }
+        }
         let host_score = match host_scores.get(&c.host) {
             Some(v) => *v,
             None => {
@@ -699,8 +732,14 @@ pub fn search(store: &Store, raw: &str, opts: &SearchOptions) -> Result<SearchRe
 
     response.took_candidates = picked.len();
     response.relaxed = relaxed;
-    response.total = total.max(picked.len() as i64);
-    response.pages = ((response.total as usize + PER_PAGE - 1) / PER_PAGE).max(1);
+    response.total = if navigational.is_some() {
+        picked.len() as i64
+    } else {
+        total.max(picked.len() as i64)
+    };
+    // The official address counts as one more result on the first page.
+    let extra = if navigational.is_some() && page == 1 { 1 } else { 0 };
+    response.pages = (((response.total as usize + extra) + PER_PAGE - 1) / PER_PAGE).max(1);
 
     let title_refs: Vec<(i64, String)> = picked.iter().map(|(_, c, _)| (c.id, c.title.clone())).collect();
     response.related = related(store, &parsed, &title_refs).unwrap_or_default();
@@ -764,11 +803,68 @@ pub fn search(store: &Store, raw: &str, opts: &SearchOptions) -> Result<SearchRe
             words: c.words,
             score: (score * 100.0).round() / 100.0,
             matched_terms: *hits,
+            source: "index".to_string(),
+            indexed: true,
         });
+    }
+
+    if let Some((site, matched_by)) = navigational {
+        if page == 1 {
+            response.results.insert(0, official_result(store, site, matched_by, &parsed)?);
+            response.total += 1;
+            for (i, hit) in response.results.iter_mut().enumerate() {
+                hit.rank = i + 1;
+            }
+        }
+    }
+
+    // A near-miss navigational answer already says so on the card; offering a
+    // spelling correction as well would be the same sentence twice.
+    if navigational.is_some() {
+        response.corrected = None;
     }
 
     response.elapsed_ms = (started.elapsed().as_secs_f64() * 1000.0 * 10.0).round() / 10.0;
     Ok(response)
+}
+
+/// The pinned official address.
+///
+/// Nothing here is invented: the title, address and one-line description come
+/// from the registry, `words` is zero because no page was read, and `indexed`
+/// says whether XIRO actually holds pages from the site. The description is
+/// plain text from the table and is escaped when the page is rendered.
+fn official_result(
+    store: &Store,
+    site: &'static registry::Site,
+    matched_by: intent::Match,
+    parsed: &Parsed,
+) -> Result<SearchResult> {
+    let indexed = store.domain_is_indexed(&site.domain).unwrap_or(false);
+    let blurb = match matched_by {
+        intent::Match::Misspelling => {
+            format!("{} — official site. (You typed a near miss; this is the site you meant.)", site.blurb)
+        }
+        _ => site.blurb.clone(),
+    };
+    Ok(SearchResult {
+        rank: 1,
+        id: -1,
+        url: site.url.clone(),
+        title: site.title.clone(),
+        host: site.domain.clone(),
+        breadcrumb: site.domain.clone(),
+        description: blurb,
+        kind: "site".to_string(),
+        image: None,
+        video: None,
+        published_at: None,
+        words: 0,
+        score: 1000.0,
+        matched_terms: parsed.tokens.len(),
+        source: "registry".to_string(),
+        indexed,
+    })
 }
 
 fn percent_decode(input: &str) -> String {
@@ -864,9 +960,40 @@ mod tests {
     #[test]
     fn corrects_typos() {
         let store = seeded();
+        let response = search(&store, "programing", &SearchOptions::default()).unwrap();
+        assert_eq!(response.corrected.as_deref(), Some("programming"));
+    }
+
+    #[test]
+    fn a_misspelt_brand_answers_with_the_official_site() {
+        let store = seeded();
         let response = search(&store, "pyhton", &SearchOptions::default()).unwrap();
-        assert_eq!(response.total, 0);
-        assert_eq!(response.corrected.as_deref(), Some("python"));
+        let first = &response.results[0];
+        assert_eq!(first.source, "registry");
+        assert_eq!(first.url, "https://www.python.org/");
+        assert_eq!(response.intent, "navigational");
+        // The card itself says "you typed a near miss", so no second correction.
+        assert_eq!(response.corrected, None);
+    }
+
+    #[test]
+    fn a_brand_is_pinned_first_and_mention_pages_are_dropped() {
+        let store = seeded();
+        let response = search(&store, "rust", &SearchOptions::default()).unwrap();
+        assert_eq!(response.results[0].source, "registry");
+        assert_eq!(response.results[0].url, "https://www.rust-lang.org/");
+        // Everything after the card comes from the official site itself.
+        for hit in response.results.iter().skip(1) {
+            assert_eq!(hit.host, "rust-lang.org", "{} leaked in", hit.url);
+        }
+    }
+
+    #[test]
+    fn questions_keep_the_old_ranking() {
+        let store = seeded();
+        let response = search(&store, "rust memory", &SearchOptions::default()).unwrap();
+        assert_eq!(response.intent, "informational");
+        assert!(response.results.iter().all(|r| r.source == "index"));
     }
 
     #[test]

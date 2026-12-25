@@ -1,0 +1,191 @@
+# Held-out navigational evaluation set.
+# query \t expected url prefix \t category
+# Written from the registry's *intent* (a person typing the site name),
+# not from what the crawler happened to reach, so a query can fail here
+# precisely because the site refuses to be crawled.
+youtube	https://www.youtube.com/	popular
+github	https://github.com/	popular
+google	https://www.google.com/	popular
+reddit	https://www.reddit.com/	popular
+wikipedia	https://www.wikipedia.org/	popular
+roblox	https://www.roblox.com/	popular
+twitch	https://www.twitch.tv/	popular
+discord	https://discord.com/	popular
+minecraft	https://www.minecraft.net/	popular
+steam	https://store.steampowered.com/	popular
+netflix	https://www.netflix.com/	popular
+instagram	https://www.instagram.com/	popular
+facebook	https://www.facebook.com/	popular
+twitter	https://x.com/	popular
+microsoft	https://www.microsoft.com/	popular
+amazon	https://www.amazon.com/	popular
+spotify	https://www.spotify.com/	popular
+chatgpt	https://chatgpt.com/	popular
+apple	https://www.apple.com/	popular
+tiktok	https://www.tiktok.com/	popular
+linkedin	https://www.linkedin.com/	popular
+pinterest	https://www.pinterest.com/	popular
+whatsapp	https://www.whatsapp.com/	popular
+telegram	https://telegram.org/	popular
+snapchat	https://www.snapchat.com/	popular
+tumblr	https://www.tumblr.com/	popular
+quora	https://www.quora.com/	popular
+medium	https://medium.com/	popular
+gmail	https://www.gmail.com/	popular
+google maps	https://maps.google.com/	popular
+stackoverflow	https://stackoverflow.com/	developer
+gitlab	https://www.gitlab.com/	developer
+mdn	https://developer.mozilla.org/	developer
+npm	https://www.npmjs.com/	developer
+pypi	https://pypi.org/	developer
+crates.io	https://crates.io/	developer
+docs.rs	https://docs.rs/	developer
+vercel	https://vercel.com/	developer
+netlify	https://www.netlify.com/	developer
+docker	https://www.docker.com/	developer
+kubernetes	https://kubernetes.io/	developer
+rust	https://www.rust-lang.org/	developer
+python	https://www.python.org/	developer
+nodejs	https://nodejs.org/	developer
+golang	https://go.dev/	developer
+react	https://react.dev/	developer
+vue	https://vuejs.org/	developer
+tailwind	https://tailwindcss.com/	developer
+typescript	https://www.typescriptlang.org/	developer
+tauri	https://tauri.app/	developer
+aws	https://aws.amazon.com/	developer
+azure	https://azure.microsoft.com/	developer
+cloudflare	https://www.cloudflare.com/	developer
+postgresql	https://www.postgresql.org/	developer
+redis	https://redis.io/	developer
+threads	https://www.threads.com/	social
+mastodon	https://joinmastodon.org/	social
+soundcloud	https://soundcloud.com/	social
+vimeo	https://vimeo.com/	social
+hacker news	https://news.ycombinator.com/	social
+epic games	https://www.epicgames.com/	gaming
+playstation	https://www.playstation.com/	gaming
+xbox	https://www.xbox.com/	gaming
+nintendo	https://www.nintendo.com/	gaming
+riot games	https://www.riotgames.com/	gaming
+chess.com	https://www.chess.com/	gaming
+itch.io	https://itch.io/	gaming
+gog	https://www.gog.com/	gaming
+minecraft wiki	https://minecraft.wiki/	gaming
+ea	https://www.ea.com/	gaming
+rockstar games	https://www.rockstargames.com/	gaming
+khan academy	https://www.khanacademy.org/	education
+coursera	https://www.coursera.org/	education
+edx	https://www.edx.org/	education
+udemy	https://www.udemy.com/	education
+mit opencourseware	https://ocw.mit.edu/	education
+openstax	https://www.openstax.org/	education
+mit	https://www.mit.edu/	education
+harvard	https://www.harvard.edu/	education
+stanford	https://www.stanford.edu/	education
+oxford university	https://www.ox.ac.uk/	education
+cambridge university	https://www.cam.ac.uk/	education
+britannica	https://www.britannica.com/	reference
+dictionary	https://www.dictionary.com/	reference
+merriam webster	https://www.merriam-webster.com/	reference
+internet archive	https://archive.org/	reference
+project gutenberg	https://www.gutenberg.org/	reference
+open library	https://openlibrary.org/	reference
+pubmed	https://pubmed.ncbi.nlm.nih.gov/	reference
+arxiv	https://arxiv.org/	reference
+nasa	https://www.nasa.gov/	reference
+esa	https://www.esa.int/	reference
+imdb	https://www.imdb.com/	reference
+wolfram alpha	https://www.wolframalpha.com/	reference
+wiktionary	https://www.wiktionary.org/	reference
+dawn	https://www.dawn.com/	pakistan
+geo news	https://www.geo.tv/	pakistan
+ary news	https://arynews.tv/	pakistan
+express tribune	https://tribune.com.pk/	pakistan
+propakistani	https://propakistani.pk/	pakistan
+the news international	https://www.thenews.com.pk/	pakistan
+samaa tv	https://www.samaa.tv/	pakistan
+daraz	https://www.daraz.pk/	pakistan
+olx	https://www.olx.com.pk/	pakistan
+jazz	https://www.jazz.com.pk/	pakistan
+easypaisa	https://www.easypaisa.com.pk/	pakistan
+hbl	https://www.hbl.com/	pakistan
+nadra	https://www.nadra.gov.pk/	pakistan
+fbr	https://www.fbr.gov.pk/	pakistan
+state bank of pakistan	https://www.sbp.org.pk/	pakistan
+psl	https://www.psl-t20.com/	pakistan
+pcb	https://www.pcb.com.pk/	pakistan
+foodpanda	https://www.foodpanda.pk/	pakistan
+bbc	https://www.bbc.com/	news
+cnn	https://www.cnn.com/	news
+reuters	https://www.reuters.com/	news
+al jazeera	https://www.aljazeera.com/	news
+the guardian	https://www.theguardian.com/	news
+new york times	https://www.nytimes.com/	news
+bloomberg	https://www.bloomberg.com/	news
+techcrunch	https://techcrunch.com/	news
+the verge	https://www.theverge.com/	news
+wired	https://www.wired.com/	news
+bbc sport	https://www.bbc.co.uk/sport	news
+espn	https://www.espn.com/	news
+cricbuzz	https://www.cricbuzz.com/	news
+icc	https://www.icc-cricket.com/	news
+fifa	https://www.fifa.com/	news
+premier league	https://www.premierleague.com/	news
+ebay	https://www.ebay.com/	shopping
+etsy	https://www.etsy.com/	shopping
+walmart	https://www.walmart.com/	shopping
+aliexpress	https://www.aliexpress.com/	shopping
+ikea	https://www.ikea.com/	shopping
+booking	https://www.booking.com/	shopping
+airbnb	https://www.airbnb.com/	shopping
+paypal	https://www.paypal.com/	shopping
+stripe	https://stripe.com/	shopping
+allrecipes	https://www.allrecipes.com/	food
+bbc good food	https://www.bbcgoodfood.com/	food
+serious eats	https://www.seriouseats.com/	food
+mcdonalds	https://www.mcdonalds.com/	food
+dominos	https://www.dominos.com/	food
+kfc	https://www.kfc.com/	food
+open reddit	https://www.reddit.com/	form
+go to youtube	https://www.youtube.com/	form
+visit github	https://github.com/	form
+youtube website	https://www.youtube.com/	form
+reddit site	https://www.reddit.com/	form
+netflix homepage	https://www.netflix.com/	form
+twitch app	https://www.twitch.tv/	form
+  GitHub  	https://github.com/	form
+steam store	https://store.steampowered.com/	form
+open steam	https://store.steampowered.com/	form
+github.com	https://github.com/	domain
+youtube.com	https://www.youtube.com/	domain
+google.com	https://www.google.com/	domain
+reddit.com	https://www.reddit.com/	domain
+wikipedia.org	https://www.wikipedia.org/	domain
+roblox.com	https://www.roblox.com/	domain
+twitch.tv	https://www.twitch.tv/	domain
+discord.com	https://discord.com/	domain
+minecraft.net	https://www.minecraft.net/	domain
+store.steampowered.com	https://store.steampowered.com/	domain
+www.netflix.com	https://www.netflix.com/	domain
+openai.com	https://openai.com/	domain
+claude.ai	https://claude.ai/	domain
+daraz.pk	https://www.daraz.pk/	domain
+dawn.com	https://www.dawn.com/	domain
+bbc.com	https://www.bbc.com/	domain
+yotube	https://www.youtube.com/	misspelling
+gogle	https://www.google.com/	misspelling
+githbu	https://github.com/	misspelling
+wikipediaa	https://www.wikipedia.org/	misspelling
+discrod	https://discord.com/	misspelling
+twich	https://www.twitch.tv/	misspelling
+instgram	https://www.instagram.com/	misspelling
+netflik	https://www.netflix.com/	misspelling
+spotfy	https://www.spotify.com/	misspelling
+minecraf	https://www.minecraft.net/	misspelling
+redddit	https://www.reddit.com/	misspelling
+chatgtp	https://chatgpt.com/	misspelling
+stack overflw	https://stackoverflow.com/	misspelling
+facebok	https://www.facebook.com/	misspelling
+amazn	https://www.amazon.com/	misspelling
+robllox	https://www.roblox.com/	misspelling

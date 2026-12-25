@@ -67,6 +67,7 @@ const PATHS = {
   eye: <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" />,
 } as const;
 
+import markUrl from "./assets/xiro-mark.png";
 export type IconName = keyof typeof PATHS;
 
 export function Icon({ name, size = 16, fill = false }: { name: IconName; size?: number; fill?: boolean }) {
@@ -88,13 +89,24 @@ export function Icon({ name, size = 16, fill = false }: { name: IconName; size?:
   );
 }
 
-/** The XIRO mark: a white and a red stroke crossing. */
+/**
+ * The XIRO mark.
+ *
+ * This is the supplied brand asset (`src/assets/xiro-mark.png`, produced from the
+ * master by `tools/brand/make-icons.py`), not a drawing that approximates it.
+ * Sizes below 24 px get the same file: scaling a 256 px render down looks better
+ * than any hand-drawn stand-in at that size.
+ */
 export function Logo({ size = 16 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <rect width="100" height="100" rx="22" fill="#09090b" />
-      <path d="M28 72 72 28" stroke="#f5f5f5" strokeWidth="13" strokeLinecap="round" />
-      <path d="M28 28l44 44" stroke="#e52e3b" strokeWidth="13" strokeLinecap="round" />
-    </svg>
+    <img
+      src={markUrl}
+      width={size}
+      height={size}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      style={{ borderRadius: Math.max(3, Math.round(size * 0.22)), display: "block" }}
+    />
   );
 }

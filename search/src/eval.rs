@@ -129,8 +129,19 @@ pub fn run_categorised(
     Ok(report)
 }
 
+/// `https://www.example.com/` and `https://example.com/` are the same answer.
+///
+/// Labels in these files are written the way a person writes an address, and a
+/// site that serves both forms would otherwise score as a miss for a difference
+/// that has nothing to do with ranking.
+fn without_www(url: &str) -> String {
+    url.replace("://www.", "://")
+}
+
 fn matches(expected: &str, url: &str) -> bool {
-    url == expected || url.starts_with(expected)
+    let url = without_www(url);
+    let expected = without_www(expected);
+    url == expected || url.starts_with(&expected)
 }
 
 pub fn run(store: &Store, cases: &[(String, Vec<String>)]) -> Result<EvalReport> {

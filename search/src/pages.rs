@@ -66,12 +66,7 @@ pub fn number(n: i64) -> String {
     out
 }
 
-const BRAND: &str = r##"<a class="brand" href="/"><span class="mark" aria-hidden="true">
-<svg viewBox="0 0 32 32" width="28" height="28"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#ff3b52"/><stop offset="1" stop-color="#b3000f"/></linearGradient></defs>
-<circle cx="14" cy="14" r="9.5" fill="none" stroke="url(#g)" stroke-width="3"/>
-<line x1="21" y1="21" x2="29" y2="29" stroke="url(#g)" stroke-width="3.4" stroke-linecap="round"/></svg>
-</span><span class="brand-text">XIRO<span class="brand-accent">SEARCH</span></span></a>"##;
+const BRAND: &str = r##"<a class="brand" href="/"><span class="mark" aria-hidden="true"><img src="/favicon?u=xiro" alt="" width="28" height="28"></span><span class="brand-text">XIRO<span class="brand-accent">SEARCH</span></span></a>"##;
 
 const STYLE: &str = r#"
 :root{--bg:#08080a;--bg2:#0f0f13;--panel:#141419;--line:#26262e;--text:#f2f2f5;--muted:#9a9aa6;
@@ -135,7 +130,17 @@ main.results{padding:8px 0 80px}
 .result{padding:16px 18px;border-radius:16px;margin-bottom:10px;transition:.16s;border:1px solid transparent}
 .result:hover{background:#0e0e12;border-color:#1d1d24}
 .result .site{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--muted)}
+.result.official{border:1px solid rgba(255,59,82,.38);border-radius:var(--radius);
+padding:16px 18px;background:linear-gradient(180deg,rgba(255,59,82,.10),rgba(255,59,82,.02));
+box-shadow:0 18px 40px -30px rgba(255,59,82,.8);margin-bottom:6px}
+.result.official h3{font-size:21px}
+.result.official .site img{border-radius:6px}
+.badge.official{color:#ffd7dd;border-color:rgba(255,59,82,.55);background:rgba(255,59,82,.16);
+font-weight:600;letter-spacing:.02em}
+p.intent{margin:0 0 14px;color:var(--muted);font-size:13px}
+p.intent b{color:#e9e9f1;font-weight:600}
 .result .site img{width:18px;height:18px;border-radius:5px;background:#1b1b22}
+.brand .mark img,.hero .logo .mark img{border-radius:7px;display:block}
 .result h3{margin:7px 0 5px;font-size:19px;font-weight:600;line-height:1.35}
 .result h3 a{color:#e9e9f1}
 .result h3 a:hover{text-decoration:underline;text-decoration-color:rgba(255,59,82,.7)}
@@ -288,12 +293,7 @@ pub fn home(stats: &Stats, recent: &[(String, i64)]) -> String {
         .unwrap_or_else(|| "No crawl has run yet.".to_string());
     let body = format!(
         "{head}<div class=\"wrap\"><div class=\"hero\">
-<div class=\"logo\"><span class=\"mark\"><svg viewBox=\"0 0 32 32\" width=\"46\" height=\"46\">
-<defs><linearGradient id=\"g2\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">
-<stop offset=\"0\" stop-color=\"#ff3b52\"/><stop offset=\"1\" stop-color=\"#b3000f\"/></linearGradient></defs>
-<circle cx=\"14\" cy=\"14\" r=\"9.5\" fill=\"none\" stroke=\"url(#g2)\" stroke-width=\"3\"/>
-<line x1=\"21\" y1=\"21\" x2=\"29\" y2=\"29\" stroke=\"url(#g2)\" stroke-width=\"3.4\" stroke-linecap=\"round\"/>
-</svg></span>XIRO<span class=\"accent\">SEARCH</span></div>
+<div class=\"logo\"><span class=\"mark\"><img src=\"/favicon?u=xiro\" alt=\"\" width=\"46\" height=\"46\"></span>XIRO<span class=\"accent\">SEARCH</span></div>
 <div class=\"tag\">An independent index of the open web — crawled, extracted and ranked here.</div>
 {searchbox}
 <div class=\"chips\">{chips}</div>
@@ -368,7 +368,38 @@ another search engine — add the site to a crawl instead.</p>{}</div>",
         }
         items.push_str("</div>");
     } else {
+        if response.intent == "navigational" {
+            items.push_str(&format!(
+                "<p class=\"intent\">Official site first for <b>{}</b>. \
+Pages that only mention it are left out of a navigational result.</p>",
+                escape(&response.query)
+            ));
+        }
         for hit in &response.results {
+            if hit.source == "registry" {
+                // An official address, not a crawled page: no word count, no
+                // date, no snippet built from content XIRO has never read.
+                let state = if hit.indexed {
+                    "official address · XIRO also has pages from this site"
+                } else {
+                    "official address · XIRO has no crawled pages for this site"
+                };
+                items.push_str(&format!(
+                    r#"<article class="result official">
+<div class="site"><img src="/favicon?u={url}" alt="" loading="lazy" width="20" height="20">
+<span>{host}</span><span class="badge official">official site</span></div>
+<h3><a href="{url}">{title}</a></h3>
+<p class="desc">{desc}</p>
+<div class="meta"><span>{state}</span></div>
+</article>"#,
+                    url = escape(&hit.url),
+                    host = escape(&hit.host),
+                    title = escape(&hit.title),
+                    desc = escape(&hit.description),
+                    state = state
+                ));
+                continue;
+            }
             let date = hit
                 .published_at
                 .map(|ts| format!("<span>{}</span>", human_date(ts)))

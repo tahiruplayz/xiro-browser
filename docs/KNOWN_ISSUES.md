@@ -149,3 +149,26 @@ If any of these appear on Windows, treat them as real bugs.
 - **`npr.org` and `minecraft.net` did not connect** from the build host at all
   (no HTTP status, a transport failure). They need a re-run from a different
   network before they are called blocked or crawlable.
+
+## Navigational search round
+
+- **The address bar still searches instead of navigating.** Typing `youtube` and
+  pressing Enter opens the XIRO results page (which now leads with the official
+  site) rather than going to youtube.com immediately the way Chrome does. Doing
+  that means a change in `src-tauri/src/engine/`, which this container cannot
+  compile, so it was not attempted blind. The registry is already reachable from
+  that code through the search service; the change is small but needs a Windows
+  build to verify.
+- **The registry is hand-curated** (`search/data/sites.tsv`, 235 sites). A brand
+  that is not in it keeps the old behaviour. That is deliberate — a wrong
+  "official" answer would be worse than no card — and
+  `search/eval/navigational.tsv` is the check to run after adding a line.
+- **Two labels in `queries.tsv` now describe a second-best answer.** `sqlite` and
+  `rust programming language` expect a page from the index; the official address
+  now ranks above it. The score is unchanged, the labelled file was not edited to
+  suit the code, and the change is listed in
+  [XIRO_NAVIGATIONAL.md](XIRO_NAVIGATIONAL.md).
+- **The brand icons are derived from the supplied render.** `tools/brand/make-icons.py`
+  crops the tile out of the 1536×1024 PNG, masks the corners and writes the icon
+  set; it does not redraw the mark. A transparent master (PNG or SVG) would give
+  a cleaner edge at 16–32 px and should replace it when it exists.
