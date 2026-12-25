@@ -103,12 +103,24 @@ minutes of an idle browser meant 1 200 requests; it now means about 80.
 | New `performance` self-test case | runs on every build, 36/36 cases pass | **measured, baseline and after** |
 | Favicon cache bound | `cargo test` in `search/` 21 passed; the bound is a byte count in one function | **implemented, not isolated by a benchmark** |
 
-The measured results of all of this are in
-[PERFORMANCE_BENCHMARKS.md](PERFORMANCE_BENCHMARKS.md). The honest summary:
-memory is 1–2 % lower with five tabs (8.82 → 8.60 MB host, 211.2 → 208.8 MB of
-renderers), repeated search queries are 5.8× faster (3.11 → 0.53 ms), latency and
-idle CPU are unchanged within the noise of a shared CI machine, and the number of
-wake-ups per minute is roughly a fifteenth of what it was.
+The measured results are in [PERFORMANCE_BENCHMARKS.md](PERFORMANCE_BENCHMARKS.md),
+and the honest summary is:
+
+* **Measured and reproducible:** repeated search queries went from 3.11 ms to
+  0.53 ms per request on the same machine and index.
+* **Counted, not timed:** the work the browser does per idle minute — health
+  probes 60 → 4, housekeeping ticks 60 → 30, suggestion queries one per keystroke
+  → one per typing pause, and nothing at all polled, animated or decoded while
+  the window is hidden.
+* **Bounded, not measured:** two caches that could grow without limit (favicons
+  up to ~1 GB, and the fallback question per search) are now fixed budgets.
+* **Not claimed:** "lower idle RAM" and "lower idle CPU" as percentages. Four runs
+  of the same build differ by more than the change does (five tabs: 207.9 –
+  215.6 MB), so the numbers cannot support the claim. The tables show that plainly
+  instead of picking the flattering run.
+* **Unverified on the target hardware:** the battery and memory-pressure rules are
+  the changes most likely to matter on an 8 GB laptop, and CI cannot simulate a
+  battery or an exhausted machine.
 
 ### Known limits of these measurements
 

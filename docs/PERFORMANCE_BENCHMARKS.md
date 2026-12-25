@@ -5,9 +5,9 @@ with the same steps and the same load. Nothing here is estimated: every number i
 copied out of a self-test report on the `ci-logs-selftest` branch or out of a
 local command that can be re-run.
 
-| | Baseline | After |
+| | Baseline | After | After (final) |
 |---|---|---|
-| Commit | `178182a` (run #18) | `31542eb` (run #19, attempts 1 and 2) |
+| Commit | `178182a` (run #18) | `31542eb` (run #19, attempts 1 and 2) | `66d6b52` (run #21) |
 | Runner | GitHub Windows, 4 vCPU, 16 378 MB, WebView2 158.0.4370.61 | the same |
 | Self-test | 36 passed, 0 failed | 36 passed, 0 failed |
 
@@ -20,25 +20,32 @@ than the flattering one.
 
 ## Memory
 
-| Measurement | Baseline #18 | After #19 (1) | After #19 (2) | Reading |
-|---|---|---|---|---|
-| Host process, private | 8.82 MB | 8.73 MB | **8.60 MB** | −0.1 to −0.2 MB |
-| WebView2, private, 2 tabs | 122.43 MB | 120.13 MB | 122.23 MB | unchanged within noise |
-| WebView2, private, 5 tabs | 211.20 MB | 207.86 MB | **208.82 MB** | −1.1 % to −1.6 % |
-| Added cost of one hidden tab | 22.19 MB | 21.93 MB | **21.65 MB** | −1.1 % to −2.4 % |
-| After closing the four tabs | 125.41 MB | 119.99 MB | 124.60 MB | all of it comes back |
-| Search service RSS, 68 MB index open | 3.2 MB | — | 3.2 MB | unchanged locally |
+| Measurement | Baseline #18 | After #19 (1) | After #19 (2) | Final #21 | Spread |
+|---|---|---|---|---|---|
+| Host process, private | 8.82 MB | 8.73 MB | 8.60 MB | 8.93 MB | ±0.2 MB, i.e. noise |
+| WebView2, private, 2 tabs | 122.43 MB | 120.13 MB | 122.23 MB | 123.80 MB | ±1.4 MB, noise |
+| WebView2, private, 5 tabs | 211.20 MB | 207.86 MB | 208.82 MB | 215.58 MB | 207.9 – 215.6 MB, **noise** |
+| Added cost of one hidden tab | 22.19 MB | 21.93 MB | 21.65 MB | 22.95 MB | 21.7 – 23.0 MB, **noise** |
+| After closing the four tabs | 125.41 MB | 119.99 MB | 124.60 MB | 125.50 MB | all of it comes back, every run |
+| Search service RSS, 68 MB index open | 3.2 MB | — | 3.2 MB | 3.2 MB | unchanged locally |
 
-What these numbers say, plainly: **the browser's own footprint is small and the
-renderers are the memory**. A 1–2 % improvement in a five-tab window is real but
-modest. The larger numbers in this round are in work avoided and in two caches
-that had no upper bound (below).
+**The honest reading: none of these memory differences is outside the noise of
+this measurement.** Four runs of the same code differ by up to 3.5 % on the
+five-tab figure, which is larger than the difference between the code before and
+after. This round therefore does **not** claim "lower RAM" from this table — it
+claims the specific things that were counted instead: work avoided per second, two
+unbounded caches bounded, and memory given back sooner on battery or under
+pressure (none of which the bench below can resolve).
+
+What the table does establish is that the browser's own footprint is small
+(≈9 MB of the ≈124 MB a two-tab window uses) and that **nothing regressed**: five
+tabs cost the same as before, and closing them still returns every megabyte.
 
 ## CPU
 
-| Measurement | Baseline #18 | After #19 (2) | Reading |
-|---|---|---|---|
-| Host CPU while idle, 3 s window | 0.00 % of one core | 0.00 % of one core | **below the counter's 0.5 % resolution in both runs — not a measurable claim** |
+| Measurement | Baseline #18 | After #19 (2) | Final #21 | Reading |
+|---|---|---|---|---|
+| Host CPU while idle, 3 s window | 0.00 % of one core | 0.00 % | 0.00 % | **below the counter's 0.5 % resolution in every run — not a measurable claim** |
 
 Idle CPU was already at the floor this probe can resolve, so this round does not
 claim a CPU percentage. What it can state as fact, because it is counted in the
@@ -58,10 +65,10 @@ code, is the work that used to happen per second and no longer does:
 
 ## Latency
 
-| Measurement | Baseline #18 | After #19 (1) | After #19 (2) | Reading |
-|---|---|---|---|---|
-| Toolbar → engine query (`browser_query`) | 1.08 ms mean / 1.20 p95 | 1.89 / 2.10 | 1.14 / 1.30 | unchanged within run-to-run noise |
-| Tab switch (engine round trip) | 16.18 ms mean / 20.83 p95 | 27.76 / 35.57 | 17.28 / 21.25 | unchanged within run-to-run noise |
+| Measurement | Baseline #18 | After #19 (1) | After #19 (2) | Final #21 | Reading |
+|---|---|---|---|---|---|
+| Toolbar → engine query (`browser_query`) | 1.08 ms mean / 1.20 p95 | 1.89 / 2.10 | 1.14 / 1.30 | 1.32 / 1.50 | unchanged within noise (1.08 – 1.89 ms across four runs) |
+| Tab switch (engine round trip) | 16.18 ms mean / 20.83 p95 | 27.76 / 35.57 | 17.28 / 21.25 | 21.39 / 29.27 | unchanged within noise (16.2 – 27.8 ms across four runs) |
 
 Search engine, measured locally on the release build over the shipped index
 (3 763 pages, 68 MB) in the Linux sandbox:
@@ -85,6 +92,17 @@ re-asks the prefix. A query the index has never seen still costs the old 2–3 m
 | Search answers | none | 64 entries, 120 s | repeated queries: 3.11 → 0.53 ms |
 | Address-bar "can XIRO answer this?" | none | 64 entries, 5 min | no socket on the UI thread for a repeated query |
 | SQLite page cache | 64 MB | **8 MB** | 8 MB is several times this index's query working set |
+
+## Verdict
+
+| Claim | Evidence | Status |
+|---|---|---|
+| Repeated search queries are 5.8× faster | local HTTP loop over the shipped index, 200 requests: 3.11 → 0.53 ms mean | **measured, reproducible on one machine** |
+| The search service no longer holds an unbounded icon cache | 2 000 entries / no byte limit → 400 entries / 24 MB, oldest dropped first | **code change, bound is a constant** |
+| Fewer wake-ups per idle minute | counted in code: health probe 60/min → 4/min, tick 60/min → 30/min, suggestion queries 1 per keystroke → 1 per pause, no polling or animation while hidden | **counted, not timed** |
+| Memory given back sooner on battery and under pressure | battery halves the limits; < 512 MB free drops one hidden tab per tick after 45 s | **implemented, the battery and pressure paths are not simulated on CI** |
+| Lower idle RAM / idle CPU across the board | four runs differ by more than the change does | **not claimed — the measurement cannot see it** |
+| No regression | 36/36 self-test cases, search engine 21 tests, `xiro-core` 108 tests, installer 17.1 MB, index 3 689 pages | **measured** |
 
 ## What is not in these tables, and why
 
