@@ -18,6 +18,11 @@ pub struct CrawlConfig {
     pub seeds: Vec<String>,
     pub max_pages: usize,
     pub per_host_limit: usize,
+    /// Per-host overrides for the page cap, longest suffix first.  A single big
+    /// site (an encyclopedia, a docs tree, a book archive) can afford far more
+    /// pages than a news front page, so the build gives those hosts their own
+    /// ceiling instead of starving the crawl on one global number.
+    pub host_caps: Vec<(String, usize)>,
     pub delay: Duration,
     pub max_depth: usize,
     pub concurrency: usize,
@@ -31,12 +36,25 @@ impl Default for CrawlConfig {
             seeds: Vec::new(),
             max_pages: 200,
             per_host_limit: 25,
+            host_caps: Vec::new(),
             delay: Duration::from_millis(1000),
             max_depth: 2,
             concurrency: 6,
             timeout: Duration::from_secs(20),
             follow_external: false,
         }
+    }
+}
+
+impl CrawlConfig {
+    /// Page cap for one host: the override whose suffix matches wins, otherwise
+    /// the global `per_host_limit`.
+    pub fn cap_for(&self, host: &str) -> usize {
+        self.host_caps
+            .iter()
+            .find(|(suffix, _)| host == suffix || host.ends_with(&format!(".{suffix}")))
+            .map(|(_, cap)| *cap)
+            .unwrap_or(self.per_host_limit)
     }
 }
 
@@ -319,7 +337,7 @@ impl Crawler {
                 robots: None,
                 robots_done: false,
             });
-            if state.fetched < self.config.per_host_limit {
+            if state.fetched < self.config.cap_for(&item.host) {
                 any_below_limit = true;
             } else {
                 continue;

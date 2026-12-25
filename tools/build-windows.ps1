@@ -12,7 +12,8 @@
 #   -NoInstaller          build the executable only, skip the NSIS installer
 #   -Index <path>         index database to ship (default: search/data/search.db)
 #   -NoCrawl              never crawl; ship only an index that already exists
-#   -CrawlPages <n>       page budget for the starter crawl (default: 400)
+#   -CrawlPages <n>       page budget for the starter crawl (default: 2400)
+#   -HostCaps <spec>      per-host page caps for the crawl, "host=n,host=n"
 #   -LogDirectory <path>  where the build logs go (default: build-logs)
 #
 # Everything it does is written to <LogDirectory>/build-windows.log, so a failed
@@ -24,7 +25,10 @@ param(
     [switch]$NoInstaller,
     [string]$Index = "search/data/search.db",
     [switch]$NoCrawl,
-    [int]$CrawlPages = 400,
+    [int]$CrawlPages = 2400,
+    # Big reference sites can carry far more of the index than a news front page,
+    # so their allowance is set per host instead of by the single global number.
+    [string]$HostCaps = "en.wikipedia.org=500,simple.wikipedia.org=150,developer.mozilla.org=120,nasa.gov=120,docs.python.org=100,go.dev=80,nodejs.org=80,sqlite.org=80,doc.rust-lang.org=80,arxiv.org=80,gutenberg.org=150,openlibrary.org=80",
     [string]$LogDirectory = "build-logs"
 )
 
@@ -219,7 +223,7 @@ if (-not $packed -and -not $NoCrawl) {
     try {
         $seedFile = Join-Path $work "seeds.txt"
         $seedLines = [System.Collections.Generic.List[string]]::new()
-        foreach ($list in @("search/seeds.txt", "search/seeds2.txt")) {
+        foreach ($list in @("search/seeds.txt", "search/seeds2.txt", "search/seeds3.txt")) {
             if (Test-Path $list) {
                 foreach ($line in Get-Content $list) {
                     if ($line.Trim() -and -not $line.Trim().StartsWith("#")) { $seedLines.Add($line.Trim()) }
@@ -227,11 +231,11 @@ if (-not $packed -and -not $NoCrawl) {
             }
         }
         $seedLines | Sort-Object -Unique | Set-Content -Path $seedFile -Encoding utf8
-        Write-Host "  $($seedLines.Count) seed(s) from search/seeds.txt and search/seeds2.txt"
+        Write-Host "  $($seedLines.Count) seed(s) from search/seeds.txt, seeds2.txt and seeds3.txt"
         $crawlLog = Join-Path $stepDir ("{0:00}-{1}.log" -f ($script:stepCount + 1), "crawling-the-starter-index")
         $crawlDb = Join-Path $work "index.db"
         Write-Host "> xiro-search crawl --db $crawlDb --seeds $seedFile --max-pages $CrawlPages" -ForegroundColor DarkGray
-        & $stagedSearch crawl --db $crawlDb --seeds $seedFile --max-pages "$CrawlPages" --per-host 20 --delay-ms 250 --depth 2 --concurrency 8 2>&1 |
+        & $stagedSearch crawl --db $crawlDb --seeds $seedFile --max-pages "$CrawlPages" --per-host 40 --host-caps "$HostCaps" --delay-ms 120 --depth 2 --concurrency 10 2>&1 |
             Tee-Object -FilePath $crawlLog | Out-Host
         $crawlCode = $LASTEXITCODE
         if ($crawlCode -ne 0) {

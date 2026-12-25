@@ -8,6 +8,36 @@ use std::path::Path;
 use crate::extract::{self, Page};
 use crate::text;
 
+/// How much of a page's text is stored. Two thousand words fill a result snippet
+/// many times over, and the text is stored twice (row plus full-text index), so an
+/// uncapped multi-thousand-page crawl runs to hundreds of megabytes for no gain.
+pub const MAX_BODY_CHARS: usize = 3_000;
+/// Outbound links kept per page. A Wikipedia article links to hundreds of pages;
+/// the link graph is the single largest table, and sixty links already give the
+/// ranking plenty to work with (and the crawler plenty to follow).
+pub const MAX_LINKS_PER_PAGE: usize = 40;
+/// Meta descriptions longer than this are noise.
+pub const MAX_DESCRIPTION_CHARS: usize = 400;
+/// Anchor text and heading lists are ranking hints, not page content; the useful
+/// part of both is a few hundred characters.
+pub const MAX_ANCHORS_CHARS: usize = 900;
+pub const MAX_HEADINGS_CHARS: usize = 400;
+
+fn truncate_chars(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_string();
+    }
+    let mut cut = String::with_capacity(limit + 8);
+    for (taken, ch) in text.chars().enumerate() {
+        if taken >= limit {
+            break;
+        }
+        cut.push(ch);
+    }
+    cut.push('\u{2026}');
+    cut
+}
+
 pub struct Store {
     pub conn: Connection,
 }
@@ -151,7 +181,20 @@ impl Store {
 
     /// Insert or refresh one crawled page.  Returns the row id and, when the
     /// page duplicates an already indexed document, that document's URL.
+    ///
+    /// Only the first [`MAX_BODY_CHARS`] characters of a page are kept. The text is
+    /// stored twice (the row and the full-text index), so an uncapped crawl of a
+    /// few thousand pages runs into hundreds of megabytes for no gain: snippets
+    /// come from the opening of a page anyway, and a term that only appears in the
+    /// last paragraph of a long article is not what should rank it.
     pub fn upsert(&mut self, url: &str, page: &Page, status: u16, kind: &str) -> Result<Upserted> {
+        let page = Page {
+            body: truncate_chars(&page.body, MAX_BODY_CHARS),
+            description: truncate_chars(&page.description, MAX_DESCRIPTION_CHARS),
+            anchors: truncate_chars(&page.anchors, MAX_ANCHORS_CHARS),
+            headings: truncate_chars(&page.headings, MAX_HEADINGS_CHARS),
+            ..page.clone()
+        };
         let parsed = url::Url::parse(url).context("bad url")?;
         let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
         let path = parsed.path().to_string();
@@ -160,11 +203,13 @@ impl Store {
             "{} {} {}",
             page.title, page.description, page.body
         )));
+        // Stems are stored for the short, high-signal fields only. The body is
+        // matched through its own column plus the stemmed forms the query adds,
+        // and a stemmed copy of every body doubles the largest table.
         let stems = format!(
-            "{} {} {} {}",
+            "{} {} {}",
             text::stem_stream(&page.title),
             text::stem_stream(&page.headings),
-            text::stem_stream(&page.body),
             text::stem_stream(&page.anchors)
         );
         let existing: Option<i64> = self
@@ -273,7 +318,7 @@ impl Store {
             let mut stmt = self
                 .conn
                 .prepare("INSERT INTO links(src, dst, anchor) VALUES (?1, ?2, ?3)")?;
-            for link in page.links.iter().take(200) {
+            for link in page.links.iter().take(MAX_LINKS_PER_PAGE) {
                 if let Some(dst) = extract::normalize_url(&link.url) {
                     stmt.execute(params![id, dst, link.text])?;
                 }

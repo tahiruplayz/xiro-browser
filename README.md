@@ -17,7 +17,8 @@ host and a React interface.
 
 [XIRO Search](docs/XIRO_SEARCH.md) is the browser's own search engine: crawler,
 SQLite full-text index, ranking and API in `search/`, crawled during the build so
-the installer ships a real index (371 pages from 26 sites in the current release). Screenshots: [homepage](docs/screenshots/search-home.png) ·
+the installer ships a real index (about 3,700 pages from 250+ sites in the current
+build). Screenshots: [homepage](docs/screenshots/search-home.png) ·
 [results](docs/screenshots/search-results.png) ·
 [suggestions](docs/screenshots/search-suggestions.png) ·
 [spelling](docs/screenshots/search-spelling.png) ·

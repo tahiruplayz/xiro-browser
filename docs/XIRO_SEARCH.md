@@ -61,10 +61,36 @@ On Windows, run `xiro-search.exe serve` next to the browser; the data directory
 defaults to `%LOCALAPPDATA%\XIRO\search`. Rebuild or extend the index with:
 
 ```sh
-xiro-search crawl --seeds seeds.txt --max-pages 500 --per-host 25 --delay-ms 700
+xiro-search crawl --seeds seeds.txt --max-pages 2500 --per-host 30 --delay-ms 500
 xiro-search stats
 xiro-search eval --file eval/queries.tsv
 ```
+
+### Sizing the shipped index
+
+The build crawls on every release, so the index has a budget rather than a target:
+
+| Lever | Value | Why |
+|---|---|---|
+| `--max-pages` | 2400 | a topology-friendly ceiling; the frontier usually runs dry first |
+| `--per-host` | 40 | the default allowance for one site in one crawl |
+| `--host-caps` | e.g. `en.wikipedia.org=500,docs.python.org=100` | big reference sites get their own ceiling instead of starving the crawl on one global number |
+| `--depth` | 2 | depth 3 triples the crawl time for pages the index does not need |
+| `--delay-ms` | 120 | per host, so the whole crawl stays polite while many hosts run in parallel |
+
+Storage is capped per page in `search/src/db.rs`: 3,000 characters of body text,
+900 of anchor text, 400 of headings and of meta description, 40 outbound links.
+Page text is stored twice (the row and the FTS5 table) and stemmed copies are kept
+only for the short fields, so a page costs about 18 KB instead of 46 KB. That is
+what makes a few thousand pages fit in a ~68 MB database that compresses to ~22 MB
+in the installer.
+
+The seed lists are four files: `seeds.txt` and `seeds2.txt` (the original rounds),
+`seeds3.txt` (topic seeds — cooking, cricket, physics, Islam, programming — plus
+science and news hosts) and `seeds4.txt` (hosts harvested from the outbound links of
+a finished crawl). The last list is regenerable: take `links.dst` from any index,
+keep the most-linked hosts, drop social/aggregator domains, and write them with an
+explicit `https://` scheme — the crawler only accepts absolute URLs.
 
 ## What was tested
 
@@ -73,12 +99,12 @@ All of this ran in the Linux build sandbox (2 vCPU, 2 GB RAM), not on Windows.
 | Check | Result |
 |---|---|
 | Unit tests (`cargo test` in `search/`) | **21 passed** — robots.txt groups/wildcards/crawl-delay, URL normalisation, date parsing, tokenising/stemming, snippets, SimHash duplicates, query operators, ranking, plural stemming, spelling correction, suggestions |
-| Unit tests (`cargo test -p xiro-core`) | **60 passed** (3 of them new for the XIRO engine) |
+| Unit tests (`cargo test -p xiro-core`) | **108 passed** |
 | Ranking evaluation, 39 labelled queries | hit@1 **0.744**, hit@3 **0.846**, hit@10 **0.949**, MRR@10 **0.812**, nDCG@10 **0.882**, 0 zero-result queries |
 | Query latency (warm, this machine) | mean **15–25 ms** per search (`bench`, 60 queries; `eval` mean over the labelled set) |
 | API | `/api/search`, `/api/suggest`, `/api/stats`, `/search`, `/about`, `/favicon`, `/opensearch.xml`, `/robots.txt`, `/healthz` all return live data |
 | Pages | homepage, results, images/videos/news filters, pagination (24 pages for "browser"), spelling ("Did you mean…"), related searches, suggestion dropdown, favicon proxy — captured in `docs/screenshots/search-*.png` |
-| Crawling | real HTTP crawl of 26 hosts over two passes, robots.txt obeyed, near-duplicates dropped, redirects and errors counted |
+| Crawling | real HTTP crawl of **3,763 pages from 259 hosts** in 1 min 47 s, robots.txt obeyed, 648 near-duplicates dropped, redirects and errors counted |
 | Browser integration | `xiro-core` tests for engine selection, URL building and moved service address; New Tab and Settings type-check and build (`tsc --noEmit`, `vite build`) |
 
 Two of the 39 labelled queries miss because the pages they expect are not in the
@@ -88,8 +114,11 @@ ranking failed: the crawler never reached them. The full per-query output is in
 
 ## Limits (honest list)
 
-- Coverage is 854 pages from 26 sites. It is not a web index; it is a working
-  engine with a small index and a documented path to a bigger one.
+- Coverage is 3,763 pages from 259 sites (the build crawls four seed lists: three
+  rounds of hand-picked topics and reference hosts, plus the hosts that a finished
+  crawl's own link graph pointed at). It is not a web index, and it never will be
+  from one machine; it is a working engine with an index big enough for ordinary
+  lookups and a documented path to a bigger one.
 - No JavaScript rendering: pages whose text is drawn by scripts contribute little.
 - Images/Videos/News tabs filter on metadata the crawler really extracted
   (OG image/video, publish date, article paths). A site that declares none shows

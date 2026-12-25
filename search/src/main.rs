@@ -109,6 +109,25 @@ fn print_stats(store: &Store) -> Result<()> {
     Ok(())
 }
 
+/// `--host-caps "en.wikipedia.org=600,doc.rust-lang.org=200"` — host suffix to
+/// page cap.  Unknown or malformed entries are ignored so a typo cannot abort a
+/// long build.
+fn parse_host_caps(raw: Option<&str>) -> Vec<(String, usize)> {
+    let mut caps: Vec<(String, usize)> = raw
+        .unwrap_or("")
+        .split(',')
+        .filter_map(|pair| {
+            let (host, cap) = pair.split_once('=')?;
+            let host = host.trim().to_ascii_lowercase();
+            let cap = cap.trim().parse::<usize>().ok()?;
+            (!host.is_empty() && cap > 0).then_some((host, cap))
+        })
+        .collect();
+    // Longest suffix first so `en.wikipedia.org` beats `wikipedia.org`.
+    caps.sort_by_key(|(host, _)| std::cmp::Reverse(host.len()));
+    caps
+}
+
 async fn run_crawl(args: &Args) -> Result<()> {
     let store = Arc::new(Mutex::new(open_store(args)?));
     let mut seeds: Vec<String> = Vec::new();
@@ -133,6 +152,7 @@ async fn run_crawl(args: &Args) -> Result<()> {
         seeds,
         max_pages: args.number("max-pages", 200) as usize,
         per_host_limit: args.number("per-host", 25) as usize,
+        host_caps: parse_host_caps(args.get("host-caps")),
         delay: Duration::from_millis(args.number("delay-ms", 1000)),
         max_depth: args.number("depth", 2) as usize,
         concurrency: args.number("concurrency", 6) as usize,

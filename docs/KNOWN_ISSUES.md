@@ -34,16 +34,21 @@
 
 ## XIRO Search
 
-- **Coverage is 854 pages from 26 sites**, not the web. The seed lists are in
-  `search/`; a larger index needs a longer crawl (one request per second per host).
+- **Coverage is about 3,700 pages from 250+ sites**, not the web. The seed lists are
+  in `search/` (`seeds.txt`, `seeds2.txt`, topic seeds in `seeds3.txt`, and
+  `seeds4.txt`, hosts harvested from the links of a finished crawl); a larger index
+  needs more seeds and a longer crawl, and it is still one machine's crawl.
 - **The search service is a separate program.** Nothing starts
   `xiro-search serve` for you yet, and the New Tab page will say the engine is
   offline until you run it. It does not fall back to another engine.
 - No JavaScript rendering, so client-rendered pages are thin or missing.
 - Images/Videos/News only show pages whose metadata the crawler actually found.
 - Spelling correction handles single words; multi-word correction is not attempted.
-- The index is a single SQLite database (68 MB for 854 pages). Beyond roughly a
-  million documents the storage plan in `search/README.md` has to be followed.
+- The index is a single SQLite database: about **68 MB for 3,763 pages** (18 KB a
+  page, mostly page text stored in both the row and the full-text index). It
+  compresses to about 22 MB inside the installer, which is why the download grew
+  from ~26 MB to ~48 MB. Beyond roughly a million documents the storage plan in
+  `search/README.md` has to be followed.
 - The crawler has no scheduler: re-crawling is a manual command, and freshness
   only matters for pages that publish a date.
 
