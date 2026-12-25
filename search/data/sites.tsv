@@ -1,0 +1,246 @@
+# XIRO navigational registry.
+# One site per line: url \t title \t aliases \t category \t blurb
+#
+# This is the list XIRO answers a navigational query from ('youtube',
+# 'github.com', 'open reddit'). It holds addresses, never page content: a site
+# in here is not claimed to be crawled, and the UI marks a registry result as
+# an official address rather than an indexed page.
+#
+# To add a site, add a line. Aliases are matched whole (after stripping 'open',
+# 'www.' and a trailing '.com'), so keep them lowercase and specific; the
+# domain is matched automatically from the url column.
+https://www.youtube.com/	YouTube	youtube,yt,youtube com,youtube video,you tube	video	Video hosting and streaming site.
+https://github.com/	GitHub	github,gh,github com,git hub	developer	Code hosting, issues and pull requests.
+https://www.google.com/	Google	google,google search,googel,gogle	technology	Google's search engine.
+https://www.wikipedia.org/	Wikipedia	wikipedia,wiki,wikipedia org,wiki pedia,wikipidia	reference	Free online encyclopedia.
+https://www.reddit.com/	Reddit	reddit,reddit com,red it	social	Community discussion site organised in subreddits.
+https://stackoverflow.com/	Stack Overflow	stackoverflow,stack overflow,stackover flow,stackexchange overflow	developer	Programming question and answer site.
+https://www.roblox.com/	Roblox	roblox,roblox com,ro blox	gaming	Game platform and creation tool.
+https://www.twitch.tv/	Twitch	twitch,twitch tv,twitch streaming	video	Live streaming site, mostly gaming.
+https://www.netflix.com/	Netflix	netflix,net flix,netflix com	video	Film and series streaming service.
+https://www.instagram.com/	Instagram	instagram,insta,ig,instagram com,instgram	social	Photo and short video sharing.
+https://www.facebook.com/	Facebook	facebook,fb,facebook com,face book	social	Social network.
+https://x.com/	X	x.com, twitter,twitter com,x twitter,twitter x	social	The social network formerly called Twitter.
+https://discord.com/	Discord	discord,discord com,discordapp,dis cord	social	Voice, video and text chat for communities.
+https://www.microsoft.com/	Microsoft	microsoft,ms,microsoft com,microsoft corporation	technology	Microsoft's corporate site: Windows, Office, Azure, Xbox.
+https://www.amazon.com/	Amazon	amazon,amazon com,amazon shopping	shopping	Online store.
+https://www.minecraft.net/	Minecraft	minecraft,minecraft net,mine craft	gaming	The official Minecraft site.
+https://www.spotify.com/	Spotify	spotify,spotify com,spot ify	video	Music and podcast streaming.
+https://store.steampowered.com/	Steam	steam,steam store,steampowered,steam games,store.steampowered.com	gaming	Valve's game store and library.
+https://chatgpt.com/	ChatGPT	chatgpt,chat gpt,openai chatgpt,chatgbt	ai	OpenAI's ChatGPT chat interface.
+https://www.wiktionary.org/	Wiktionary	wiktionary,wikitionary	reference	Free dictionary and thesaurus.
+https://www.britannica.com/	Encyclopaedia Britannica	britannica,encyclopedia britannica,britanica	reference	General encyclopedia.
+https://www.dictionary.com/	Dictionary.com	dictionary,dictionary com,online dictionary	reference	English dictionary and thesaurus.
+https://www.merriam-webster.com/	Merriam-Webster	merriam webster,merriam-webster,webster dictionary	reference	English dictionary.
+https://www.khanacademy.org/	Khan Academy	khan academy,khanacademy,khanacadamy	education	Free lessons in maths, science and more.
+https://www.coursera.org/	Coursera	coursera,coursera com	education	Online courses from universities and companies.
+https://www.edx.org/	edX	edx,ed x,edx org	education	University courses online.
+https://www.udemy.com/	Udemy	udemy,udemy com	education	Marketplace of online courses.
+https://ocw.mit.edu/	MIT OpenCourseWare	mit opencourseware,ocw,mit ocw,open courseware	education	MIT's free course materials.
+https://www.openstax.org/	OpenStax	openstax,open stax	education	Free peer-reviewed textbooks.
+https://www.mit.edu/	MIT	mit,massachusetts institute of technology	education	Massachusetts Institute of Technology.
+https://www.harvard.edu/	Harvard University	harvard,harvard university	education	Harvard University.
+https://www.stanford.edu/	Stanford University	stanford,stanford university	education	Stanford University.
+https://www.ox.ac.uk/	University of Oxford	oxford university,university of oxford,oxford	education	University of Oxford.
+https://www.cam.ac.uk/	University of Cambridge	cambridge university,university of cambridge	education	University of Cambridge.
+https://archive.org/	Internet Archive	internet archive,archive org,wayback machine,web archive	reference	Digital library and the Wayback Machine.
+https://www.gutenberg.org/	Project Gutenberg	gutenberg,project gutenberg,gutenberg org	reference	Free public-domain ebooks.
+https://openlibrary.org/	Open Library	open library,openlibrary	reference	Borrowable catalogue of books.
+https://scholar.google.com/	Google Scholar	google scholar,scholar	reference	Scholarly literature search.
+https://pubmed.ncbi.nlm.nih.gov/	PubMed	pubmed,pub med,pubmed central	reference	Biomedical literature database.
+https://arxiv.org/	arXiv	arxiv,arxiv org	reference	Preprint archive for physics, maths and computer science.
+https://www.nature.com/	Nature	nature journal,nature com,nature magazine	reference	Scientific journal.
+https://www.science.org/	Science	science journal,science magazine,science org	reference	Journal of the AAAS.
+https://www.nasa.gov/	NASA	nasa,nasa gov,n a s a	reference	US space agency.
+https://www.esa.int/	European Space Agency	esa,european space agency	reference	European Space Agency.
+https://www.noaa.gov/	NOAA	noaa,national oceanic and atmospheric administration	reference	US weather and ocean agency.
+https://www.nationalgeographic.com/	National Geographic	national geographic,natgeo,national geographic magazine	reference	Science, nature and exploration magazine.
+https://www.bbc.com/	BBC	bbc,bbc news,bbc com,british broadcasting corporation	news	British public broadcaster.
+https://www.bbc.co.uk/sport	BBC Sport	bbc sport	sports	BBC's sport coverage.
+https://www.cnn.com/	CNN	cnn,cnn news,cnn com	news	Cable news network.
+https://www.reuters.com/	Reuters	reuters,reuters com	news	International news agency.
+https://apnews.com/	Associated Press	ap news,associated press,apnews	news	Not-for-profit news agency.
+https://www.npr.org/	NPR	npr,national public radio	news	US public radio news.
+https://www.aljazeera.com/	Al Jazeera	al jazeera,aljazeera,al jazzera	news	Qatar-based international news.
+https://www.theguardian.com/	The Guardian	guardian,the guardian,guardian news	news	British daily newspaper.
+https://www.nytimes.com/	The New York Times	new york times,nyt,nytimes	news	American daily newspaper.
+https://www.washingtonpost.com/	The Washington Post	washington post,waPo,wp news	news	American daily newspaper.
+https://www.bloomberg.com/	Bloomberg	bloomberg,bloomberg news,bloomberg terminal	news	Financial news and data.
+https://www.ft.com/	Financial Times	financial times,ft,ft com	news	Business newspaper.
+https://www.forbes.com/	Forbes	forbes,forbes magazine	news	Business magazine.
+https://techcrunch.com/	TechCrunch	techcrunch,tech crunch	news	Technology news site.
+https://www.theverge.com/	The Verge	the verge,verge,verge tech	news	Technology news site.
+https://www.wired.com/	WIRED	wired,wired magazine	news	Technology and culture magazine.
+https://arstechnica.com/	Ars Technica	ars technica,arstechnica	news	Technology news site.
+https://news.ycombinator.com/	Hacker News	hacker news,hn,ycombinator news	news	Technology news aggregator from Y Combinator.
+https://www.cnet.com/	CNET	cnet,c net	news	Consumer technology reviews.
+https://www.engadget.com/	Engadget	engadget,engadget com	news	Consumer technology news.
+https://www.dawn.com/	Dawn	dawn news,dawn,dawn newspaper,dawn.com	pakistan	Pakistan's English-language daily.
+https://www.geo.tv/	Geo News	geo news,geo tv,geotv,geo television	pakistan	Pakistani news channel.
+https://arynews.tv/	ARY News	ary news,arynews,ary news tv	pakistan	Pakistani news channel.
+https://tribune.com.pk/	The Express Tribune	express tribune,tribune pakistan,tribune pk	pakistan	Pakistani English-language daily.
+https://www.thenews.com.pk/	The News International	the news international,thenews,the news pakistan	pakistan	Pakistani English-language daily.
+https://propakistani.pk/	ProPakistani	propakistani,pro pakistani	pakistan	Pakistani technology news site.
+https://www.samaa.tv/	Samaa TV	samaa,samaa tv,sama news	pakistan	Pakistani news channel.
+https://www.express.pk/	Express News	express news,express pk,express urdu	pakistan	Pakistani news channel.
+https://www.jang.com.pk/	Daily Jang	jang,jang newspaper,daily jang	pakistan	Pakistani Urdu daily.
+https://www.daraz.pk/	Daraz	daraz,daraz pk,daraz pakistan	pakistan	Pakistani online marketplace.
+https://www.olx.com.pk/	OLX Pakistan	olx,olx pk,olx pakistan	pakistan	Classified adverts.
+https://www.jazz.com.pk/	Jazz	jazz,jazz pk,jazz telecom	pakistan	Pakistani mobile network operator.
+https://www.easypaisa.com.pk/	Easypaisa	easypaisa,easy paisa	pakistan	Pakistani mobile wallet.
+https://www.hbl.com/	HBL	hbl,habib bank,habib bank limited	pakistan	Pakistani bank.
+https://www.ubl.com.pk/	UBL	ubl,united bank limited	pakistan	Pakistani bank.
+https://www.mcb.com.pk/	MCB Bank	mcb,mcb bank	pakistan	Pakistani bank.
+https://www.telenor.com.pk/	Telenor Pakistan	telenor,telenor pk	pakistan	Pakistani mobile network operator.
+https://www.zong.com.pk/	Zong	zong,zong pk	pakistan	Pakistani mobile network operator.
+https://www.ufone.com/	Ufone	ufone,ufone pk	pakistan	Pakistani mobile network operator.
+https://www.psl-t20.com/	Pakistan Super League	psl,pakistan super league,psl t20	sports	Pakistan's T20 cricket league.
+https://www.pcb.com.pk/	Pakistan Cricket Board	pcb,pakistan cricket board	sports	Pakistan's cricket governing body.
+https://www.nadra.gov.pk/	NADRA	nadra,nadra pakistan	pakistan	Pakistani identity authority.
+https://www.fbr.gov.pk/	FBR	fbr,federal board of revenue,fbr pakistan	pakistan	Pakistan's tax authority.
+https://www.sbp.org.pk/	State Bank of Pakistan	state bank of pakistan,sbp,state bank	pakistan	Pakistan's central bank.
+https://www.hec.gov.pk/	HEC	hec,higher education commission,hec pakistan	pakistan	Pakistan's higher education regulator.
+https://www.pia.com.pk/	PIA	pia,pakistan international airlines	pakistan	Pakistan's national airline.
+https://www.bookme.pk/	Bookme	bookme,book me pk	pakistan	Pakistani bus and flight booking.
+https://www.bykea.com/	Bykea	bykea	pakistan	Pakistani ride-hailing and delivery.
+https://www.espn.com/	ESPN	espn,espn com,espn sports	sports	Sports news and scores.
+https://www.cricbuzz.com/	Cricbuzz	cricbuzz,cric buzz	sports	Cricket news, scores and stats.
+https://www.icc-cricket.com/	ICC	icc,international cricket council,icc cricket	sports	Cricket's world governing body.
+https://www.fifa.com/	FIFA	fifa,fifa com,fifa world cup	sports	Football's world governing body.
+https://www.olympics.com/	Olympics	olympics,olympic games,olympic	sports	Official Olympic Games site.
+https://www.nba.com/	NBA	nba,basketball nba	sports	US basketball league.
+https://www.nfl.com/	NFL	nfl,american football league	sports	US American football league.
+https://www.formula1.com/	Formula 1	formula 1,f1,f1 racing	sports	Official Formula 1 site.
+https://www.uefa.com/	UEFA	uefa,uefa champions league,champions league	sports	European football governing body.
+https://www.premierleague.com/	Premier League	premier league,epl,english premier league	sports	English top-flight football league.
+https://www.ebay.com/	eBay	ebay,e bay	shopping	Online marketplace.
+https://www.etsy.com/	Etsy	etsy,e t s y	shopping	Marketplace for handmade and vintage goods.
+https://www.walmart.com/	Walmart	walmart,wal mart	shopping	US retail chain.
+https://www.aliexpress.com/	AliExpress	aliexpress,ali express	shopping	Cross-border online marketplace.
+https://www.alibaba.com/	Alibaba	alibaba,alibaba com	shopping	Wholesale marketplace.
+https://www.flipkart.com/	Flipkart	flipkart,flip kart	shopping	Indian online marketplace.
+https://www.ikea.com/	IKEA	ikea,ikea com	shopping	Furniture retailer.
+https://www.target.com/	Target	target store,target com	shopping	US retail chain.
+https://www.bestbuy.com/	Best Buy	best buy,bestbuy	shopping	US electronics retailer.
+https://www.booking.com/	Booking.com	booking,booking com	shopping	Hotel and travel bookings.
+https://www.airbnb.com/	Airbnb	airbnb,air bnb	shopping	Short-stay rental marketplace.
+https://www.uber.com/	Uber	uber,uber ride	shopping	Ride-hailing and delivery.
+https://www.tripadvisor.com/	Tripadvisor	tripadvisor,trip advisor	shopping	Travel reviews.
+https://www.imdb.com/	IMDb	imdb,i m d b,movie database	reference	Film and TV database.
+https://www.goodreads.com/	Goodreads	goodreads,good reads	reference	Book reviews and tracking.
+https://www.allrecipes.com/	Allrecipes	allrecipes,all recipes	food	Recipe site.
+https://www.bbcgoodfood.com/	BBC Good Food	bbc good food,goodfood,bbc food	food	Recipes from BBC Good Food.
+https://www.seriouseats.com/	Serious Eats	serious eats,seriouseats	food	Food and cooking site.
+https://www.foodnetwork.com/	Food Network	food network,foodnetwork	food	Recipes and cooking shows.
+https://www.epicurious.com/	Epicurious	epicurious,epi curious	food	Recipe archive.
+https://www.mcdonalds.com/	McDonald's	mcdonalds,mcdonald's,macdonalds	food	Fast-food chain.
+https://www.dominos.com/	Domino's	dominos,domino's pizza,domino's	food	Pizza delivery chain.
+https://www.kfc.com/	KFC	kfc,kentucky fried chicken	food	Fried chicken chain.
+https://www.foodpanda.pk/	Foodpanda	foodpanda,food panda	food	Food delivery.
+https://www.gitlab.com/	GitLab	gitlab,git lab	developer	DevOps platform and code hosting.
+https://stackexchange.com/	Stack Exchange	stack exchange,stackexchange	developer	Network of Q&A communities.
+https://www.npmjs.com/	npm	npm,npmjs,node package manager	developer	JavaScript package registry.
+https://pypi.org/	PyPI	pypi,python package index,pip	developer	Python package index.
+https://crates.io/	crates.io	crates,crates io,rust crates	developer	Rust package registry.
+https://docs.rs/	docs.rs	docs rs,rust docs	developer	Rust API documentation.
+https://developer.mozilla.org/	MDN	mdn,mdn web docs,mozilla developer network	developer	Web platform documentation.
+https://dev.to/	DEV Community	dev.to,dev community,devto	developer	Developer blogging community.
+https://vercel.com/	Vercel	vercel,vercel com	developer	Frontend hosting and deployment.
+https://www.netlify.com/	Netlify	netlify,net lify	developer	Web hosting and deployment.
+https://www.digitalocean.com/	DigitalOcean	digitalocean,digital ocean,do droplets	developer	Cloud hosting.
+https://www.cloudflare.com/	Cloudflare	cloudflare,cloud flare	developer	CDN, DNS and security.
+https://aws.amazon.com/	AWS	aws,amazon web services	developer	Amazon's cloud platform.
+https://azure.microsoft.com/	Microsoft Azure	azure,microsoft azure,azure portal	developer	Microsoft's cloud platform.
+https://cloud.google.com/	Google Cloud	google cloud,gcp,google cloud platform	developer	Google's cloud platform.
+https://www.docker.com/	Docker	docker,docker com	developer	Container platform.
+https://kubernetes.io/	Kubernetes	kubernetes,k8s,kube	developer	Container orchestration.
+https://www.rust-lang.org/	Rust	rust,rust language,rust programming language,rustlang	developer	The Rust programming language.
+https://www.python.org/	Python	python,python programming,python language	developer	The Python programming language.
+https://nodejs.org/	Node.js	node,nodejs,node js,node.js	developer	JavaScript runtime.
+https://go.dev/	Go	golang,go language,go.dev	developer	The Go programming language.
+https://www.php.net/	PHP	php,php language	developer	The PHP programming language.
+https://www.java.com/	Java	java,java language	developer	The Java platform.
+https://www.ruby-lang.org/	Ruby	ruby,ruby language	developer	The Ruby programming language.
+https://dotnet.microsoft.com/	.NET	dotnet,.net,dot net	developer	Microsoft's .NET platform.
+https://www.sqlite.org/	SQLite	sqlite,sqlite3	developer	Embedded SQL database.
+https://www.postgresql.org/	PostgreSQL	postgres,postgresql,postgre	developer	Open-source relational database.
+https://www.mysql.com/	MySQL	mysql,my sql	developer	Relational database.
+https://www.mongodb.com/	MongoDB	mongodb,mongo db	developer	Document database.
+https://redis.io/	Redis	redis,redis db	developer	In-memory data store.
+https://react.dev/	React	react,reactjs,react js	developer	JavaScript UI library.
+https://vuejs.org/	Vue	vue,vuejs,vue js	developer	JavaScript framework.
+https://angular.dev/	Angular	angular,angularjs	developer	TypeScript web framework.
+https://svelte.dev/	Svelte	svelte,sveltejs	developer	Compiler-based UI framework.
+https://nextjs.org/	Next.js	nextjs,next js,next.js	developer	React framework.
+https://tailwindcss.com/	Tailwind CSS	tailwind,tailwindcss,tailwind css	developer	Utility-first CSS framework.
+https://jquery.com/	jQuery	jquery,j query	developer	JavaScript library.
+https://getbootstrap.com/	Bootstrap	bootstrap,bootstrap css	developer	CSS framework.
+https://vite.dev/	Vite	vite,vitejs,vite js	developer	Frontend build tool.
+https://www.typescriptlang.org/	TypeScript	typescript,ts language	developer	Typed JavaScript.
+https://www.electronjs.org/	Electron	electron,electronjs	developer	Desktop apps with web tech.
+https://tauri.app/	Tauri	tauri,tauri app,tauri framework	developer	Rust desktop app framework.
+https://medium.com/	Medium	medium,medium com	social	Writing and blogging platform.
+https://www.quora.com/	Quora	quora,quora com	social	Question and answer site.
+https://www.tiktok.com/	TikTok	tiktok,tik tok	social	Short video platform.
+https://www.snapchat.com/	Snapchat	snapchat,snap chat	social	Messaging and short video app.
+https://www.linkedin.com/	LinkedIn	linkedin,linked in	social	Professional networking.
+https://www.pinterest.com/	Pinterest	pinterest,pin terest	social	Visual bookmarking.
+https://telegram.org/	Telegram	telegram,telegram messenger	social	Messaging app.
+https://www.whatsapp.com/	WhatsApp	whatsapp,whats app	social	Messaging app.
+https://www.threads.com/	Threads	threads,threads app	social	Meta's text social network.
+https://joinmastodon.org/	Mastodon	mastodon,mastadon	social	Decentralised social network.
+https://www.tumblr.com/	Tumblr	tumblr,tumblr com	social	Blogging and social site.
+https://vimeo.com/	Vimeo	vimeo,vimeo com	video	Video hosting platform.
+https://www.hulu.com/	Hulu	hulu,hulu com	video	US streaming service.
+https://www.disneyplus.com/	Disney+	disney plus,disney+,disneyplus	video	Disney streaming service.
+https://www.primevideo.com/	Prime Video	prime video,amazon prime video,amazon prime	video	Amazon's streaming service.
+https://www.dailymotion.com/	Dailymotion	dailymotion,daily motion	video	Video hosting platform.
+https://soundcloud.com/	SoundCloud	soundcloud,sound cloud	video	Audio hosting platform.
+https://music.apple.com/	Apple Music	apple music	video	Apple's music streaming.
+https://www.epicgames.com/	Epic Games	epic games,epic,epicgames	gaming	Game store and Unreal Engine.
+https://www.ea.com/	EA	ea,electronic arts,ea games	gaming	Game publisher.
+https://www.ubisoft.com/	Ubisoft	ubisoft,ubi soft	gaming	Game publisher.
+https://www.rockstargames.com/	Rockstar Games	rockstar,rockstar games,gta	gaming	Game developer and publisher.
+https://www.playstation.com/	PlayStation	playstation,ps5,ps4,sony playstation	gaming	Sony's console platform.
+https://www.xbox.com/	Xbox	xbox,xbox com	gaming	Microsoft's console platform.
+https://www.nintendo.com/	Nintendo	nintendo,nintendo switch	gaming	Nintendo's console platform.
+https://www.riotgames.com/	Riot Games	riot,riot games,league of legends	gaming	Game developer and publisher.
+https://www.blizzard.com/	Blizzard	blizzard,blizzard entertainment	gaming	Game developer and publisher.
+https://www.chess.com/	Chess.com	chess,chess com,play chess	gaming	Online chess.
+https://itch.io/	itch.io	itch,itch io,indie games	gaming	Indie game marketplace.
+https://www.gog.com/	GOG	gog,gog com,good old games	gaming	DRM-free game store.
+https://minecraft.wiki/	Minecraft Wiki	minecraft wiki,minecraft wikia	gaming	Community wiki for Minecraft.
+https://www.apple.com/	Apple	apple,apple inc,apple com	technology	Apple's corporate site: iPhone, Mac, iPad.
+https://www.samsung.com/	Samsung	samsung,samsung com	technology	Electronics manufacturer.
+https://www.adobe.com/	Adobe	adobe,adobe com	technology	Creative software.
+https://www.canva.com/	Canva	canva,canva com	technology	Online design tool.
+https://www.figma.com/	Figma	figma,figma design	technology	Collaborative design tool.
+https://www.notion.com/	Notion	notion,notion so,notion app	technology	Notes, docs and databases.
+https://slack.com/	Slack	slack,slack app	technology	Team messaging.
+https://zoom.us/	Zoom	zoom,zoom meetings,zoom us	technology	Video meetings.
+https://trello.com/	Trello	trello,trello boards	technology	Kanban boards.
+https://asana.com/	Asana	asana,asana app	technology	Project management.
+https://www.dropbox.com/	Dropbox	dropbox,drop box	technology	File storage and sync.
+https://www.paypal.com/	PayPal	paypal,pay pal	technology	Online payments.
+https://stripe.com/	Stripe	stripe,stripe payments	technology	Payments API.
+https://wise.com/	Wise	wise,transferwise,transfer wise	technology	International money transfers.
+https://www.binance.com/	Binance	binance,binance exchange	technology	Crypto exchange.
+https://www.coinbase.com/	Coinbase	coinbase,coin base	technology	Crypto exchange.
+https://claude.ai/	Claude	claude,claude ai,anthropic claude	ai	Anthropic's Claude chat.
+https://www.anthropic.com/	Anthropic	anthropic,anthropic ai	ai	AI research company.
+https://openai.com/	OpenAI	openai,open ai	ai	AI research company.
+https://gemini.google.com/	Gemini	gemini,google gemini,bard	ai	Google's AI assistant.
+https://www.perplexity.ai/	Perplexity	perplexity,perplexity ai	ai	AI answer engine.
+https://huggingface.co/	Hugging Face	huggingface,hugging face,transformers hub	ai	Model and dataset hub.
+https://www.deepseek.com/	DeepSeek	deepseek,deep seek	ai	AI models and chat.
+https://copilot.microsoft.com/	Microsoft Copilot	copilot,microsoft copilot,bing chat	ai	Microsoft's AI assistant.
+https://www.midjourney.com/	Midjourney	midjourney,mid journey	ai	Image generation service.
+https://www.weather.com/	The Weather Channel	weather channel,weather.com,weather	reference	Weather forecasts.
+https://www.accuweather.com/	AccuWeather	accuweather,accu weather	reference	Weather forecasts.
+https://www.timeanddate.com/	timeanddate.com	time and date,timeanddate,world clock	reference	Time zones, calendars and clocks.
+https://www.wolframalpha.com/	WolframAlpha	wolfram alpha,wolframalpha,wolfram	reference	Computational answer engine.
+https://www.gmail.com/	Gmail	gmail,g mail,google mail	technology	Google's email service.
+https://drive.google.com/	Google Drive	google drive,gdrive,g drive	technology	Google's file storage.
+https://maps.google.com/	Google Maps	google maps,maps	technology	Google's maps.
+https://translate.google.com/	Google Translate	google translate,translate	technology	Google's translation service.
+https://www.google.com/search	Google Search	google search engine	technology	Google's search page.
