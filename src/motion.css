@@ -196,3 +196,12 @@
     --dur-4: 0.01ms;
   }
 }
+
+/* A hidden window keeps none of the motion going: no compositor frames are
+   produced for animations nobody can see. Transitions are left alone so nothing
+   is left half-done when the window returns. */
+:root[data-hidden="true"] *,
+:root[data-hidden="true"] *::before,
+:root[data-hidden="true"] *::after {
+  animation-play-state: paused !important;
+}

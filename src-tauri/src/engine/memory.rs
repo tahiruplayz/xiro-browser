@@ -15,6 +15,15 @@ use crate::log_error;
 
 /// Hidden tabs are asked to use less memory after this long.
 const LOW_MEMORY_AFTER: Duration = Duration::from_secs(10);
+/// On battery the same request is made sooner: the goal there is fewer wake-ups
+/// and a smaller working set, and a reload costs less than the memory pressure.
+const LOW_MEMORY_AFTER_ON_BATTERY: Duration = Duration::from_secs(5);
+/// Under memory pressure a hidden tab may be dropped once it has been out of
+/// sight this long, whatever the profile's own time limit says.
+const PRESSURE_GRACE: Duration = Duration::from_secs(45);
+/// One tab at most is dropped per tick, so a pressured machine does not stall
+/// the UI thread by tearing down four renderers in one go.
+const PRESSURE_DROPS_PER_TICK: usize = 1;
 
 impl Engine {
     /// Applied when a view's visibility changes.
@@ -45,7 +54,11 @@ impl Engine {
             Low,
             Suspend,
             Discard,
+            /// Dropped early because the machine ran short of memory.
+            DiscardUnderPressure,
         }
+        let pressure = super::sysinfo::low_memory();
+        let on_battery = super::sysinfo::on_battery();
         let steps: Vec<(TabId, Step)> = {
             let s = self.state.borrow();
             s.views
@@ -65,12 +78,21 @@ impl Engine {
                         || s.prompts.iter().any(|p| p.tab == *id);
                     let thresholds = self.stores.get(&window.profile).settings.borrow().memory_saver.thresholds();
                     let (suspend, discard) = thresholds?;
+                    // Half the time limits on battery: suspending sooner is the
+                    // cheap way to keep a laptop's working set small.
+                    let scale = if on_battery { 0.5 } else { 1.0 };
+                    let suspend = Duration::from_secs((suspend as f64 * scale) as u64);
+                    let discard = Duration::from_secs((discard as f64 * scale) as u64);
+                    let low_after = if on_battery { LOW_MEMORY_AFTER_ON_BATTERY } else { LOW_MEMORY_AFTER };
                     let internal = xiro_core::internal::InternalPage::parse(&tab.url).is_some();
-                    let step = if !busy && !tab.pinned && !internal && hidden >= Duration::from_secs(discard) {
+                    let droppable = !busy && !tab.pinned && !internal;
+                    let step = if droppable && hidden >= discard {
                         Step::Discard
-                    } else if !busy && !view.suspended && hidden >= Duration::from_secs(suspend) {
+                    } else if pressure && droppable && hidden >= PRESSURE_GRACE {
+                        Step::DiscardUnderPressure
+                    } else if !busy && !view.suspended && hidden >= suspend {
                         Step::Suspend
-                    } else if !view.low_memory && hidden >= LOW_MEMORY_AFTER {
+                    } else if !view.low_memory && hidden >= low_after {
                         Step::Low
                     } else {
                         return None;
@@ -79,9 +101,16 @@ impl Engine {
                 })
                 .collect()
         };
+        let mut pressure_drops = 0;
         for (id, step) in steps {
             match step {
                 Step::Discard => self.discard_view(id),
+                Step::DiscardUnderPressure => {
+                    if pressure_drops < PRESSURE_DROPS_PER_TICK {
+                        pressure_drops += 1;
+                        self.discard_view(id);
+                    }
+                }
                 Step::Low => {
                     if let Some(view) = self.state.borrow_mut().views.get_mut(&id) {
                         view.low_memory = true;

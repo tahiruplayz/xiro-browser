@@ -126,6 +126,19 @@ pub fn on_battery() -> bool {
     }
 }
 
+/// True when the machine is short of memory: under 512 MB free, or under a tenth
+/// of physical RAM. Used by the memory saver to give memory back early instead of
+/// waiting for a tab's ordinary time limit.
+pub fn low_memory() -> bool {
+    match memory() {
+        Some((used, total)) if total > 0 => {
+            let free = total.saturating_sub(used);
+            free < 512 * 1024 * 1024 || free * 10 < total
+        }
+        _ => false,
+    }
+}
+
 /// Reads the platform counters. Called from the UI thread only when a widget asks.
 pub fn read() -> SystemStats {
     // SAFETY: no arguments and no failure path.

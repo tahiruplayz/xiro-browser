@@ -8,7 +8,25 @@ import { useQuery } from "./useQuery";
 import { Customise } from "./newtab/Customize";
 import { WidgetBoard, WIDGET_META, greetingFor } from "./newtab/Widgets";
 import { wallpaperStyle } from "./newtab/data";
+import { usePageVisible } from "../shared/visibility";
 import "./newtab/newtab.css";
+
+/**
+ * A wallpaper video is a decoded frame every 60th of a second, even when nobody
+ * is looking. It stops with the window and starts again, from where it was, when
+ * the window comes back.
+ */
+function WallpaperVideo({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  const visible = usePageVisible();
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    if (visible) void video.play().catch(() => undefined);
+    else video.pause();
+  }, [visible]);
+  return <video ref={ref} className="nt-video" src={src} autoPlay muted loop playsInline aria-hidden="true" />;
+}
 
 /** Shows whether the built-in XIRO Search index is live, with real counts. */
 function XiroSearchStatus({ base }: { base: string }) {
@@ -303,9 +321,7 @@ export function NewTab({ snapshot, tab, onError }: Props) {
   return (
     <div className={`nt-root align-${config?.align ?? "center"} layout-${config?.layout ?? "stacked"}`} style={style}>
       <div className="nt-wallpaper" style={background}>
-        {wallpaper.kind === "video" && (
-          <video className="nt-video" src={wallpaper.path} autoPlay muted loop playsInline aria-hidden="true" />
-        )}
+        {wallpaper.kind === "video" && <WallpaperVideo src={wallpaper.path} />}
         {wallpaper.kind === "image" && <div className="nt-photo" style={{ backgroundImage: `url("${wallpaper.path}")` }} />}
         {wallpaper.kind === "animated" && <div className={`nt-anim nt-anim-${wallpaper.id}`} aria-hidden="true" />}
       </div>

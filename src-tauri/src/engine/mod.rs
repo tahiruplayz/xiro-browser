@@ -380,7 +380,24 @@ pub struct Engine {
     state: RefCell<State>,
     /// The XIRO Search sidecar: started with the browser, stopped with it.
     search: RefCell<search_service::SearchService>,
+    /// Interval the housekeeping tick is currently armed with, in ms.
+    tick_ms: std::cell::Cell<u32>,
+    /// Answers to "can XIRO Search answer these words?", so pressing Enter on
+    /// the same query again costs no socket at all. The index only changes when
+    /// something crawls, so a few minutes of memory is always right.
+    match_memo: RefCell<std::collections::HashMap<String, (bool, Instant)>>,
 }
+
+/// How many previous address-bar questions are remembered, and for how long.
+const MATCH_MEMO: usize = 64;
+const MATCH_MEMO_TTL: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// Housekeeping interval while something is happening (a load, a download, a
+/// tab about to be suspended).
+const BUSY_TICK_MS: u32 = 1000;
+/// The same housekeeping with nothing to do: half the wake-ups, and every step
+/// it drives is timer based, so nothing runs late.
+const IDLE_TICK_MS: u32 = 2000;
 
 thread_local! {
     static ENGINE: RefCell<Option<Rc<Engine>>> = const { RefCell::new(None) };
@@ -447,6 +464,8 @@ impl Engine {
                 build_queue: VecDeque::new(),
             }),
             search: RefCell::default(),
+            tick_ms: std::cell::Cell::new(BUSY_TICK_MS),
+            match_memo: RefCell::new(std::collections::HashMap::new()),
         });
         ENGINE.with(|e| *e.borrow_mut() = Some(engine.clone()));
         let weak = Rc::downgrade(&engine);
@@ -469,6 +488,24 @@ impl Engine {
         self.run_memory_saver(Instant::now());
         self.save_session_if_dirty();
         self.tick_search();
+        self.retune_tick();
+    }
+
+    /// Slows the tick down when the browser is idle and speeds it up again as
+    /// soon as there is work, so an open window is not woken twice a second for
+    /// nothing while a loading tab is still serviced every second.
+    fn retune_tick(self: &Rc<Self>) {
+        let busy = {
+            let s = self.state.borrow();
+            s.downloads.iter().any(|d| d.is_active())
+                || s.windows.values().any(|w| w.strip.tabs().iter().any(|t| t.loading))
+                || s.views.values().any(|v| v.hidden_since.is_some() && !v.low_memory)
+        } || self.search.borrow().wants_fast_tick(Instant::now());
+        let wanted = if busy { BUSY_TICK_MS } else { IDLE_TICK_MS };
+        if self.tick_ms.get() != wanted {
+            self.tick_ms.set(wanted);
+            dispatcher::retune_tick(wanted);
+        }
     }
 
     /// Keeps the local XIRO Search service running next to the browser.
@@ -741,7 +778,7 @@ impl Engine {
             let query = input.trim();
             // `Some(0)` is "the index has nothing"; `None` is "the index could not be
             // asked", which means the local page would fail to load anyway.
-            if !query.is_empty() && matches!(search_service::match_count(base, query), Some(0) | None) {
+            if !query.is_empty() && !self.xiro_search_answers(base, query) {
                 log_info!(
                     "XIRO Search cannot answer this query; searching the web with {}",
                     fallback.name()
@@ -750,6 +787,30 @@ impl Engine {
             }
         }
         Ok(target.as_str())
+    }
+
+    /// Whether the local index has anything for `query`, remembered briefly.
+    ///
+    /// This runs on the UI thread, so the answer for a query that was already
+    /// asked is served from memory instead of another loopback request.
+    fn xiro_search_answers(&self, base: &str, query: &str) -> bool {
+        let key = format!("{base}|{query}");
+        if let Some((answers, at)) = self.match_memo.borrow().get(&key) {
+            if at.elapsed() < MATCH_MEMO_TTL {
+                return *answers;
+            }
+        }
+        let answers = !matches!(search_service::match_count(base, query), Some(0) | None);
+        let mut memo = self.match_memo.borrow_mut();
+        let now = Instant::now();
+        memo.retain(|_, (_, at)| now.saturating_duration_since(*at) < MATCH_MEMO_TTL);
+        if memo.len() >= MATCH_MEMO {
+            if let Some(oldest) = memo.iter().min_by_key(|(_, (_, at))| *at).map(|(k, _)| k.clone()) {
+                memo.remove(&oldest);
+            }
+        }
+        memo.insert(key, (answers, now));
+        answers
     }
 
     fn shutdown(self: &Rc<Self>) {

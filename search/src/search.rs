@@ -357,7 +357,9 @@ fn build_candidates(
     sql.push_str(" ORDER BY bm LIMIT ?");
     values.push(Box::new(limit as i64));
 
-    let mut stmt = store.conn.prepare(&sql)?;
+    // Cached: the same SQL text comes back for every query without filters,
+    // so the statement is compiled once instead of once per keystroke.
+    let mut stmt = store.conn.prepare_cached(&sql)?;
     let refs: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v.as_ref()).collect();
     let rows = stmt.query_map(refs.as_slice(), |row| {
         Ok(Candidate {

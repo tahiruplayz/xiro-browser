@@ -19,7 +19,8 @@ use windows::{
         Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM},
         System::{DataExchange::COPYDATASTRUCT, LibraryLoader::GetModuleHandleW},
         UI::WindowsAndMessaging::{
-            CreateWindowExW, DefWindowProcW, PostMessageW, RegisterClassW, SetTimer, HWND_MESSAGE, WINDOW_EX_STYLE,
+            CreateWindowExW, DefWindowProcW, KillTimer, PostMessageW, RegisterClassW, SetTimer, HWND_MESSAGE,
+            WINDOW_EX_STYLE,
             WINDOW_STYLE, WM_APP, WM_COPYDATA, WM_TIMER, WNDCLASSW,
         },
     },
@@ -133,6 +134,19 @@ pub fn defer(task: impl FnOnce() + 'static) {
     // SAFETY: posting to our own window.
     if let Err(e) = unsafe { PostMessageW(Some(window()), WM_RUN_TASK, WPARAM(0), LPARAM(0)) } {
         log_error!("cannot schedule task: {e}");
+    }
+}
+
+/// Changes how often the tick runs, keeping the callback. Called when the
+/// browser moves between "busy" and "idle" so an idle window is not woken up
+/// every second for work that has nothing to do.
+pub(super) fn retune_tick(milliseconds: u32) {
+    // SAFETY: the timer belongs to our own window and the callback stays put.
+    unsafe {
+        KillTimer(Some(window()), TICK_TIMER).ok();
+        if SetTimer(Some(window()), TICK_TIMER, milliseconds, None) == 0 {
+            log_error!("cannot retune the timer");
+        }
     }
 }
 

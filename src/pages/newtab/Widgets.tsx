@@ -10,6 +10,7 @@ import { query } from "../../api";
 import type { BookmarkNode, SystemReading, TopSite, Widget, WidgetKind, WidgetPlace } from "../../types";
 import { Icon, type IconName } from "../../icons";
 import { hostOf, letterTile } from "../../util";
+import { usePageVisible, useVisiblePoll } from "../../shared/visibility";
 import { fetchWeather, geocode, minutesToClock, weatherLabel, type WeatherNow } from "./data";
 
 export const WIDGET_META: Record<WidgetKind, { label: string; icon: IconName; w: number; h: number }> = {
@@ -485,10 +486,14 @@ function WidgetBody(props: BoardProps & { widget: Widget }) {
 
 function useNow(intervalMs: number): number {
   const [now, setNow] = useState(() => Date.now());
+  const visible = usePageVisible();
   useEffect(() => {
+    if (!visible) return;
+    // Nothing to show while hidden, and the clock is exact again on return.
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
     return () => window.clearInterval(timer);
-  }, [intervalMs]);
+  }, [intervalMs, visible]);
   return now;
 }
 
@@ -973,29 +978,21 @@ function SystemWidget() {
   const [error, setError] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    const poll = async () => {
-      try {
-        const result = await query({ type: "systemStats" });
-        if (!cancelled) {
-          setReading(result);
-          setError(null);
-        }
-      } catch (reason) {
-        if (cancelled) return;
-        const message = reason instanceof Error ? reason.message : String(reason);
-        if (/unknown|unsupported|not implemented/i.test(message)) setSupported(false);
-        else setError(message);
-      }
-    };
-    void poll();
-    const timer = window.setInterval(() => void poll(), 2000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
+  // Only while the page is visible, and five times less often than before: the
+  // CPU and memory figures move by a percent or two at most, and every sample is
+  // an IPC round trip plus three Windows counters.
+  const poll = useCallback(async () => {
+    try {
+      const result = await query({ type: "systemStats" });
+      setReading(result);
+      setError(null);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : String(reason);
+      if (/unknown|unsupported|not implemented/i.test(message)) setSupported(false);
+      else setError(message);
+    }
   }, []);
+  useVisiblePoll(poll, 5000, supported);
 
   if (!supported) {
     return <p className="nt-muted">This build does not report system statistics, so this widget stays empty rather than showing invented numbers.</p>;

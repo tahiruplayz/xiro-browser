@@ -23,7 +23,16 @@ pub struct App {
     pub store: Mutex<Store>,
     client: reqwest::Client,
     icons: Mutex<HashMap<String, (Vec<u8>, String, Instant)>>,
+    /// Answers already computed for the same words, keyed by the full query
+    /// string. Typing, going back and forth, and the address bar's "does the
+    /// index know this?" probe all repeat the same query; the index only changes
+    /// when something crawls, so a short-lived copy is always correct.
+    answers: Mutex<HashMap<String, (String, Instant)>>,
 }
+
+/// How many recent answers are kept, and for how long.
+const ANSWER_CACHE: usize = 64;
+const ANSWER_TTL: Duration = Duration::from_secs(120);
 
 impl App {
     pub fn new(store: Store) -> Result<Self> {
@@ -36,6 +45,7 @@ impl App {
             store: Mutex::new(store),
             client,
             icons: Mutex::new(HashMap::new()),
+            answers: Mutex::new(HashMap::new()),
         })
     }
 }
@@ -134,6 +144,36 @@ async fn search_page(
     }
 }
 
+/// A stored answer, if it is still fresh.
+fn cached_answer(app: &Arc<App>, key: &str) -> Option<String> {
+    let mut answers = app.answers.lock().ok()?;
+    match answers.get(key) {
+        Some((body, at)) if at.elapsed() < ANSWER_TTL => Some(body.clone()),
+        Some(_) => {
+            answers.remove(key);
+            None
+        }
+        None => None,
+    }
+}
+
+/// Stores an answer, dropping the oldest entries when the cache is full.
+fn remember_answer(app: &Arc<App>, key: String, body: &str) {
+    let Ok(mut answers) = app.answers.lock() else { return };
+    if answers.len() >= ANSWER_CACHE {
+        let now = Instant::now();
+        answers.retain(|_, (_, at)| now.saturating_duration_since(*at) < ANSWER_TTL);
+        if answers.len() >= ANSWER_CACHE {
+            // Still full of fresh entries: drop an arbitrary one rather than
+            // growing without a bound.
+            if let Some(first) = answers.keys().next().cloned() {
+                answers.remove(&first);
+            }
+        }
+    }
+    answers.insert(key, (body.to_string(), Instant::now()));
+}
+
 async fn api_search(
     State(app): State<Arc<App>>,
     Query(params): Query<HashMap<String, String>>,
@@ -142,9 +182,12 @@ async fn api_search(
     if raw_query.is_empty() {
         return json(StatusCode::BAD_REQUEST, serde_json::json!({"error": "missing q"}));
     }
+    let key = format!("{}|{:?}|{:?}|{:?}|{}", raw_query, opts.kind, opts.site, opts.page, params.get("q").is_some());
+    if let Some(body) = cached_answer(&app, &key) {
+        return json(StatusCode::OK, serde_json::from_str(&body).unwrap_or_default());
+    }
     let result = {
         let mut store = app.store.lock().unwrap();
-        let _ = store.ensure_vocab();
         let outcome = search::search(&store, &raw_query, &opts);
         if outcome.is_ok() {
             let _ = store.log_query(&raw_query);
@@ -152,7 +195,11 @@ async fn api_search(
         outcome
     };
     match result {
-        Ok(response) => json(StatusCode::OK, serde_json::to_value(response).unwrap_or_default()),
+        Ok(response) => {
+            let value = serde_json::to_value(&response).unwrap_or_default();
+            remember_answer(&app, key, &value.to_string());
+            json(StatusCode::OK, value)
+        }
         Err(error) => json(
             StatusCode::INTERNAL_SERVER_ERROR,
             serde_json::json!({"error": error.to_string()}),

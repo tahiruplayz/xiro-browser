@@ -72,10 +72,13 @@ pub struct StoredDoc {
 }
 
 const SCHEMA: &str = r#"
+-- The page cache is bounded: 8 MB is several times the working set of these
+-- queries, and the index is read through a memory map for the rest. The old
+-- 64 MB limit was a lot of RAM for a sidecar process on an 8 GB machine.
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
 PRAGMA foreign_keys = ON;
-PRAGMA cache_size = -65536;
+PRAGMA cache_size = -8192;
 PRAGMA mmap_size = 268435456;
 PRAGMA temp_store = MEMORY;
 

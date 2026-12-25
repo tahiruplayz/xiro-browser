@@ -58,10 +58,39 @@ pub struct SearchService {
     /// Set once a start has failed for good, so the log is not flooded.
     gave_up: bool,
     missing_logged: bool,
+    /// When the next health probe is due, and how far apart probes are.
+    next_probe: Option<Instant>,
+    probe_gap: Duration,
+    /// False until the service has answered once, so startup is watched closely.
+    steady: bool,
 }
 
+/// Probes right after startup, then backs off: a healthy sidecar does not need a
+/// loopback request every second, and each probe wakes both processes up.
+const PROBE_START_MS: u64 = 1_000;
+const PROBE_STEADY_MS: u64 = 15_000;
+const PROBE_IDLE_MS: u64 = 30_000;
+
 impl SearchService {
-    /// Called once a second from the engine tick.
+    /// True while the service still needs a fast tick: starting up, or a probe
+    /// is due within the second.
+    pub fn wants_fast_tick(&self, now: Instant) -> bool {
+        match self.next_probe {
+            Some(due) => due <= now + Duration::from_millis(1_100),
+            None => false,
+        }
+    }
+
+    /// Whether a health probe is allowed now. Read-only: the schedule is only
+    /// pushed forward once a probe has actually run.
+    fn probe_due(&self, now: Instant) -> bool {
+        match self.next_probe {
+            Some(due) => due <= now,
+            None => true,
+        }
+    }
+
+    /// Called from the engine tick.
     pub fn tick(&mut self, plan: Option<SearchPlan>) {
         let Some(plan) = plan else {
             self.stop();
@@ -71,6 +100,8 @@ impl SearchService {
             self.stop();
             return;
         }
+        let now = Instant::now();
+        let due = self.probe_due(now);
 
         // Reap a child that has ended.
         if let Some(child) = self.child.as_mut() {
@@ -78,13 +109,24 @@ impl SearchService {
                 Ok(Some(status)) => {
                     self.child = None;
                     self.started_at = None;
+                    self.steady = false;
                     crate::log_info!("XIRO Search stopped ({status}); will restart");
                 }
                 Ok(None) => {
-                    // Still running. Nothing else to do while it starts up.
-                    if health(plan.port) {
+                    // Still running. Nothing else to do between probes.
+                    if !due {
                         return;
                     }
+                    self.next_probe = Some(now + self.probe_gap);
+                    if health(plan.port) {
+                        self.steady = true;
+                        self.probe_gap = Duration::from_millis(PROBE_STEADY_MS);
+                        return;
+                    }
+                    // Not answering yet: keep watching every second until the
+                    // startup grace runs out.
+                    self.steady = false;
+                    self.probe_gap = Duration::from_millis(PROBE_START_MS);
                     if let Some(started) = self.started_at {
                         if started.elapsed() < STARTUP_GRACE {
                             return;
@@ -103,8 +145,15 @@ impl SearchService {
         }
 
         // Something healthy is already serving this port: use it, start nothing.
+        // Checked less and less often once it has proved stable.
+        if !due {
+            return;
+        }
+        self.next_probe = Some(now + self.probe_gap);
         if health(plan.port) {
             self.gave_up = false;
+            self.steady = true;
+            self.probe_gap = Duration::from_millis(if self.child.is_some() { PROBE_STEADY_MS } else { PROBE_IDLE_MS });
             return;
         }
 
@@ -137,6 +186,10 @@ impl SearchService {
                 self.started_at = Some(now);
                 self.restarts.push(now);
                 self.missing_logged = false;
+                // Watch the startup closely, then back off.
+                self.steady = false;
+                self.probe_gap = Duration::from_millis(PROBE_START_MS);
+                self.next_probe = Some(now);
             }
             Err(e) => {
                 log_error!("cannot start XIRO Search: {e}");
@@ -147,6 +200,8 @@ impl SearchService {
 
     /// Asks the service to stop and waits briefly for it.
     pub fn stop(&mut self) {
+        self.steady = false;
+        self.next_probe = None;
         let Some(mut child) = self.child.take() else { return };
         // `kill` ends the process; `wait` reaps it so no zombie or handle stays.
         let _ = child.kill();
