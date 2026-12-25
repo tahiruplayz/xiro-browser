@@ -24,6 +24,12 @@ build). Screenshots: [homepage](docs/screenshots/search-home.png) ·
 [spelling](docs/screenshots/search-spelling.png) ·
 [about the index](docs/screenshots/search-about.png).
 
+Performance is measured, not asserted: a self-test case on every Windows build
+records memory, idle CPU, IPC latency and tab-switch latency, and the numbers are
+published in [the baseline](docs/PERFORMANCE_BASELINE.md),
+[the benchmarks](docs/PERFORMANCE_BENCHMARKS.md) and
+[what changed](docs/PERFORMANCE_OPTIMIZATION.md).
+
 More screenshots: [find in page](docs/screenshots/find-in-page.png) ·
 [downloads](docs/screenshots/downloads-popup.png) ·
 [privacy settings](docs/screenshots/privacy-settings.png) ·

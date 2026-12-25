@@ -1,0 +1,104 @@
+# Benchmarks: before and after
+
+Both sides were produced by the same self-test case, on the same CI runner image,
+with the same steps and the same load. Nothing here is estimated: every number is
+copied out of a self-test report on the `ci-logs-selftest` branch or out of a
+local command that can be re-run.
+
+| | Baseline | After |
+|---|---|---|
+| Commit | `178182a` (run #18) | `31542eb` (run #19, attempts 1 and 2) |
+| Runner | GitHub Windows, 4 vCPU, 16 378 MB, WebView2 158.0.4370.61 | the same |
+| Self-test | 36 passed, 0 failed | 36 passed, 0 failed |
+
+**Attempt 2 is included on purpose.** The first attempt of the after build
+measured a slower toolbar query (1.89 ms vs 1.08 ms) and a slower tab switch
+(27.76 ms vs 16.18 ms). Re-running the *identical* commit gave 1.14 ms and
+17.28 ms, so those two figures move by ±60 % between runs on a shared CI machine
+and the first attempt was noise, not a regression. Both are shown below rather
+than the flattering one.
+
+## Memory
+
+| Measurement | Baseline #18 | After #19 (1) | After #19 (2) | Reading |
+|---|---|---|---|---|
+| Host process, private | 8.82 MB | 8.73 MB | **8.60 MB** | −0.1 to −0.2 MB |
+| WebView2, private, 2 tabs | 122.43 MB | 120.13 MB | 122.23 MB | unchanged within noise |
+| WebView2, private, 5 tabs | 211.20 MB | 207.86 MB | **208.82 MB** | −1.1 % to −1.6 % |
+| Added cost of one hidden tab | 22.19 MB | 21.93 MB | **21.65 MB** | −1.1 % to −2.4 % |
+| After closing the four tabs | 125.41 MB | 119.99 MB | 124.60 MB | all of it comes back |
+| Search service RSS, 68 MB index open | 3.2 MB | — | 3.2 MB | unchanged locally |
+
+What these numbers say, plainly: **the browser's own footprint is small and the
+renderers are the memory**. A 1–2 % improvement in a five-tab window is real but
+modest. The larger numbers in this round are in work avoided and in two caches
+that had no upper bound (below).
+
+## CPU
+
+| Measurement | Baseline #18 | After #19 (2) | Reading |
+|---|---|---|---|
+| Host CPU while idle, 3 s window | 0.00 % of one core | 0.00 % of one core | **below the counter's 0.5 % resolution in both runs — not a measurable claim** |
+
+Idle CPU was already at the floor this probe can resolve, so this round does not
+claim a CPU percentage. What it can state as fact, because it is counted in the
+code, is the work that used to happen per second and no longer does:
+
+| Work per second in an idle window | Baseline | After |
+|---|---|---|
+| Search health probe (loopback TCP + HTTP request) | 1 per second, forever (1 200 in 20 minutes) | 1 per 15 s once stable (80 in 20 minutes); 30 s when the service is not our child |
+| Settings snapshot cloned for the search plan | 1 per second | only when a probe is actually due |
+| Housekeeping tick | every 1 s | every 2 s while idle, every 1 s while a tab loads or a download runs |
+| System widget sample (IPC + 3 Win32 counters) | every 2 s, hidden or not | every 5 s, and **not at all** while the window is hidden |
+| Clock redraw | 1 per second, hidden or not | stopped while hidden |
+| Video wallpaper frames | continuous, minimised included | paused with the window |
+| CSS animations in a hidden window | continuous | paused (`animation-play-state`) |
+| Loopback question before every address-bar search | every time | remembered for 5 minutes per query |
+
+## Latency
+
+| Measurement | Baseline #18 | After #19 (1) | After #19 (2) | Reading |
+|---|---|---|---|---|
+| Toolbar → engine query (`browser_query`) | 1.08 ms mean / 1.20 p95 | 1.89 / 2.10 | 1.14 / 1.30 | unchanged within run-to-run noise |
+| Tab switch (engine round trip) | 16.18 ms mean / 20.83 p95 | 27.76 / 35.57 | 17.28 / 21.25 | unchanged within run-to-run noise |
+
+Search engine, measured locally on the release build over the shipped index
+(3 763 pages, 68 MB) in the Linux sandbox:
+
+| Measurement | Before | After |
+|---|---|---|
+| Ranking, 60 distinct queries (`bench`) | 2.11 ms mean | 2.18–2.74 ms mean (run-to-run noise; statement cache showed no gain here) |
+| HTTP search request, 200 requests over 8 repeated queries | 3.11 ms mean, p50 2.74, p95 5.56 | **0.53 ms mean, p50 0.34, p95 0.54** |
+| Slowest request of the run | 21.67 ms (cold) | 18.76 ms (cold) |
+
+The 5.8× improvement is for **repeated** queries, which is what a browser actually
+does: the address bar asks "does the index know this?", the results page asks the
+same question again, going back re-asks it, and typing a word then finishing it
+re-asks the prefix. A query the index has never seen still costs the old 2–3 ms.
+
+## Caches that had no bound, now bounded
+
+| Cache | Before | After | Why it mattered |
+|---|---|---|---|
+| Search service favicon cache | 2 000 entries, **no byte limit** (icons up to 512 KB each → up to ~1 GB) | **400 entries and 24 MB**, oldest dropped first, 24 h TTL | a long session could grow the sidecar's memory without limit |
+| Search answers | none | 64 entries, 120 s | repeated queries: 3.11 → 0.53 ms |
+| Address-bar "can XIRO answer this?" | none | 64 entries, 5 min | no socket on the UI thread for a repeated query |
+| SQLite page cache | 64 MB | **8 MB** | 8 MB is several times this index's query working set |
+
+## What is not in these tables, and why
+
+* **Startup time** is reported per case by CI (`WebView2 environment and first
+  window start` took 7.2 s at baseline inside the self-test, which also creates a
+  controller for every tab), but it was not instrumented as its own measurement
+  before the changes, so there is no honest before/after for it. Instrumenting it
+  now would produce an "after" with no "before", which is worse than saying so.
+* **Heavy websites and long soak tests** are not measured: the self-test's own
+  loopback pages are the repeatable load, and GitHub's hosted runner is not a
+  place for a six-hour session. The `leak` case covers repeated create/close
+  (host memory trend 6 KB per cycle) and `real_sites` covers correctness on the
+  open web.
+* **The user's own hardware** (8–12 GB, older quad-core, Intel integrated
+  graphics, HDD) has not been measured: this project has no access to it. The
+  absolute figures above are from a 16 GB, 4-vCPU machine; the code paths and the
+  direction of every change are the same, and the tab-suspension and pressure
+  behaviour is worth *more* on a smaller machine, not less.

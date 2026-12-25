@@ -22,7 +22,7 @@ use crate::search::{self, SearchOptions};
 pub struct App {
     pub store: Mutex<Store>,
     client: reqwest::Client,
-    icons: Mutex<HashMap<String, (Vec<u8>, String, Instant)>>,
+    icons: Mutex<IconCache>,
     /// Answers already computed for the same words, keyed by the full query
     /// string. Typing, going back and forth, and the address bar's "does the
     /// index know this?" probe all repeat the same query; the index only changes
@@ -44,7 +44,7 @@ impl App {
         Ok(Self {
             store: Mutex::new(store),
             client,
-            icons: Mutex::new(HashMap::new()),
+            icons: Mutex::new(IconCache::default()),
             answers: Mutex::new(HashMap::new()),
         })
     }
@@ -141,6 +141,59 @@ async fn search_page(
             Html(pages::error_page(500, &format!("Search failed: {error}"))),
         )
             .into_response(),
+    }
+}
+
+/// Favicons, bounded by both count and bytes.
+///
+/// The previous cache cleared itself at 2 000 entries with no byte limit, so a
+/// long session full of sites with large icons could hold most of a gigabyte in
+/// the search service. This one keeps the most recent few hundred icons inside a
+/// fixed byte budget and drops the oldest first.
+#[derive(Default)]
+struct IconCache {
+    entries: HashMap<String, (Vec<u8>, String, Instant)>,
+    bytes: usize,
+}
+
+const ICON_ENTRIES: usize = 400;
+const ICON_BYTES: usize = 24 * 1024 * 1024;
+const ICON_TTL: Duration = Duration::from_secs(86_400);
+
+impl IconCache {
+    fn get(&mut self, key: &str) -> Option<(Vec<u8>, String)> {
+        match self.entries.get(key) {
+            Some((bytes, kind, at)) if at.elapsed() < ICON_TTL => Some((bytes.clone(), kind.clone())),
+            Some(_) => {
+                if let Some((bytes, _, _)) = self.entries.remove(key) {
+                    self.bytes = self.bytes.saturating_sub(bytes.len());
+                }
+                None
+            }
+            None => None,
+        }
+    }
+
+    fn put(&mut self, key: String, bytes: Vec<u8>, kind: String) {
+        if let Some((old, _, _)) = self.entries.remove(&key) {
+            self.bytes = self.bytes.saturating_sub(old.len());
+        }
+        self.bytes += bytes.len();
+        self.entries.insert(key, (bytes, kind, Instant::now()));
+        // Oldest first, and never over either budget.
+        while self.entries.len() > ICON_ENTRIES || self.bytes > ICON_BYTES {
+            let Some(oldest) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, (_, _, at))| *at)
+                .map(|(key, _)| key.clone())
+            else {
+                break;
+            };
+            if let Some((dropped, _, _)) = self.entries.remove(&oldest) {
+                self.bytes = self.bytes.saturating_sub(dropped.len());
+            }
+        }
     }
 }
 
@@ -310,10 +363,8 @@ async fn favicon(
         .and_then(|u| u.host_str().map(|h| h.to_string()))
         .unwrap_or_else(|| target.clone());
 
-    if let Some((bytes, kind, stored)) = app.icons.lock().unwrap().get(&target).cloned() {
-        if stored.elapsed() < Duration::from_secs(86_400) {
-            return image_response(bytes, &kind);
-        }
+    if let Some((bytes, kind)) = app.icons.lock().unwrap().get(&target) {
+        return image_response(bytes, &kind);
     }
 
     let fetched = match app.client.get(&target).send().await {
@@ -342,11 +393,7 @@ async fn favicon(
 
     match fetched {
         Some((bytes, kind)) => {
-            let mut icons = app.icons.lock().unwrap();
-            if icons.len() > 2000 {
-                icons.clear();
-            }
-            icons.insert(target, (bytes.clone(), kind.clone(), Instant::now()));
+            app.icons.lock().unwrap().put(target, bytes.clone(), kind.clone());
             image_response(bytes, &kind)
         }
         None => image_response(svg_avatar(&host), "image/svg+xml"),
