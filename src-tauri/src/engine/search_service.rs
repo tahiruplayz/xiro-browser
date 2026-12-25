@@ -197,7 +197,7 @@ pub fn health(port: u16) -> bool {
 /// real answer: the index has nothing, so the search would be an empty page.
 pub fn match_count(base: &str, query: &str) -> Option<u64> {
     let (host, port) = split_local(base)?;
-    let address = SocketAddr::from((host, port));
+    let address = SocketAddr::from(([127, 0, 0, 1], port));
     let mut stream = TcpStream::connect_timeout(&address, PROBE_TIMEOUT).ok()?;
     let _ = stream.set_read_timeout(Some(PROBE_TIMEOUT));
     let _ = stream.set_write_timeout(Some(PROBE_TIMEOUT));
@@ -241,13 +241,13 @@ fn total_of(text: &str) -> Option<u64> {
 }
 
 /// `http://127.0.0.1:8720` → (`127.0.0.1`, 8720). Anything else is refused.
-fn split_local(base: &str) -> Option<([u8; 4], u16)> {
+fn split_local(base: &str) -> Option<(&'static str, u16)> {
     let rest = base.trim().trim_end_matches('/');
     let rest = rest.strip_prefix("http://")?;
     let (host, port) = rest.split_once(':')?;
     let port: u16 = port.split('/').next()?.parse().ok()?;
     match host {
-        "127.0.0.1" | "localhost" => Some(([127, 0, 0, 1], port)),
+        "127.0.0.1" | "localhost" => Some(("127.0.0.1", port)),
         _ => None,
     }
 }

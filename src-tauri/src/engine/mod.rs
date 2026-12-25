@@ -729,8 +729,11 @@ impl Engine {
     /// public engine the profile picked. The query is never logged.
     fn resolve_in(&self, window: WindowId, input: &str) -> Result<String, String> {
         let profile = self.profile_of_window(window).map(|(p, _)| p).ok_or("no such window")?;
+        // `data` has to outlive the borrow of its settings, and must be dropped
+        // before anything below can touch the store again.
+        let data = self.stores.get(&profile);
         let (engine, fallback) = {
-            let settings = self.stores.get(&profile).settings.borrow();
+            let settings = data.settings.borrow();
             (settings.engine(), settings.web_fallback())
         };
         let target = xiro_core::address::resolve(input, &engine).map_err(|e| e.to_string())?;
