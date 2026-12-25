@@ -4,6 +4,6 @@ dist/
 artifacts/
 src-tauri/gen/schemas/
 search/data/index.db
-search/data/*.db
+search/data/*.db*
 search/target/
 src-tauri/bin/
