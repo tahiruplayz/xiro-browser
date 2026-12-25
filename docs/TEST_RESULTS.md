@@ -31,15 +31,15 @@ The shipped index and its query path are unchanged and still verified:
 
 * The web fallback hands the query to the engine the user picked; from that point the
   query is no longer private to the machine, which is the point of it. The engine
-  itself (\`search/\`) still forwards nothing — the decision is the browser's.
+  itself (`search/`) still forwards nothing — the decision is the browser's.
 * A query the index *can* answer stays on the XIRO results page. Widening it is one
   click, not automatic, so local results are never buried under a public engine's.
 * Motion is CSS; there is no animation on window move/resize, which is the compositor's
   job and the next window-management round's work.
 
-Before the build: \`cargo test -p xiro-core\` 108 passed, \`cargo test\` in \`search/\` 21
-passed, \`npm run typecheck\`, \`npm run build\`, the probe checked against a live local
-index (\`rust\` → 10, \`how to cook rice\` → 0, dead port → no answer, non-loopback base
+Before the build: `cargo test -p xiro-core` 108 passed, `cargo test` in `search/` 21
+passed, `npm run typecheck`, `npm run build`, the probe checked against a live local
+index (`rust` → 10, `how to cook rice` → 0, dead port → no answer, non-loopback base
 refused), and a headless render of the new layer confirming widget positions and that
 the toolbar is outside every wallpaper layer.
 
