@@ -619,12 +619,14 @@ pub(super) fn video_wallpaper(h: &Harness, c: &mut Case, _ctx: &mut Ctx) -> Case
     );
     c.check("a muted data: video is accepted by the page", armed.is_ok(), outcome(&armed, "accepted"));
     sleep_ms(400);
-    let violations = h.chrome(MAIN, "JSON.stringify(window.__ntViolations || [])").map(|v| v.as_str().unwrap_or("[]").to_string());
-    let text = violations.clone().unwrap_or_default();
+    let violations = h
+        .chrome(MAIN, "JSON.stringify(window.__ntViolations || [])")
+        .map(|v| v.as_str().unwrap_or("[]").to_string())
+        .unwrap_or_else(|e| format!("the check could not run: {e}"));
     c.check(
         "the content policy lets a video wallpaper play (media-src)",
-        violations.as_deref() == Some("[]"),
-        if text.is_empty() { "no violations reported".to_string() } else { text },
+        violations == "[]",
+        if violations == "[]" { "no violations reported".to_string() } else { violations.clone() },
     );
     let cleaned = h.chrome(
         MAIN,
