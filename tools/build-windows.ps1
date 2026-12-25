@@ -223,7 +223,7 @@ if (-not $packed -and -not $NoCrawl) {
     try {
         $seedFile = Join-Path $work "seeds.txt"
         $seedLines = [System.Collections.Generic.List[string]]::new()
-        foreach ($list in @("search/seeds.txt", "search/seeds2.txt", "search/seeds3.txt")) {
+        foreach ($list in @("search/seeds.txt", "search/seeds2.txt", "search/seeds3.txt", "search/seeds4.txt")) {
             if (Test-Path $list) {
                 foreach ($line in Get-Content $list) {
                     if ($line.Trim() -and -not $line.Trim().StartsWith("#")) { $seedLines.Add($line.Trim()) }
@@ -231,7 +231,7 @@ if (-not $packed -and -not $NoCrawl) {
             }
         }
         $seedLines | Sort-Object -Unique | Set-Content -Path $seedFile -Encoding utf8
-        Write-Host "  $($seedLines.Count) seed(s) from search/seeds.txt, seeds2.txt and seeds3.txt"
+        Write-Host "  $($seedLines.Count) seed(s) from search/seeds.txt to seeds4.txt"
         $crawlLog = Join-Path $stepDir ("{0:00}-{1}.log" -f ($script:stepCount + 1), "crawling-the-starter-index")
         $crawlDb = Join-Path $work "index.db"
         Write-Host "> xiro-search crawl --db $crawlDb --seeds $seedFile --max-pages $CrawlPages" -ForegroundColor DarkGray
