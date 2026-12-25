@@ -134,6 +134,23 @@ build is unaffected. The browser started, produced a report and reported failing
 cases; which cases, and why, is not yet known — the report is inside an artifact this
 environment cannot download. It is the next thing to read.
 
+### Run #4 (2026-12-25, commit 5e69131) — build green, self-test 32/33
+
+Both log branches published correctly this time (`ci-logs` and `ci-logs-selftest`),
+which is how the compiler output and the self-test report below were read without a
+login. Build artifacts, with the hashes the build printed:
+
+| File | Size | SHA-256 (first 16) |
+| --- | --- | --- |
+| `xiro-browser.exe` | 14,051,328 | `4A9DEED05C2C23B3` |
+| `xiro-search.exe` | 6,107,136 | `A0C78208836F5A62` |
+| `xiro-search-index.db` | 100 KB (empty) | `34AB78DB5B048A44` |
+| `XIRO BROWSER_0.1.0_x64-setup.exe` | 5.0 MB | `600A44EC7ADDF0EF` |
+
+`verify-windows.ps1 -SearchSmoke` passed against those files: search engine answered
+`/api/stats` in 0.5 s on a free port. The self-test job again exited 1 — see
+[TEST_RESULTS.md](TEST_RESULTS.md) for the one failing case, now fixed.
+
 ## What only a Windows run can confirm
 
 * That the browser crate compiles at all — it has not been built since 2026-12-24.

@@ -78,6 +78,11 @@ If any of these appear on Windows, treat them as real bugs.
   by default, system statistics, the XIRO Search supervisor, import) have **not been
   run on Windows**. The platform-independent halves have unit tests; the native
   halves have none yet.
+- **The installer built by CI ships an empty search index.** `search/data/` is
+  git-ignored, so the Windows job generates an empty 100 KB index and XIRO Search
+  starts with no results until a crawl runs. A release from a machine that has
+  crawled (`tools/build-windows.ps1 -Index search/data/search.db`) carries the real
+  index — the script folds its write-ahead log in first.
 - **The build now works; the browser has still not been used on Windows.** CI run #3
   compiled `xiro-browser.exe`, built the NSIS installer and passed the search-engine
   smoke test on a Windows runner (see [TEST_RESULTS.md](TEST_RESULTS.md)). Installing

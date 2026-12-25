@@ -3,6 +3,7 @@
 use std::{rc::Rc, time::Instant};
 
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
+use windows::Win32::System::Com::IStream;
 use windows::core::{Interface, HSTRING};
 use xiro_core::{
     profiles::Profiles,
@@ -12,6 +13,51 @@ use xiro_core::{
 
 use super::{events::PendingPopup, host::HostWindow, Engine, WindowId};
 use crate::{log_error, log_info};
+
+/// Web content must not reach XIRO's own origins.
+///
+/// The pages and the app's IPC endpoint share one WebView2 environment, so without
+/// this a site could post to `http://ipc.localhost` — the channel the trusted
+/// interface uses — or load the interface's own origin. Both are answered with 403
+/// before the request leaves the page. The self-test checks the IPC one.
+fn block_internal_origins(webview: &ICoreWebView2, env: &ICoreWebView2Environment) {
+    const INTERNAL: [&str; 2] = ["http://ipc.localhost/*", "http://tauri.localhost/*"];
+    for filter in INTERNAL {
+        let filter = HSTRING::from(filter);
+        // SAFETY: UI thread, a live webview, and the filter outlives the call.
+        if let Err(e) = unsafe {
+            webview.AddWebResourceRequestedFilter(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)
+        } {
+            log_error!("cannot filter an internal origin from web content: {e}");
+        }
+    }
+    let env = env.clone();
+    let mut token = 0i64;
+    let handler = WebResourceRequestedEventHandler::create(Box::new(move |_sender, args| {
+        let Some(args) = args else { return Ok(()) };
+        // SAFETY: the event arguments are live for the duration of this call.
+        let mut raw = windows::core::PWSTR::null();
+        if unsafe { args.Request()?.Uri(&mut raw) }.is_err() {
+            return Ok(());
+        }
+        let uri = take_pwstr(raw).to_ascii_lowercase();
+        if !uri.contains("ipc.localhost") && !uri.contains("tauri.localhost") {
+            return Ok(());
+        }
+        let reason = HSTRING::from("Forbidden");
+        let headers = HSTRING::from("Content-Type: text/plain");
+        // SAFETY: building the refusal for a request that never reaches the app.
+        let response = unsafe {
+            env.CreateWebResourceResponse(None::<&IStream>, 403, &reason, &headers)?
+        };
+        unsafe { args.SetResponse(&response)? };
+        Ok(())
+    }));
+    // SAFETY: attaching an event handler to a live webview on its own thread.
+    if let Err(e) = unsafe { webview.add_WebResourceRequested(&handler, &mut token) } {
+        log_error!("cannot block the app's origins from web content: {e}");
+    }
+}
 
 pub(super) struct View {
     pub window: WindowId,
@@ -178,6 +224,9 @@ impl Engine {
         let setup = || -> windows::core::Result<ICoreWebView2> {
             // SAFETY: UI thread, controller just created.
             let webview = unsafe { controller.CoreWebView2()? };
+            if let Some(env) = self.environment() {
+                block_internal_origins(&webview, &env);
+            }
             configure(&webview)?;
             apply_settings(&webview, &settings);
             self.attach_events(id, generation, &controller, &webview)?;

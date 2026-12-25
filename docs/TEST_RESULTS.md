@@ -1,5 +1,33 @@
 # Test results
 
+## 2026-12-25 — the browser's own self-test ran on Windows (run #4, commit 5e69131)
+
+`xiro-browser.exe --self-test all` executed inside the Windows runner: **32 of 33
+cases passed**, 0 skipped. The runner reported WebView2 158.0.4370.61, Windows build
+26100 and 16 GB of RAM. Release build, real windows, real WebView2.
+
+Passing cases include: independent WebView2 instances in one window, different sites
+in different renderer processes, tab state preserved on switching, per-tab history,
+shared cookies in normal tabs, blocked popups without a gesture, keyboard shortcuts
+with page focus, the toolbar driving the engine end to end, private-window isolation,
+bookmarks, history and suggestions, find in page, per-site zoom, downloads, permission
+prompts, HTTPS-only, settings, profiles, memory saver, resource release, a
+30-second create/close loop, renderer crash recovery, browser crash recovery, and
+real websites in separate tabs.
+
+The one failure was security-relevant and is fixed in the commit after 5e69131:
+
+| Case | Check | Result |
+| --- | --- | --- |
+| Web content has no IPC or host access | no Tauri objects in a page | pass |
+| | web messages and host objects disabled | pass |
+| | **the app's IPC protocol is unreachable** | **fail** — `http://ipc.localhost` answered a page's `fetch` |
+
+Pages and the app share one WebView2 environment, so Tauri's IPC host was reachable
+from content. Every content WebView now filters `http://ipc.localhost/*` and
+`http://tauri.localhost/*` and answers 403 before the request leaves the page
+(`engine/view.rs::block_internal_origins`). The same self-test case is what proves it.
+
 ## 2026-12-24 — Windows build succeeded (run #3, commit a09277d)
 
 | Step | Result |
