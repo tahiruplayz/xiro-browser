@@ -1,5 +1,48 @@
 # Test results
 
+## 2026-12-25 — run #8 (commit 1498813): 34 passed, 0 failed
+
+First run of the four fixes reported from an installed 0.1.0 build. Build 3m51s,
+self-test 1m34s, both green on a real Windows runner (WebView2 158.0.4370.61,
+Windows build 26100).
+
+`## XIRO self-test (all)` → **`Passed 34 · Failed 0 · Skipped 0`**. The new case
+reports `the content policy lets a video wallpaper play (media-src): no
+violations reported`, and the settings case reports every pinned-shortcut check.
+
+What the build now proves before it packages anything:
+
+| Check | Result |
+|---|---|
+| Content policy | `media-src 'self' data: blob:` present (CI step fails if it goes missing) |
+| Starter crawl | 402 pages fetched, 361 indexed, 10 near-duplicates, 13 noindex, 1 robots-blocked, 18 errors, 64.5 MiB in 41.7 s |
+| Shipped index | 23.7 MB, **371 pages / 26 hosts** (previously: 100 KB, 0 pages) |
+| Smoke test on the shipped index | `371 documents`, and `'browser' returned 10 result(s)` |
+| Installer | `XIRO BROWSER_0.1.0_x64-setup.exe`, 10.46 MiB |
+
+The fixes themselves:
+
+* **Search** — the installer had been shipping the empty placeholder index because
+  `search/data/` is ignored by git. The build now crawls `search/seeds.txt` and
+  `search/seeds2.txt` when no real index exists and packages the result; the engine
+  replaces an empty bundled index with the shipped one, so an existing install heals
+  itself without touching a crawl of the user's own; and an empty answer offers the
+  same query to public engines instead of a dead end.
+* **Video wallpapers** — two causes. The CSP had no `media-src`, so a `data:` video was
+  blocked before playback, and the wallpaper validator refused any `data:` URL longer
+  than 4000 characters, so a chosen video could never be saved and the page went black
+  after a restart. `media-src`/`img-src` now allow `data:` and `blob:`, the stored limit
+  is 24 MB, and the self-test asks the page whether its own policy objected.
+* **Widget dragging** — drag now starts from a widget's header, follows the pointer in
+  pixels inside a frame callback, and snaps to the grid once, on release.
+* **Pinned shortcuts** — a name and an address per tile, drawn before the suggested
+  sites in the order they were added, up to twelve, with unpin.
+
+The earlier run in this round (#7, commit 54ae8a4) failed the build on one type error in
+the new self-test case (`h.chrome` returns a `Result`, not an `Option`); it is fixed in
+1498813. The crawl and index packing had already worked in run #7, which is how the
+25.5 MB index was measured before the case broke the build.
+
 ## 2026-12-25 — run #5 (commit f597d30): 31 passed, 2 failed
 
 The 403 filter added in a65ef67 compiled and ran, but the IPC case still failed. The
