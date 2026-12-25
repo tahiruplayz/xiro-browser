@@ -1,5 +1,48 @@
 # Test results
 
+## 2026-12-25 — run #11 (commit 739c87d): 35 passed, 0 failed
+
+Second round of fixes from the desktop: search that reaches the whole web, widgets
+placed anywhere, macOS-like motion, and a wallpaper that stopped recolouring the
+browser. Build and self-test both green on a real Windows runner.
+
+`## XIRO self-test (all)` → **`Passed 35 · Failed 0 · Skipped 0`**, including the new
+free-placement case:
+
+```
+✅ a widget can be given a pixel position: saved
+✅ the dropped position is kept exactly: {"h":180.0,"w":360.0,"x":640.0,"y":210.0}
+✅ an impossible position is pulled back onto the page: {"h":90.0,"w":140.0,"x":0.0,"y":20.0}
+```
+
+The shipped index and its query path are unchanged and still verified:
+`371 pages indexed`, `'browser' returned 10 result(s)`.
+
+### What changed
+
+| Report | Cause | Fix |
+|---|---|---|
+| "Search should show every website" | The index is one machine's crawl (371 pages); a query outside it ended on an empty page | The browser asks the index first (250 ms, localhost) and sends the same words to a public engine only when the answer is "nothing" or "cannot ask". Engine is chosen in Settings, and the fallback can be switched off. Every results page also carries a one-click "search the web for the same words" line |
+| "Let me drag widgets anywhere" | Widgets were grid children of the content column | Free placement in pixels on a page-sized layer: pick a widget up by its title bar (no Customise needed), drop it anywhere, position kept. The grid is still selectable in Customise |
+| "Animations like a Mac" | Feedback was 120-150 ms linear on two elements | One motion layer: decelerating curves, 110-360 ms, press feedback, 0.965 pop-in for menus, springing tabs, pages fading up, a three-beat New Tab entrance. Written with `:where()` so no component loses its own transition, and reduce-motion still stops everything |
+| "Changing the look changes the whole browser" | Wallpaper, scrim and the blur/brightness overlay were `position: fixed`, so the `backdrop-filter` sat over the toolbar and tab strip | The New Tab page is its own stage (`position: relative; isolation: isolate`) and those layers are `absolute` inside it. Measured in a headless browser: the blur layer starts at the top of the page area (y = 81 px with an 81 px chrome), not at the top of the window |
+
+### Honest limits of this round
+
+* The web fallback hands the query to the engine the user picked; from that point the
+  query is no longer private to the machine, which is the point of it. The engine
+  itself (\`search/\`) still forwards nothing — the decision is the browser's.
+* A query the index *can* answer stays on the XIRO results page. Widening it is one
+  click, not automatic, so local results are never buried under a public engine's.
+* Motion is CSS; there is no animation on window move/resize, which is the compositor's
+  job and the next window-management round's work.
+
+Before the build: \`cargo test -p xiro-core\` 108 passed, \`cargo test\` in \`search/\` 21
+passed, \`npm run typecheck\`, \`npm run build\`, the probe checked against a live local
+index (\`rust\` → 10, \`how to cook rice\` → 0, dead port → no answer, non-loopback base
+refused), and a headless render of the new layer confirming widget positions and that
+the toolbar is outside every wallpaper layer.
+
 ## 2026-12-25 — run #8 (commit 1498813): 34 passed, 0 failed
 
 First run of the four fixes reported from an installed 0.1.0 build. Build 3m51s,
