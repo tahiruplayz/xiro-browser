@@ -85,7 +85,9 @@ still says nothing about whether they are indexable. Read on.
 
 ## Domain-by-domain result
 
-Generated from `xiro-search coverage` on the shipped index. `Pages indexed` is
+Generated from `xiro-search coverage` on the shipped index; the same rows are
+committed as `search/eval/crawl-coverage.json` (231 hosts with pages, 148 hosts
+that produced nothing and why). `Pages indexed` is
 the number of documents stored for that domain (including sub-domains such as
 `doc.rust-lang.org`); `Outcome` is the dominant response recorded for the
 domain when nothing could be stored. A domain with a page count is not
@@ -397,6 +399,7 @@ xiro-search crawl ...                # as shown at the top
 xiro-search compact --db index.db
 xiro-search stats   --db index.db
 xiro-search coverage --db index.db   # per-host pages / robots / errors / notes
+xiro-search coverage --db index.db --json search/eval/crawl-coverage.json
 xiro-search eval    --db index.db --file search/eval/coverage.tsv
 xiro-search eval    --db index.db --file search/eval/coverage.tsv --json r.json
 xiro-search bench   --db index.db --file search/eval/coverage.tsv

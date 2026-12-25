@@ -137,14 +137,26 @@ fn parse_host_caps(raw: Option<&str>) -> Vec<(String, usize)> {
 /// seed file.
 fn run_coverage(args: &Args) -> Result<()> {
     let store = open_store(args)?;
+    // `--json` writes the same per-host rows as a file, so the coverage of a
+    // build can be committed and diffed instead of copied out of a terminal.
+    let json_path = args.get("json");
     println!("{:<34}{:>7}{:>9}{:>7}{:>7}  notes", "host", "pages", "robots", "errors", "skipped");
     let mut stmt = store.conn.prepare(
-        "SELECT h.host,
+        // Driven by the frontier as well as the host table: a host that was
+        // only ever blocked (robots, 403, JS shell) never gets a `hosts` row,
+        // and those are exactly the hosts this command exists to report.
+        "WITH all_hosts(host) AS (
+             SELECT host FROM hosts
+             UNION
+             SELECT host FROM frontier
+             WHERE host <> ''
+         )
+         SELECT h.host,
                 (SELECT COUNT(*) FROM docs d WHERE d.host = h.host),
                 (SELECT COUNT(*) FROM frontier f WHERE f.host = h.host AND f.note = 'robots'),
                 (SELECT COUNT(*) FROM frontier f WHERE f.host = h.host AND f.state = 'error'),
                 (SELECT COUNT(*) FROM frontier f WHERE f.host = h.host AND f.state = 'skip' AND f.note <> 'robots')
-         FROM hosts h ORDER BY 2 DESC, 1",
+         FROM all_hosts h ORDER BY 2 DESC, 1",
     )?;
     let rows = stmt.query_map([], |row| {
         Ok((
@@ -157,6 +169,7 @@ fn run_coverage(args: &Args) -> Result<()> {
     })?;
     let mut indexed = 0;
     let mut empty = 0;
+    let mut records: Vec<(String, i64, i64, i64, i64, Option<String>)> = Vec::new();
     for row in rows {
         let (host, pages, robots, errors, skipped) = row?;
         if pages == 0 {
@@ -181,12 +194,36 @@ fn run_coverage(args: &Args) -> Result<()> {
             robots,
             errors,
             skipped,
-            note.unwrap_or_default()
+            note.clone().unwrap_or_default()
         );
+        records.push((host, pages, robots, errors, skipped, note));
     }
     println!();
     println!("hosts with pages   {indexed}");
     println!("hosts with none    {empty}");
+    if let Some(path) = json_path {
+        let hosts: Vec<serde_json::Value> = records
+            .iter()
+            .map(|(host, pages, robots, errors, skipped, note)| {
+                serde_json::json!({
+                    "host": host,
+                    "pages": pages,
+                    "robots_blocked": robots,
+                    "errors": errors,
+                    "skipped": skipped,
+                    "main_reason": note,
+                })
+            })
+            .collect();
+        let doc = serde_json::json!({
+            "documents": store.count_docs().unwrap_or(0),
+            "hosts_with_pages": indexed,
+            "hosts_without_pages": empty,
+            "hosts": hosts,
+        });
+        std::fs::write(&path, serde_json::to_string_pretty(&doc)?)?;
+        println!("wrote {path}");
+    }
     Ok(())
 }
 

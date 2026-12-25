@@ -1,0 +1,3039 @@
+{
+  "documents": 5028,
+  "hosts": [
+    {
+      "errors": 0,
+      "host": "en.wikipedia.org",
+      "main_reason": "canonical",
+      "pages": 550,
+      "robots_blocked": 56,
+      "skipped": 77
+    },
+    {
+      "errors": 0,
+      "host": "developer.mozilla.org",
+      "main_reason": "not html",
+      "pages": 109,
+      "robots_blocked": 0,
+      "skipped": 11
+    },
+    {
+      "errors": 0,
+      "host": "learn.microsoft.com",
+      "main_reason": "canonical",
+      "pages": 108,
+      "robots_blocked": 0,
+      "skipped": 12
+    },
+    {
+      "errors": 0,
+      "host": "www.nasa.gov",
+      "main_reason": "canonical",
+      "pages": 106,
+      "robots_blocked": 0,
+      "skipped": 7
+    },
+    {
+      "errors": 0,
+      "host": "docs.python.org",
+      "main_reason": "canonical",
+      "pages": 88,
+      "robots_blocked": 0,
+      "skipped": 9
+    },
+    {
+      "errors": 0,
+      "host": "arxiv.org",
+      "main_reason": "robots",
+      "pages": 79,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.sqlite.org",
+      "main_reason": "robots",
+      "pages": 79,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.gutenberg.org",
+      "main_reason": "not html",
+      "pages": 75,
+      "robots_blocked": 0,
+      "skipped": 50
+    },
+    {
+      "errors": 0,
+      "host": "nodejs.org",
+      "main_reason": "robots",
+      "pages": 68,
+      "robots_blocked": 5,
+      "skipped": 7
+    },
+    {
+      "errors": 0,
+      "host": "en.wiktionary.org",
+      "main_reason": "robots",
+      "pages": 64,
+      "robots_blocked": 21,
+      "skipped": 3
+    },
+    {
+      "errors": 0,
+      "host": "www.bbcgoodfood.com",
+      "main_reason": "canonical",
+      "pages": 58,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "pkg.go.dev",
+      "main_reason": "canonical",
+      "pages": 54,
+      "robots_blocked": 0,
+      "skipped": 6
+    },
+    {
+      "errors": 0,
+      "host": "go.dev",
+      "main_reason": "canonical",
+      "pages": 51,
+      "robots_blocked": 0,
+      "skipped": 29
+    },
+    {
+      "errors": 0,
+      "host": "minecraft.wiki",
+      "main_reason": "canonical",
+      "pages": 50,
+      "robots_blocked": 3,
+      "skipped": 7
+    },
+    {
+      "errors": 0,
+      "host": "tribune.com.pk",
+      "main_reason": null,
+      "pages": 50,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.geo.tv",
+      "main_reason": "canonical",
+      "pages": 49,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "openlibrary.org",
+      "main_reason": "canonical",
+      "pages": 47,
+      "robots_blocked": 3,
+      "skipped": 6
+    },
+    {
+      "errors": 0,
+      "host": "www.w3schools.com",
+      "main_reason": "canonical",
+      "pages": 35,
+      "robots_blocked": 0,
+      "skipped": 65
+    },
+    {
+      "errors": 0,
+      "host": "info.arxiv.org",
+      "main_reason": "canonical",
+      "pages": 31,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "1password.com",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "archivesfoundation.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "arynews.tv",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "ask.loc.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "aviationweather.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "blog.rust-lang.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "caselaw.nationalarchives.gov.uk",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "claude.com",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "copyright.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "cpc.ncep.noaa.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "datatracker.ietf.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "developer.chrome.com",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "devguide.python.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "digital.weather.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "discord.com",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "discuss.python.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "docs.rs",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "electronjs.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "ftna.org.uk",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "github.com",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "httpd.apache.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "internals.rust-lang.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "kubernetes.io",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "narations.blogs.archives.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "openjsf.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "openknowledge.worldbank.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "plus.nasa.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "polypane.app",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "pypi.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "python.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "react.dev",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "research.un.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "rust-lang.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "science.nasa.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "screen.studio",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "signal.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "training.linuxfoundation.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "users.rust-lang.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "v1-34.docs.kubernetes.io",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "v1-35.docs.kubernetes.io",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "v1-36.docs.kubernetes.io",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "v1-37.docs.kubernetes.io",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "v2.tauri.app",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "vite.dev",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "web.dev",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.aljazeera.com",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.archives.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.bbc.co.uk",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.bbc.com",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.edx.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.energy.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.esa.int",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.ign.com",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.loc.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.python.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.rust-lang.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.thenews.com.pk",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.typescriptlang.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.un.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.w3.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.weather.gov",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.wto.org",
+      "main_reason": null,
+      "pages": 25,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "asana.com",
+      "main_reason": "http 500 Internal Server Error",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "docsteach.org",
+      "main_reason": "request failed",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 1,
+      "host": "gml.noaa.gov",
+      "main_reason": "request failed",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "ic3.gov",
+      "main_reason": "not html",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "newsroom.loc.gov",
+      "main_reason": "canonical",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "nhc.noaa.gov",
+      "main_reason": "empty",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "obsidian.md",
+      "main_reason": "canonical",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "propakistani.pk",
+      "main_reason": null,
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "redis.io",
+      "main_reason": "canonical",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "splice.com",
+      "main_reason": "canonical",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "sqlite.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "tomcat.apache.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "typescriptlang.org",
+      "main_reason": "empty",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "unglobalcompact.org",
+      "main_reason": "canonical",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "us.pycon.org",
+      "main_reason": null,
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "wiki.python.org",
+      "main_reason": null,
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "wto.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.epa.gov",
+      "main_reason": "canonical",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.nationalarchives.gov.uk",
+      "main_reason": "canonical",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.postgresql.org",
+      "main_reason": "empty",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.theguardian.com",
+      "main_reason": "canonical",
+      "pages": 24,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "apache.org",
+      "main_reason": "not html",
+      "pages": 23,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "discuss.kubernetes.io",
+      "main_reason": "canonical",
+      "pages": 23,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "rustfoundation.org",
+      "main_reason": "canonical",
+      "pages": 23,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "www.bls.gov",
+      "main_reason": "canonical",
+      "pages": 23,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "www.dawn.com",
+      "main_reason": "canonical",
+      "pages": 23,
+      "robots_blocked": 0,
+      "skipped": 37
+    },
+    {
+      "errors": 0,
+      "host": "www.icc-cricket.com",
+      "main_reason": "canonical",
+      "pages": 23,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "www.usa.gov",
+      "main_reason": "canonical",
+      "pages": 23,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "www.worldbank.org",
+      "main_reason": "not html",
+      "pages": 23,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "opensource.org",
+      "main_reason": "not html",
+      "pages": 22,
+      "robots_blocked": 0,
+      "skipped": 3
+    },
+    {
+      "errors": 0,
+      "host": "slack.com",
+      "main_reason": "http 404 Not Found",
+      "pages": 22,
+      "robots_blocked": 0,
+      "skipped": 3
+    },
+    {
+      "errors": 0,
+      "host": "snapcraft.io",
+      "main_reason": "robots",
+      "pages": 22,
+      "robots_blocked": 3,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "doc.rust-lang.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 21,
+      "robots_blocked": 0,
+      "skipped": 58
+    },
+    {
+      "errors": 0,
+      "host": "legislation.gov.uk",
+      "main_reason": null,
+      "pages": 21,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "shop.nationalarchives.gov.uk",
+      "main_reason": "http 400 Bad Request",
+      "pages": 21,
+      "robots_blocked": 0,
+      "skipped": 4
+    },
+    {
+      "errors": 0,
+      "host": "wiki.postgresql.org",
+      "main_reason": "canonical",
+      "pages": 21,
+      "robots_blocked": 0,
+      "skipped": 4
+    },
+    {
+      "errors": 0,
+      "host": "www.fda.gov",
+      "main_reason": "not html",
+      "pages": 21,
+      "robots_blocked": 0,
+      "skipped": 4
+    },
+    {
+      "errors": 0,
+      "host": "www.pcgamer.com",
+      "main_reason": null,
+      "pages": 21,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.who.int",
+      "main_reason": "canonical",
+      "pages": 21,
+      "robots_blocked": 0,
+      "skipped": 4
+    },
+    {
+      "errors": 0,
+      "host": "apr.apache.org",
+      "main_reason": null,
+      "pages": 20,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "blogs.loc.gov",
+      "main_reason": "canonical",
+      "pages": 20,
+      "robots_blocked": 0,
+      "skipped": 5
+    },
+    {
+      "errors": 0,
+      "host": "library-of-congress-shop.myshopify.com",
+      "main_reason": "http 400 Bad Request",
+      "pages": 20,
+      "robots_blocked": 0,
+      "skipped": 5
+    },
+    {
+      "errors": 0,
+      "host": "postgresql.org",
+      "main_reason": "canonical",
+      "pages": 20,
+      "robots_blocked": 0,
+      "skipped": 5
+    },
+    {
+      "errors": 0,
+      "host": "releases.electronjs.org",
+      "main_reason": null,
+      "pages": 20,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "visit.archives.gov",
+      "main_reason": "canonical",
+      "pages": 20,
+      "robots_blocked": 0,
+      "skipped": 5
+    },
+    {
+      "errors": 0,
+      "host": "weather.gov",
+      "main_reason": "not html",
+      "pages": 20,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.cdc.gov",
+      "main_reason": "canonical",
+      "pages": 20,
+      "robots_blocked": 0,
+      "skipped": 5
+    },
+    {
+      "errors": 0,
+      "host": "www.usgs.gov",
+      "main_reason": "not html",
+      "pages": 20,
+      "robots_blocked": 0,
+      "skipped": 5
+    },
+    {
+      "errors": 0,
+      "host": "dev.to",
+      "main_reason": "canonical",
+      "pages": 19,
+      "robots_blocked": 0,
+      "skipped": 6
+    },
+    {
+      "errors": 0,
+      "host": "ko.vite.dev",
+      "main_reason": null,
+      "pages": 19,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "v2.vite.dev",
+      "main_reason": null,
+      "pages": 19,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.coursera.org",
+      "main_reason": "canonical",
+      "pages": 19,
+      "robots_blocked": 0,
+      "skipped": 6
+    },
+    {
+      "errors": 0,
+      "host": "es.vite.dev",
+      "main_reason": null,
+      "pages": 18,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "forecast.weather.gov",
+      "main_reason": "http 404 Not Found",
+      "pages": 17,
+      "robots_blocked": 0,
+      "skipped": 8
+    },
+    {
+      "errors": 0,
+      "host": "store.steampowered.com",
+      "main_reason": "canonical",
+      "pages": 17,
+      "robots_blocked": 0,
+      "skipped": 8
+    },
+    {
+      "errors": 0,
+      "host": "un.org",
+      "main_reason": null,
+      "pages": 17,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "lfprojects.org",
+      "main_reason": "not html",
+      "pages": 16,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "ocw.mit.edu",
+      "main_reason": null,
+      "pages": 16,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "donate.python.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 15,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "git.github.io",
+      "main_reason": null,
+      "pages": 15,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "mail.python.org",
+      "main_reason": null,
+      "pages": 15,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "afro.who.int",
+      "main_reason": "canonical",
+      "pages": 14,
+      "robots_blocked": 0,
+      "skipped": 11
+    },
+    {
+      "errors": 0,
+      "host": "echo.epa.gov",
+      "main_reason": "canonical",
+      "pages": 14,
+      "robots_blocked": 0,
+      "skipped": 11
+    },
+    {
+      "errors": 0,
+      "host": "git-scm.com",
+      "main_reason": "canonical",
+      "pages": 14,
+      "robots_blocked": 0,
+      "skipped": 11
+    },
+    {
+      "errors": 0,
+      "host": "interactive.aljazeera.com",
+      "main_reason": "canonical",
+      "pages": 14,
+      "robots_blocked": 0,
+      "skipped": 11
+    },
+    {
+      "errors": 0,
+      "host": "opencollective.com",
+      "main_reason": null,
+      "pages": 14,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "peps.python.org",
+      "main_reason": "canonical",
+      "pages": 14,
+      "robots_blocked": 0,
+      "skipped": 3
+    },
+    {
+      "errors": 0,
+      "host": "pubmed.ncbi.nlm.nih.gov",
+      "main_reason": "http 404 Not Found",
+      "pages": 14,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "tcl-lang.org",
+      "main_reason": null,
+      "pages": 14,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "ucr.fbi.gov",
+      "main_reason": "not html",
+      "pages": 14,
+      "robots_blocked": 0,
+      "skipped": 11
+    },
+    {
+      "errors": 0,
+      "host": "jobs.cdc.gov",
+      "main_reason": null,
+      "pages": 13,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "mag.ncep.noaa.gov",
+      "main_reason": null,
+      "pages": 13,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.walmart.com",
+      "main_reason": "canonical",
+      "pages": 13,
+      "robots_blocked": 1,
+      "skipped": 3
+    },
+    {
+      "errors": 0,
+      "host": "data.who.int",
+      "main_reason": "canonical",
+      "pages": 12,
+      "robots_blocked": 0,
+      "skipped": 13
+    },
+    {
+      "errors": 0,
+      "host": "privacy.aljazeera.net",
+      "main_reason": "canonical",
+      "pages": 12,
+      "robots_blocked": 0,
+      "skipped": 3
+    },
+    {
+      "errors": 0,
+      "host": "commitfest.postgresql.org",
+      "main_reason": null,
+      "pages": 11,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "design-system.nationalarchives.gov.uk",
+      "main_reason": null,
+      "pages": 11,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.census.gov",
+      "main_reason": "canonical",
+      "pages": 11,
+      "robots_blocked": 0,
+      "skipped": 14
+    },
+    {
+      "errors": 0,
+      "host": "www.fbi.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 11,
+      "robots_blocked": 0,
+      "skipped": 8
+    },
+    {
+      "errors": 0,
+      "host": "docs.un.org",
+      "main_reason": "not html",
+      "pages": 10,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "elk.zone",
+      "main_reason": "robots",
+      "pages": 10,
+      "robots_blocked": 7,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "fossil-scm.org",
+      "main_reason": "http 503 Service Unavailable",
+      "pages": 10,
+      "robots_blocked": 4,
+      "skipped": 11
+    },
+    {
+      "errors": 0,
+      "host": "news.un.org",
+      "main_reason": "http 406 Not Acceptable",
+      "pages": 10,
+      "robots_blocked": 0,
+      "skipped": 2
+    },
+    {
+      "errors": 0,
+      "host": "loc.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 9,
+      "robots_blocked": 0,
+      "skipped": 16
+    },
+    {
+      "errors": 0,
+      "host": "nationalarchivestrust.org.uk",
+      "main_reason": "canonical",
+      "pages": 8,
+      "robots_blocked": 0,
+      "skipped": 8
+    },
+    {
+      "errors": 0,
+      "host": "freedomplane.org",
+      "main_reason": "canonical",
+      "pages": 7,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "news.ycombinator.com",
+      "main_reason": "http 503 Service Unavailable",
+      "pages": 7,
+      "robots_blocked": 4,
+      "skipped": 10
+    },
+    {
+      "errors": 0,
+      "host": "thanks.rust-lang.org",
+      "main_reason": null,
+      "pages": 7,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "undocs.org",
+      "main_reason": null,
+      "pages": 7,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "v4.vite.dev",
+      "main_reason": null,
+      "pages": 7,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "goals.rust-lang.org",
+      "main_reason": null,
+      "pages": 6,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "govinfo.gov",
+      "main_reason": "canonical",
+      "pages": 6,
+      "robots_blocked": 0,
+      "skipped": 19
+    },
+    {
+      "errors": 0,
+      "host": "system.data.sqlite.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 6,
+      "robots_blocked": 0,
+      "skipped": 10
+    },
+    {
+      "errors": 0,
+      "host": "viteconf.org",
+      "main_reason": "not html",
+      "pages": 5,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "water.noaa.gov",
+      "main_reason": null,
+      "pages": 5,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "forge.rust-lang.org",
+      "main_reason": null,
+      "pages": 4,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "registry.vite.dev",
+      "main_reason": null,
+      "pages": 4,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.youtube.com",
+      "main_reason": "canonical",
+      "pages": 4,
+      "robots_blocked": 1,
+      "skipped": 7
+    },
+    {
+      "errors": 0,
+      "host": "sqlite.sourcegear.com",
+      "main_reason": "canonical",
+      "pages": 3,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "catalog.loc.gov",
+      "main_reason": null,
+      "pages": 2,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "cwiki.apache.org",
+      "main_reason": null,
+      "pages": 2,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "translations.python.org",
+      "main_reason": "not html",
+      "pages": 2,
+      "robots_blocked": 0,
+      "skipped": 9
+    },
+    {
+      "errors": 0,
+      "host": "wiki.apache.org",
+      "main_reason": null,
+      "pages": 2,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.kernel.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 2,
+      "robots_blocked": 0,
+      "skipped": 23
+    },
+    {
+      "errors": 0,
+      "host": "aje.news",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "archive.org",
+      "main_reason": "not html",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 24
+    },
+    {
+      "errors": 0,
+      "host": "archives.gov",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 24
+    },
+    {
+      "errors": 0,
+      "host": "blogs.worldbank.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "careers.un.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "cloud.redis.io",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "commercial.aljazeera.net",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "developer.android.com",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "docs.rust-embedded.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "dppa.un.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "espanol.epa.gov",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "federalregister.gov",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "fosstodon.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "gitlab.com",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "hwaci.com",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "icj-cij.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "images.fbi.gov",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "kernel.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "live.worldbank.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "network.aljazeera.net",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "oios.un.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "onlinebookshop.wto.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "openstax.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "pagespeed.web.dev",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "peacekeeping.un.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "pgdp.net",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "play.rust-lang.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "projects.worldbank.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 3
+    },
+    {
+      "errors": 0,
+      "host": "rustup.rs",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "scorecard.worldbank.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "social.rust-lang.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "status.arxiv.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "support.theguardian.com",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 3
+    },
+    {
+      "errors": 0,
+      "host": "targets.worldbank.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 13
+    },
+    {
+      "errors": 0,
+      "host": "thedocs.worldbank.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "tips.fbi.gov",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "tools.cdc.gov",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "wayback.archive-it.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "web.archive.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "webtv.un.org",
+      "main_reason": "canonical",
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.aliexpress.com",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.cnn.com",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.fifa.com",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.khanacademy.org",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.roblox.com",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.twitch.tv",
+      "main_reason": null,
+      "pages": 1,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 1,
+      "host": "access-board.gov",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 1,
+      "host": "accessdata.fda.gov",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "account.bbc.com",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "addtoany.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "adobe.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "aljazeera.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "apnews.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "backlog.com",
+      "main_reason": "not html",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 15
+    },
+    {
+      "errors": 0,
+      "host": "bbc.co.uk",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "bbc.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "beta.docs.nodejs.org",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "bing.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "bls.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "bz.apache.org",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "careers.aljazeera.net",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "catalog.archives.gov",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "cdc.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "census.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "chat.vite.dev",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "chromium.org",
+      "main_reason": "empty",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "climate.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "cn.vite.dev",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "cncf.io",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "commerce.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "congress.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "contact.fda.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "crates.io",
+      "main_reason": "http 404 Not Found",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "d2tbk404.na1.hubspotlinks.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "data.census.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "data360.worldbank.org",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "de.vite.dev",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "delivery-p136806-e1377785.adobeaemcloud.com",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "delivery-p136806-e1377844.adobeaemcloud.com",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "delivery.fbi.gov",
+      "main_reason": null,
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "desktop.github.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "digitallibrary.un.org",
+      "main_reason": "empty",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "discord.gg",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "discovery.nationalarchives.gov.uk",
+      "main_reason": "http 503 Service Unavailable",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "documents1.worldbank.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "dol.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "downloads.apache.org",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 1,
+      "host": "dpa.un.org",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "electronforge.io",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "emro.who.int",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 1,
+      "host": "energy.gov",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "epa.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "eservices.archives.gov",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "fbi.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "fbijobs.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "fcc.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "fda.gov",
+      "main_reason": "http 404 Not Found",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "fiddle.electronjs.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "figma.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "flickr.com",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "foundation.rust-lang.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "founders.archives.gov",
+      "main_reason": "empty",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "git.k8s.io",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "gov.uk",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "gsa.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "gutenberg.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "hhs.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "ibiblio.org",
+      "main_reason": null,
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "ifc.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "images.nationalarchives.gov.uk",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "itch.io",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "ja.vite.dev",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "justice.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "k8s.dev",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "lists.pglaf.org",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "loom.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "main.vite.dev",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "man.he.net",
+      "main_reason": "http 500 Internal Server Error",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "medium.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "miga.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "mongodb.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "nasa.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "nationalarchives.gov.uk",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "nationalarchivesstore.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "ncei.noaa.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "noaa.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "notion.so",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "npmjs.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "nws.noaa.gov",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "ohchr.org",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "pages.enews.nationalarchives.gov.uk",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "paho.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "postgr.es",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "postman.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "public.govdelivery.com",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "rfc-editor.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "rust-cli.github.io",
+      "main_reason": "http 404 Not Found",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "rust-lang.github.io",
+      "main_reason": "http 404 Not Found",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "samvak.tripod.com",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "slack.k8s.io",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "smartsurvey.co.uk",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "spc.noaa.gov",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "sphinx-doc.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "ssd.noaa.gov",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "stackoverflow.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "static.rust-lang.org",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 1,
+      "host": "studentaid.gov",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "swpc.noaa.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "tauri.app",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "text.npr.org",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "thegazette.co.uk",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "theguardian.com",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "toot.kytta.dev",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "trademark-list.openjsf.org",
+      "main_reason": "not html",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "trademark-policy.openjsf.org",
+      "main_reason": "not html",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "trust.aljazeera.net",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "undp.org",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "unicef.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "usa.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "usgs.gov",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 1,
+      "host": "v3.vite.dev",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "v5.vite.dev",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "v6.vite.dev",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "v7.vite.dev",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "viewer.weather.noaa.gov",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "vimeo.com",
+      "main_reason": null,
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 1,
+      "host": "w3c.org",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "webapi.worldbank.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "whitehouse.gov",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "who.int",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "wikidata.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "worldbank.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "wpc.ncep.noaa.gov",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.allrecipes.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.britannica.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.cricbuzz.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.ebay.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.electronjs.org",
+      "main_reason": "canonical",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.espn.com",
+      "main_reason": "empty",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.etsy.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 2,
+      "host": "www.gnu.org",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.imf.org",
+      "main_reason": "http 404 Not Found",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "www.minecraft.net",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.nature.com",
+      "main_reason": "http 503 Service Unavailable",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.nih.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.noaa.gov",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 1,
+      "host": "www.npr.org",
+      "main_reason": "request failed",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.oecd.org",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.quora.com",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.reddit.com",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.reuters.com",
+      "main_reason": "robots",
+      "pages": 0,
+      "robots_blocked": 1,
+      "skipped": 0
+    },
+    {
+      "errors": 0,
+      "host": "www.science.org",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.seriouseats.com",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    },
+    {
+      "errors": 0,
+      "host": "www.si.edu",
+      "main_reason": "http 403 Forbidden",
+      "pages": 0,
+      "robots_blocked": 0,
+      "skipped": 1
+    }
+  ],
+  "hosts_with_pages": 231,
+  "hosts_without_pages": 148
+}
