@@ -301,3 +301,92 @@ jobs:
           Pop-Location
           if ($code -ne 0) { throw "git push to ci-logs-selftest failed with exit code $code" }
           Write-Host "published: https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/ci-logs-selftest/selftest-report/report.md"
+
+  # ---------------------------------------------------------------- installer
+  # The self-test above launches the portable executable. This job tests the thing a
+  # person actually downloads: it installs the NSIS setup silently, checks what
+  # landed on disk, launches the *installed* browser's self-test, then uninstalls and
+  # checks that the files are gone. It is the closest an unattended runner gets to
+  # "install it on a clean PC and try it".
+  install-test:
+    name: Install, run, uninstall
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 25
+    continue-on-error: true
+
+    steps:
+      - name: Download the build
+        uses: actions/download-artifact@v5
+        with:
+          name: xiro-browser-windows
+          path: downloaded
+
+      - name: Install silently, verify, uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $report = New-Item -ItemType Directory -Force -Path install-report
+          function Say($text) { $line = "[{0}] {1}" -f (Get-Date -Format HH:mm:ss), $text; Write-Host $line; Add-Content "$($report.FullName)/report.txt" $line }
+
+          $setup = Get-ChildItem -Path downloaded -Filter "*-setup.exe" -Recurse | Select-Object -First 1
+          if (-not $setup) { throw "no *-setup.exe in the artifact" }
+          Say ("installer: {0} ({1:N1} MB)" -f $setup.Name, ($setup.Length / 1MB))
+          Say ("sha256:   {0}" -f (Get-FileHash $setup.FullName -Algorithm SHA256).Hash)
+
+          # NSIS: /S is silent. Tauri's setup is per-machine by default and per-user when
+          # configured that way, so look in both places rather than assuming one.
+          Say "running the installer"
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -PassThru -Wait
+          Say ("installer exit code: {0}" -f $install.ExitCode)
+          if ($install.ExitCode -ne 0) { throw "installer exited $($install.ExitCode)" }
+
+          $roots = @("$env:ProgramFiles", "${env:ProgramFiles(x86)}", $env:LOCALAPPDATA) | Where-Object { $_ }
+          $exe = $null
+          foreach ($root in $roots) {
+            $found = Get-ChildItem -Path $root -Filter "xiro-browser.exe" -Recurse -ErrorAction SilentlyContinue |
+                     Where-Object { $_.FullName -notlike "*\downloaded\*" } | Select-Object -First 1
+            if ($found) { $exe = $found; break }
+          }
+          if (-not $exe) { throw "xiro-browser.exe was not installed anywhere under Program Files or LocalAppData" }
+          $dir = $exe.DirectoryName
+          Say ("installed to: {0}" -f $dir)
+
+          # What ships next to the browser matters as much as the browser.
+          foreach ($name in @("xiro-search.exe")) {
+            $path = Join-Path $dir $name
+            if (Test-Path $path) { Say ("bundled: {0} ({1:N1} MB)" -f $name, ((Get-Item $path).Length / 1MB)) }
+            else { Say ("MISSING: {0}" -f $name) }
+          }
+          $ver = (Get-Item $exe.FullName).VersionInfo
+          Say ("version: {0}  product: {1}  company: {2}" -f $ver.FileVersion, $ver.ProductName, $ver.CompanyName)
+
+          $uninstaller = Join-Path $dir "uninstall.exe"
+          Say "running the installed browser's self-test"
+          $self = Get-ChildItem selftest-report -ErrorAction SilentlyContinue | Out-Null
+          New-Item -ItemType Directory -Force -Path installed-selftest | Out-Null
+          $run = Start-Process -FilePath $exe.FullName `
+            -ArgumentList @("--self-test", "all", "--report-dir", (Join-Path $PWD "installed-selftest")) `
+            -PassThru -Wait
+          Say ("installed self-test exit code: {0}" -f $run.ExitCode)
+
+          Say "uninstalling"
+          if (Test-Path $uninstaller) {
+            $un = Start-Process -FilePath $uninstaller -ArgumentList "/S" -PassThru -Wait
+            Say ("uninstaller exit code: {0}" -f $un.ExitCode)
+          } else {
+            Say "no uninstall.exe found; skipping the uninstall check"
+          }
+          Start-Sleep -Seconds 5
+          if (Test-Path $exe.FullName) { Say "STILL PRESENT after uninstall: $($exe.FullName)" }
+          else { Say "uninstalled cleanly: the executable is gone" }
+
+          if ($run.ExitCode -ne 0) { throw "the installed browser's self-test reported failures (exit $($run.ExitCode))" }
+
+      - name: Keep the install report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: install-test-report
+          path: install-report/**
+          if-no-files-found: ignore
