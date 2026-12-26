@@ -8,6 +8,7 @@ import { Bookmarks } from "../pages/Bookmarks";
 import { Downloads } from "../pages/Downloads";
 import { History } from "../pages/History";
 import { NewTab } from "../pages/NewTab";
+import { Search } from "../pages/Search";
 import { Settings } from "../pages/settings/Settings";
 import { Crashed, EngineState, Insecure } from "../pages/StatusPages";
 import { useQuery } from "../pages/useQuery";
@@ -348,6 +349,9 @@ export default function App() {
         break;
       case "settings":
         page = <Settings key={key} snapshot={snapshot} tab={tab} section={internal.section} onError={overlay.toast} />;
+        break;
+      case "search":
+        page = <Search key={`${key}:${internal.query}`} settings={settings} tab={tab} />;
         break;
     }
   }

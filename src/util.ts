@@ -1,13 +1,21 @@
 import type { Anchor, PermissionKind, Tab, WindowTheme } from "./types";
 
-export type InternalName = "newtab" | "history" | "bookmarks" | "downloads" | "settings";
+export type InternalName = "newtab" | "history" | "bookmarks" | "downloads" | "settings" | "search";
 
-export function parseInternal(url: string): { page: InternalName; section: string | null } | null {
+export function parseInternal(
+  url: string,
+): { page: InternalName; section: string | null; query: string } | null {
   const match = /^xiro:\/\/([a-z]*)(?:\/([a-z]+))?/i.exec(url);
   if (!match) return null;
   const page = (match[1] || "newtab").toLowerCase() as InternalName;
-  if (!["newtab", "history", "bookmarks", "downloads", "settings"].includes(page)) return null;
-  return { page, section: match[2] ?? null };
+  if (!["newtab", "history", "bookmarks", "downloads", "settings", "search"].includes(page)) {
+    return null;
+  }
+  // The search page keeps its query in the URL so a reload or a bookmark works.
+  let query = "";
+  const qs = url.split("?")[1];
+  if (qs) query = new URLSearchParams(qs.split("#")[0]).get("q") ?? "";
+  return { page, section: match[2] ?? null, query };
 }
 
 export function tabLabel(tab: Tab): string {

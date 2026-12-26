@@ -10,7 +10,7 @@ deletes them, and the migration is gated on the comparison in
 
 | path | what it is |
 |---|---|
-| `migrations/` | schema, search functions, RLS, stemmer, navigational registry, typo correction, bm25 term tables, crawl fairness — applied in filename order |
+| `migrations/` | schema, search functions, RLS, stemmer, navigational registry, typo correction, bm25 term tables, crawl fairness, perf notes — applied in filename order |
 | `import/export_sqlite.py` | SQLite index → CSV |
 | `import/0001_import.sql` | CSV → Postgres, stems and tsvector computed in SQL |
 | `import/0002_sites.sql` | `search/data/sites.tsv` → `official_sites` |
@@ -35,3 +35,11 @@ python3 cloud/import/export_sqlite.py --db search/data/index.db --out /var/tmp/c
     && psql "$XIRO_CLOUD_DB_URL" -v ON_ERROR_STOP=1 -f "$OLDPWD/cloud/import/0002_sites.sql")
 python3 cloud/bench/bench_cloud.py --local /var/tmp/eval3/local.json --out /var/tmp/cloud/bench.json
 ```
+
+## Browser integration (round 9)
+
+`../docs/XIRO_CLOUD_BENCH.md` §11 is the contract for how the browser talks to this
+API: `xiro://search?q=…` fetches `?q=&web=0&per_page=10&page=N` with the publishable
+key, renders the JSON itself, and falls back to the local index when the fetch fails.
+The publishable key is the only credential in the client; the service-role key stays
+here.

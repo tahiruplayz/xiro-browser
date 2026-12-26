@@ -116,7 +116,7 @@ shortlist as (
       and pg.search_vector @@ prm.tsq
       and (kind_filter is null or pg.kind = kind_filter)
     order by cd_rank desc
-    limit 600
+    limit greatest(100, xiro_setting('shortlist', 400)::integer)
 ),
 rescored as (
     -- Stage 2: exact bm25 over the shortlist, one index scan per document.

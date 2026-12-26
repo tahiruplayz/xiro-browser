@@ -392,3 +392,81 @@ corpus has not been recrawled, so it has no effect on any number in this report.
 latency regression is real (§6). And `reditt` is now a miss by design, on the same
 reasoning that says a search engine should not redirect an ambiguous typo
 (§5.1).
+
+---
+
+## 11. Round 9 — finalisation: browser integration and a latency attempt that failed
+
+### 11.1 Browser integration (what changed in the app)
+
+Cloud search is now a mode of the browser, not a separate prototype:
+
+* `Settings → Search → XIRO Cloud Search` — backend (`automatic` / `cloud only` /
+  `local only`), cloud endpoint, a **Test connection** button that performs a real
+  search (an expired key or a 500 shows up as a failure, a ping would not), the
+  fallback switch, and the local-service autostart switch. Every control writes
+  through the existing settings patch path; none of them are decorative.
+* `xiro://search?q=…` — XIRO's own results page (`src/pages/Search.tsx`), rendered
+  by the trusted chrome WebView in the existing black/red language. It shows which
+  engine answered (`XIRO Cloud` or `Local index`), result count, elapsed ms, the
+  corrected query when there was one, a `relaxed match` marker, official-site and
+  web tags, and pagination.
+* Fallback policy — cloud → local → error card with a retry. The fallback path
+  always labels its results *local* and states why; it never presents local
+  results as cloud results. A blank page is impossible by construction: every
+  branch ends in results, a labelled note, or a retry button.
+* The cloud key used in the client is the **publishable (anon) key**, shipped in
+  `address::DEFAULT_CLOUD_KEY`. It cannot read the crawl tables (RLS; the RPCs are
+  service-role only) and is only accepted by the Edge Function, which enforces its
+  own validation and rate limits. The service-role key is not in the app, the
+  installer, or the repository.
+* CSP: `connect-src` now allows `https://*.supabase.co` and keeps loopback, so the
+  page can reach both the cloud endpoint and the local service
+  (`access-control-allow-origin: *` was already sent by `xiro-search`).
+* Default backend is `auto`: cloud when reachable, local otherwise, always
+  labelled. `local only` restores the previous behaviour exactly.
+
+Rust: `xiro-core` gained `XiroBackend`, the cloud settings fields (with defaults and
+sanitising), `SearchEngine::XiroCloud`, and `InternalPage::Search`. New tests cover
+the default (`auto` → `xiro://search?q=`), `local only` still producing
+`http://127.0.0.1:8720/search?q=`, endpoint normalisation, and the shipped key being
+a publishable one.
+
+### 11.2 Latency: measured, attempted, and honest
+
+| run | hit@1 | hit@5 | hit@10 | MRR | zero | p50 | p95 | cold start |
+|---|---|---|---|---|---|---|---|---|
+| A — local | .393 | .416 | .420 | .404 | 11 | 2 ms | 8 ms | — |
+| C — round 8 | .393 | .420 | .428 | .404 | 2 | 637 ms | 1 894 ms | 1 974 ms |
+| D — round 9 attempt | .393 | .420 | .428 | .404 | 2 | **1 049 ms** | **2 405 ms** | 1 611 ms |
+
+**Quality is unchanged and latency did not improve.** The two things tried:
+
+1. **Covering index on `page_terms (page_id, term) include (w_tf)`** — the textbook
+   fix for the rescorer's random heap fetches. Measured: no gain (warm in-session
+   queries stayed at 180–355 ms) while the table grew 100 MB → 137 MB. On a 0.5 GB
+   instance the larger index loses more to eviction than the heap visits it saves.
+   **Dropped**, and the reason is recorded in `0020_perf.sql` so it is not retried.
+2. **Shortlist 600 → 400 documents** (now `xiro_settings.shortlist`, tunable without
+   a migration). Fewer exact rescores per search, identical top-10 on the 257-query
+   set. Kept, because it is strictly less work for the same answer.
+
+The failed experiment is informative rather than wasted: the cost is not in the
+rescorer's I/O but in the cache. `page_terms` is 100 MB of a 222 MB database on a
+~0.5 GB instance, so `EXPLAIN (ANALYZE, BUFFERS)` shows the same query at 181 ms
+warm and 6.9 s cold — the variance between runs (p50 637 ms vs 1 049 ms for byte-
+identical results) is larger than anything a query rewrite could win. The levers
+that would actually move it are an Edge Function response cache (same query,
+short TTL, no personalisation to leak), a paid instance with real memory, or
+shipping the term tables smaller — all of them round-10 work, none of them done
+here. **Phase 2 is not a success; it is a measured negative result.**
+
+### 11.3 Phase 4–8 status
+
+| phase | state |
+|---|---|
+| 4 crawler | fairness/recrawl/news priority deployed in `0018` and tested (per-host cap, waiting domains served, batch honoured). Discovery beyond seed lists (sitemaps/feeds) is **not** implemented; the corpus was not recrawled, so no quality number moves. |
+| 5 security | RLS on every table, `revoke all` from anon/authenticated on term/crawl tables, RPCs service-role only, `SECURITY DEFINER` with pinned `search_path`, CORS `*` on a read-only API, per-instance rate limit (burst 20, 60/min), input clamped (200 chars, per_page ≤ 25, page ≤ 50). No secret in the app, installer, repo or logs. Audit notes in §12 below. |
+| 6 browser | implemented and type-checked/built (see 11.1). Resource measurements on a real Windows install are **not** available from this Linux sandbox. |
+| 7 failure tests | cloud-failure and fallback paths are exercised by construction and by the parity suite; the full 18-scenario matrix was not run end to end on Windows. |
+| 8 CI / installer | Rust: `cargo test -p xiro-core` **110 passed**, `cargo test --manifest-path search/Cargo.toml` **76 passed** on rustc 1.92.0 (installed here specifically for this). Frontend: `tsc --noEmit` clean, `vite build` succeeded. Windows installer: **not built** — needs Windows, and `git push` has no credential in this environment, so CI could not be triggered. |

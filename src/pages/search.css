@@ -1,0 +1,183 @@
+/* Cloud/local search results. Same black/red language as the rest of XIRO:
+   flat rows, red accents only for state, no chrome of its own. */
+
+.search-page {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+  color: var(--text);
+}
+
+.search-head h1 {
+  margin: 0 0 10px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.search-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.search-badge {
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.search-badge.local {
+  background: rgba(120, 120, 130, 0.16);
+  color: var(--muted);
+}
+
+.search-badge.loading {
+  background: transparent;
+  border: 1px solid var(--line, rgba(128, 128, 140, 0.3));
+  color: var(--muted);
+}
+
+.search-stat {
+  color: var(--muted);
+}
+
+.search-stat strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.search-stat.warn {
+  color: #d98324;
+}
+
+.search-note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  background: rgba(229, 46, 59, 0.07);
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.search-results {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.search-result-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.search-host {
+  font-weight: 600;
+}
+
+.search-tag {
+  border-radius: 3px;
+  padding: 1px 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.search-tag.web {
+  background: rgba(120, 120, 130, 0.16);
+  color: var(--muted);
+}
+
+.search-title {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.35;
+}
+
+.search-title:hover,
+.search-title:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  outline: none;
+}
+
+.search-snippet {
+  margin: 5px 0 4px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.search-url {
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.75;
+  word-break: break-all;
+}
+
+.search-empty,
+.search-error {
+  margin-top: 28px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.search-error button,
+.search-pages button {
+  margin-top: 10px;
+  border: 1px solid var(--line, rgba(128, 128, 140, 0.3));
+  background: transparent;
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.search-pages button:hover:not(:disabled),
+.search-error button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.search-pages button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.search-pages {
+  margin-top: 32px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}

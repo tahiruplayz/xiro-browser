@@ -260,9 +260,13 @@ def main():
                 overlap.append(len(set(cloud_top) & set(local_top)) / len(set(cloud_top) | set(local_top)))
         local_rank_by_query = {}
         for row in local_detail:
-            rank = row.get("found_at")
-            local_rank_by_query[row["query"]] = None if rank is None else rank + 1 \
-                if "found_at" in row else row.get("rank")
+            # Rust eval reports a 0-based index in "found_at"; bench_local reports a
+            # 1-based "rank". Normalise both to 1-based (None = no hit in top 10).
+            if "found_at" in row:
+                index = row["found_at"]
+                local_rank_by_query[row["query"]] = None if index is None else index + 1
+            else:
+                local_rank_by_query[row["query"]] = row.get("rank")
         for case in cases:
             local_rank = local_rank_by_query.get(case["query"])
             cloud_rank = next(

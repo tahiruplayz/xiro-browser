@@ -8,6 +8,16 @@ use crate::internal::InternalPage;
 /// Where the XIRO Search service listens unless the user moves it.
 pub const DEFAULT_XIRO_SEARCH: &str = "http://127.0.0.1:8720";
 
+/// XIRO Cloud Search, as shipped. Overridable in Settings → Search.
+pub const DEFAULT_CLOUD_SEARCH: &str =
+    "https://hcndeseeuflgnqpbzoor.supabase.co/functions/v1/xiro-search";
+
+/// Publishable client key for the cloud endpoint. Public by design: it is the
+/// anonymous key, it is only accepted by an Edge Function that enforces its own
+/// validation/rate limits, and it cannot read the crawl tables (RLS + service
+/// role only). The service-role key is never shipped.
+pub const DEFAULT_CLOUD_KEY: &str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhjbmRlc2VldWZsZ25xcGJ6b29yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyNzEyMDUsImV4cCI6MjExMzg0NzIwNX0.ow1U7V5W55BninKYtt9iBGEepLLUsNmhdvmzMLf89JQ";
+
 /// Longest input we accept (Chromium's URL limit is 2 MB; nobody types that).
 const MAX_INPUT_LEN: usize = 32 * 1024;
 
@@ -16,6 +26,9 @@ const MAX_INPUT_LEN: usize = 32 * 1024;
 pub enum SearchEngine {
     /// XIRO's own index, served by the local `xiro-search` service.
     Xiro { base: String },
+    /// XIRO Cloud Search. Queries open XIRO's own search page, which fetches the
+    /// cloud API and falls back to the local index when that fails.
+    XiroCloud { endpoint: String },
     #[default]
     Brave,
     Google,
@@ -31,6 +44,7 @@ impl SearchEngine {
     pub fn name(&self) -> &str {
         match self {
             SearchEngine::Xiro { .. } => "XIRO Search",
+            SearchEngine::XiroCloud { .. } => "XIRO Cloud Search",
             SearchEngine::Brave => "Brave",
             SearchEngine::Google => "Google",
             SearchEngine::Bing => "Bing",
@@ -42,7 +56,17 @@ impl SearchEngine {
     }
 
     pub fn search_url(&self, query: &str) -> Url {
+        // Cloud search runs inside XIRO's own page, not on a remote results page:
+        // the API returns JSON, and the page is what renders cards, attribution
+        // and the fallback banner.
+        if let SearchEngine::XiroCloud { .. } = self {
+            let encoded: String =
+                url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
+            return Url::parse(&format!("xiro://search?q={encoded}"))
+                .unwrap_or_else(|_| SearchEngine::Brave.search_url(query));
+        }
         let (base, param) = match self {
+            SearchEngine::XiroCloud { .. } => unreachable!("handled above"),
             SearchEngine::Xiro { base } => {
                 let base = if base.trim().is_empty() {
                     DEFAULT_XIRO_SEARCH

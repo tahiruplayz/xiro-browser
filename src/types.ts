@@ -162,6 +162,11 @@ export interface UiSettings {
   searchEngineName: string;
   searchEngineIsXiro: boolean;
   xiroSearchUrl: string;
+  /** local = index on this computer, cloud = XIRO Cloud Search, auto = cloud then local. */
+  xiroBackend: "local" | "cloud" | "auto";
+  xiroCloudUrl: string;
+  xiroCloudKey: string;
+  xiroCloudFallback: boolean;
   reduceMotion: boolean;
   homepage: string;
   colorScheme: WindowTheme;
@@ -352,6 +357,11 @@ export interface Settings {
   customSearchName: string;
   customSearchUrl: string;
   xiroSearchUrl: string;
+  /** local = index on this computer, cloud = XIRO Cloud Search, auto = cloud then local. */
+  xiroBackend: "local" | "cloud" | "auto";
+  xiroCloudUrl: string;
+  xiroCloudKey: string;
+  xiroCloudFallback: boolean;
   xiroSearchAutostart: boolean;
   /** Send a query the local index cannot answer to a public engine. */
   searchWebFallback: boolean;

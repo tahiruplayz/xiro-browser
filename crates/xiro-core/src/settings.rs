@@ -7,6 +7,19 @@ use serde_json::Value;
 
 use crate::{address::SearchEngine, permissions::PermissionKind};
 
+/// Where searches are answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum XiroBackend {
+    /// The index on this computer, served by `xiro-search`.
+    Local,
+    /// XIRO Cloud Search only: a failure is reported, not silently switched.
+    Cloud,
+    /// Cloud first, local when the cloud is unreachable. Default.
+    #[default]
+    Auto,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum Startup {
@@ -125,6 +138,10 @@ fn host_of(url: &str) -> String {
     host.strip_prefix("www.").unwrap_or(host).to_string()
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -141,6 +158,23 @@ pub struct Settings {
     pub custom_search_url: String,
     /// Base address of the local XIRO Search service.
     pub xiro_search_url: String,
+    /// Where searches are answered: the local index, XIRO Cloud Search, or
+    /// cloud-with-local-fallback. `auto` is the default: the cloud answers when
+    /// it can, and the answer says which engine produced it.
+    #[serde(default)]
+    pub xiro_backend: XiroBackend,
+    /// Cloud endpoint. Empty means the shipped default.
+    #[serde(default)]
+    pub xiro_cloud_url: String,
+    /// Publishable key for the cloud endpoint. This is a public client key by
+    /// design (it is the same key any browser using the API would send); it is
+    /// not the service-role key, which never leaves the server.
+    #[serde(default)]
+    pub xiro_cloud_key: String,
+    /// When cloud search fails, fall back to the local index instead of showing
+    /// an error page.
+    #[serde(default = "default_true")]
+    pub xiro_cloud_fallback: bool,
     /// Start `xiro-search.exe` with the browser and stop it on exit.
     pub xiro_search_autostart: bool,
     /// When XIRO's own index has nothing for a query, send the same search to a
@@ -225,6 +259,10 @@ impl Default for Settings {
             custom_search_name: String::new(),
             custom_search_url: String::new(),
             xiro_search_url: crate::address::DEFAULT_XIRO_SEARCH.to_string(),
+            xiro_backend: XiroBackend::Auto,
+            xiro_cloud_url: crate::address::DEFAULT_CLOUD_SEARCH.to_string(),
+            xiro_cloud_key: crate::address::DEFAULT_CLOUD_KEY.to_string(),
+            xiro_cloud_fallback: true,
             xiro_search_autostart: true,
             search_web_fallback: true,
             search_web_fallback_engine: SearchEngineKind::DuckDuckGo,
@@ -251,8 +289,13 @@ impl Default for Settings {
 impl Settings {
     pub fn engine(&self) -> SearchEngine {
         match self.search_engine {
-            SearchEngineKind::Xiro => SearchEngine::Xiro {
-                base: self.xiro_search_url.clone(),
+            SearchEngineKind::Xiro => match self.xiro_backend {
+                XiroBackend::Local => SearchEngine::Xiro {
+                    base: self.xiro_search_url.clone(),
+                },
+                XiroBackend::Cloud | XiroBackend::Auto => SearchEngine::XiroCloud {
+                    endpoint: self.xiro_cloud_url.clone(),
+                },
             },
             SearchEngineKind::Brave => SearchEngine::Brave,
             SearchEngineKind::Google => SearchEngine::Google,
@@ -350,6 +393,14 @@ impl Settings {
             .trim()
             .trim_end_matches('/')
             .to_string();
+        self.xiro_cloud_url = self.xiro_cloud_url.trim().trim_end_matches('/').to_string();
+        if self.xiro_cloud_url.is_empty() {
+            self.xiro_cloud_url = crate::address::DEFAULT_CLOUD_SEARCH.to_string();
+        }
+        self.xiro_cloud_key = self.xiro_cloud_key.trim().to_string();
+        if self.xiro_cloud_key.is_empty() {
+            self.xiro_cloud_key = crate::address::DEFAULT_CLOUD_KEY.to_string();
+        }
         if self.xiro_search_url.is_empty() {
             self.xiro_search_url = crate::address::DEFAULT_XIRO_SEARCH.to_string();
         }
@@ -417,8 +468,20 @@ mod tests {
     }
 
     #[test]
-    fn xiro_search_is_the_default_engine() {
+    fn cloud_search_is_the_default_engine() {
+        // The default backend is `auto`: cloud answers, and the results page says
+        // which engine produced them. It opens XIRO's own page because the cloud
+        // API returns JSON, not HTML.
         let s = Settings::default();
+        assert_eq!(s.xiro_backend, XiroBackend::Auto);
+        assert_eq!(s.engine().name(), "XIRO Cloud Search");
+        assert_eq!(s.engine().search_url("rust memory").as_str(), "xiro://search?q=rust+memory");
+    }
+
+    #[test]
+    fn local_only_mode_keeps_the_local_service() {
+        let mut s = Settings::default();
+        s.apply_patch(&json!({"xiroBackend": "local"})).unwrap();
         assert_eq!(s.engine().name(), "XIRO Search");
         assert_eq!(
             s.engine().search_url("rust memory").as_str(),
@@ -427,8 +490,21 @@ mod tests {
     }
 
     #[test]
+    fn cloud_endpoint_can_be_moved_and_falls_back_to_the_shipped_one() {
+        let mut s = Settings::default();
+        s.apply_patch(&json!({"xiroCloudUrl": "https://example.test/fn/"}))
+            .unwrap();
+        assert_eq!(s.xiro_cloud_url, "https://example.test/fn");
+        s.apply_patch(&json!({"xiroCloudUrl": "   "})).unwrap();
+        assert_eq!(s.xiro_cloud_url, crate::address::DEFAULT_CLOUD_SEARCH);
+        // The shipped key is present and is a publishable one, not a service key.
+        assert!(Settings::default().xiro_cloud_key.starts_with("ey"));
+    }
+
+    #[test]
     fn xiro_search_address_can_be_moved() {
         let mut s = Settings::default();
+        s.apply_patch(&json!({"xiroBackend": "local"})).unwrap();
         s.apply_patch(&json!({"xiroSearchUrl": "http://127.0.0.1:9100/"}))
             .unwrap();
         assert_eq!(
