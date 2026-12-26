@@ -1,0 +1,1955 @@
+{
+  "app_version": "0.1.0",
+  "mode": "all",
+  "environment": {
+    "WebView2 runtime": "158.0.4370.61",
+    "Windows build reported": 26100,
+    "debug build": false,
+    "host": "Windows",
+    "logical processors": 4,
+    "physical memory (MB)": 16378
+  },
+  "cases": [
+    {
+      "name": "engine_ready",
+      "title": "WebView2 environment and first window start",
+      "status": "pass",
+      "millis": 6881,
+      "checks": [
+        {
+          "what": "WebView2 environment created",
+          "ok": true,
+          "detail": "runtime 158.0.4370.61"
+        },
+        {
+          "what": "the window's toolbar UI loaded",
+          "ok": true,
+          "detail": "tab strip rendered"
+        },
+        {
+          "what": "starts with the new tab page",
+          "ok": true,
+          "detail": "[\"xiro://newtab\"]"
+        },
+        {
+          "what": "a XIRO page needs no web WebView",
+          "ok": true,
+          "detail": "0"
+        },
+        {
+          "what": "the new tab page is drawn by the UI",
+          "ok": true,
+          "detail": "XIRO"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "independent_webviews",
+      "title": "Independent WebView2 instances in one window",
+      "status": "pass",
+      "millis": 2543,
+      "checks": [
+        {
+          "what": "WebView2 controllers",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "what": "tab windows inside the one XIRO window",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "what": "the active tab is stacked above the toolbar WebView",
+          "ok": true,
+          "detail": "positions from the top: tab Some(0), toolbar Some(3)"
+        },
+        {
+          "what": "the toolbar WebView cannot paint over tabs (WS_CLIPSIBLINGS)",
+          "ok": true,
+          "detail": "toolbar style Some(\"0x56000000\")"
+        },
+        {
+          "what": "each tab has its own native window",
+          "ok": true,
+          "detail": "Some(131660) and Some(131680)"
+        },
+        {
+          "what": "document in tab A",
+          "ok": true,
+          "detail": "\"alpha @ 127.0.0.1:47813\""
+        },
+        {
+          "what": "document in tab B",
+          "ok": true,
+          "detail": "\"bravo @ localhost:47813\""
+        },
+        {
+          "what": "tab model tracks each title",
+          "ok": true,
+          "detail": "alpha, bravo"
+        },
+        {
+          "what": "B opened in the background, A stays active",
+          "ok": true,
+          "detail": "Some(TabId(2))"
+        },
+        {
+          "what": "the window is titled after the selected tab",
+          "ok": true,
+          "detail": "alpha — XIRO"
+        }
+      ],
+      "notes": [
+        "both tabs share one browser process: true"
+      ],
+      "measurements": {}
+    },
+    {
+      "name": "renderer_processes",
+      "title": "Different sites get different renderer processes",
+      "status": "pass",
+      "millis": 5,
+      "checks": [
+        {
+          "what": "tab A has a renderer process",
+          "ok": true,
+          "detail": "Some(1784)"
+        },
+        {
+          "what": "tab B has a renderer process",
+          "ok": true,
+          "detail": "Some(9720)"
+        },
+        {
+          "what": "different sites use different renderer processes",
+          "ok": true,
+          "detail": "A=Some(1784) B=Some(9720)"
+        }
+      ],
+      "notes": [],
+      "measurements": {
+        "processes": [
+          {
+            "frames": [
+              "http://localhost:47813/page?name=bravo"
+            ],
+            "kind": "renderer",
+            "pid": 9720
+          },
+          {
+            "frames": [
+              "http://127.0.0.1:47813/page?name=alpha"
+            ],
+            "kind": "renderer",
+            "pid": 1784
+          },
+          {
+            "frames": [],
+            "kind": "browser",
+            "pid": 1688
+          },
+          {
+            "frames": [],
+            "kind": "utility",
+            "pid": 9044
+          },
+          {
+            "frames": [],
+            "kind": "gpu",
+            "pid": 9060
+          },
+          {
+            "frames": [],
+            "kind": "utility",
+            "pid": 9068
+          }
+        ]
+      }
+    },
+    {
+      "name": "switching",
+      "title": "Switching tabs preserves page state",
+      "status": "pass",
+      "millis": 2836,
+      "checks": [
+        {
+          "what": "switches where only the active tab was visible (native and page)",
+          "ok": true,
+          "detail": "6"
+        },
+        {
+          "what": "a hidden tab keeps running",
+          "ok": true,
+          "detail": "timer ticks 7 → 10 in 2.5 s (background timers are throttled)"
+        },
+        {
+          "what": "tab A: same document, JS state, form input, sessionStorage, scroll",
+          "ok": true,
+          "detail": "\"4puzfodiot8|alpha-state|typed in alpha|alpha-session|700\""
+        },
+        {
+          "what": "tab B: same document, form input, scroll",
+          "ok": true,
+          "detail": "\"44zmkq6frwm|typed in bravo|300\""
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "navigation",
+      "title": "Navigation and history are per tab",
+      "status": "pass",
+      "millis": 251,
+      "checks": [
+        {
+          "what": "a fresh tab has no history",
+          "ok": true,
+          "detail": "canGoBack=false canGoForward=false"
+        },
+        {
+          "what": "after two navigations A can go back",
+          "ok": true,
+          "detail": "canGoBack=true canGoForward=false"
+        },
+        {
+          "what": "back once",
+          "ok": true,
+          "detail": "canGoBack=true canGoForward=true"
+        },
+        {
+          "what": "back twice reaches the first page",
+          "ok": true,
+          "detail": "canGoBack=false canGoForward=true"
+        },
+        {
+          "what": "forward once",
+          "ok": true,
+          "detail": "canGoBack=true canGoForward=true"
+        },
+        {
+          "what": "tab A shows page 2",
+          "ok": true,
+          "detail": "\"alpha-2\""
+        },
+        {
+          "what": "tab B URL unchanged",
+          "ok": true,
+          "detail": "\"http://localhost:47813/page?name=bravo\""
+        },
+        {
+          "what": "tab B title unchanged",
+          "ok": true,
+          "detail": "\"bravo\""
+        },
+        {
+          "what": "tab B was not reloaded",
+          "ok": true,
+          "detail": "\"44zmkq6frwm\""
+        },
+        {
+          "what": "tab B history unaffected",
+          "ok": true,
+          "detail": "canGoBack=false canGoForward=false"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "cookies",
+      "title": "Cookies and storage are shared by normal tabs",
+      "status": "pass",
+      "millis": 352,
+      "checks": [
+        {
+          "what": "a new tab sends tab A's HttpOnly session cookie",
+          "ok": true,
+          "detail": "session=alice; pref=dark"
+        },
+        {
+          "what": "persistent cookie is shared too",
+          "ok": true,
+          "detail": "session=alice; pref=dark"
+        },
+        {
+          "what": "localStorage is shared (same origin)",
+          "ok": true,
+          "detail": "\"v1\""
+        },
+        {
+          "what": "cookies are not sent to a different site",
+          "ok": true,
+          "detail": "localhost received \"\""
+        },
+        {
+          "what": "localStorage is not visible to a different origin",
+          "ok": true,
+          "detail": "\"null\""
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "redirects_errors",
+      "title": "Redirects, errors, reload and stop",
+      "status": "pass",
+      "millis": 1404,
+      "checks": [
+        {
+          "what": "a redirect ends on the final URL",
+          "ok": true,
+          "detail": "http://127.0.0.1:47813/page?name=redirected"
+        },
+        {
+          "what": "an unreachable server is reported as an error",
+          "ok": true,
+          "detail": "Error { code: \"unknown\" }"
+        },
+        {
+          "what": "HTTP 404 shows the server's page, not a browser error",
+          "ok": true,
+          "detail": "Ok"
+        },
+        {
+          "what": "reload loads a new document",
+          "ok": true,
+          "detail": "new document"
+        },
+        {
+          "what": "stop ends loading without an error",
+          "ok": true,
+          "detail": "loading=false status=Ok url=http://127.0.0.1:47813/page?name=reload-me"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "blocked_navigation",
+      "title": "Web content cannot reach local files or app origins",
+      "status": "pass",
+      "millis": 2086,
+      "checks": [
+        {
+          "what": "a page cannot navigate to the app origin",
+          "ok": true,
+          "detail": "url=http://127.0.0.1:47813/page?name=locked status=Ok"
+        },
+        {
+          "what": "the address bar refuses local files",
+          "ok": true,
+          "detail": "Err(\"XIRO does not open file: addresses\")"
+        },
+        {
+          "what": "no local file was opened",
+          "ok": true,
+          "detail": "url=http://127.0.0.1:47813/page?name=locked status=Ok"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "no_ipc",
+      "title": "Web content has no IPC or host access",
+      "status": "pass",
+      "millis": 15,
+      "checks": [
+        {
+          "what": "no Tauri IPC objects in web content",
+          "ok": true,
+          "detail": "\"undefined,undefined,undefined\""
+        },
+        {
+          "what": "(web messages, host objects) are disabled",
+          "ok": true,
+          "detail": "Some((false, false))"
+        },
+        {
+          "what": "the app's IPC protocol is unreachable from web content",
+          "ok": true,
+          "detail": "\"unreachable\""
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "popup",
+      "title": "window.open opens a connected tab",
+      "status": "pass",
+      "millis": 279,
+      "checks": [
+        {
+          "what": "window.open returns a window handle",
+          "ok": true,
+          "detail": "Bool(true)"
+        },
+        {
+          "what": "the popup tab is active",
+          "ok": true,
+          "detail": "Some(TabId(5))"
+        },
+        {
+          "what": "the popup can script its opener",
+          "ok": true,
+          "detail": "\"opener\""
+        },
+        {
+          "what": "sessionStorage is copied to the popup",
+          "ok": true,
+          "detail": "\"yes\""
+        },
+        {
+          "what": "the popup can postMessage its opener",
+          "ok": true,
+          "detail": "received"
+        },
+        {
+          "what": "the opener sees the popup as open",
+          "ok": true,
+          "detail": "\"false\""
+        },
+        {
+          "what": "the popup has no host access either",
+          "ok": true,
+          "detail": "\"undefined\""
+        },
+        {
+          "what": "window.close() closes the popup tab",
+          "ok": true,
+          "detail": "closed"
+        },
+        {
+          "what": "the opener tab becomes active again",
+          "ok": true,
+          "detail": "Some(TabId(2))"
+        },
+        {
+          "what": "the opener sees the popup as closed",
+          "ok": true,
+          "detail": "closed"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "target_blank",
+      "title": "target=_blank link click opens a tab",
+      "status": "pass",
+      "millis": 429,
+      "checks": [
+        {
+          "what": "clicking a target=_blank link opens a tab",
+          "ok": true,
+          "detail": "http://127.0.0.1:47813/page?name=links-blank"
+        },
+        {
+          "what": "link tabs get no window.opener (Chromium's noopener default)",
+          "ok": true,
+          "detail": "\"null\""
+        },
+        {
+          "what": "the opener tab did not navigate",
+          "ok": true,
+          "detail": "\"http://127.0.0.1:47813/page?name=links\""
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "popup_blocked",
+      "title": "Popups without a user gesture are blocked",
+      "status": "pass",
+      "millis": 1109,
+      "checks": [
+        {
+          "what": "window.open without a user gesture returns null",
+          "ok": true,
+          "detail": "\"null\""
+        },
+        {
+          "what": "no tab was opened",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "what": "the blocked popup is counted on the tab",
+          "ok": true,
+          "detail": "1"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "keyboard",
+      "title": "Keyboard shortcuts while web content has focus",
+      "status": "pass",
+      "millis": 5745,
+      "checks": [
+        {
+          "what": "Ctrl+T in web content opens a tab",
+          "ok": true,
+          "detail": "opened"
+        },
+        {
+          "what": "Ctrl+T moves focus to the address bar",
+          "ok": true,
+          "detail": "focused"
+        },
+        {
+          "what": "Ctrl+W in the toolbar closes the tab",
+          "ok": true,
+          "detail": "closed"
+        },
+        {
+          "what": "Ctrl+Tab in web content switches tab",
+          "ok": true,
+          "detail": "switched"
+        },
+        {
+          "what": "Ctrl+Shift+Tab switches back",
+          "ok": true,
+          "detail": "switched back"
+        },
+        {
+          "what": "Ctrl+L in web content focuses the address bar",
+          "ok": true,
+          "detail": "focused"
+        },
+        {
+          "what": "shortcuts work after the window itself had the focus",
+          "ok": true,
+          "detail": "opened"
+        },
+        {
+          "what": "Ctrl+= zooms the page",
+          "ok": true,
+          "detail": "110%"
+        },
+        {
+          "what": "Ctrl+0 resets the zoom",
+          "ok": true,
+          "detail": "100%"
+        },
+        {
+          "what": "Ctrl+H opens History",
+          "ok": true,
+          "detail": "xiro://history"
+        },
+        {
+          "what": "Ctrl+W closes it",
+          "ok": true,
+          "detail": "closed"
+        },
+        {
+          "what": "Ctrl+Shift+T reopens the closed tab",
+          "ok": true,
+          "detail": "xiro://history"
+        }
+      ],
+      "notes": [
+        "window in foreground: true"
+      ],
+      "measurements": {}
+    },
+    {
+      "name": "chrome_ui",
+      "title": "Toolbar UI drives the engine end to end",
+      "status": "pass",
+      "millis": 741,
+      "checks": [
+        {
+          "what": "the tab strip shows every tab",
+          "ok": true,
+          "detail": "Ok([\"links\", \"no-gesture\"])"
+        },
+        {
+          "what": "the New tab button opens a tab (React → IPC → engine)",
+          "ok": true,
+          "detail": "tab 11"
+        },
+        {
+          "what": "... with the address bar focused",
+          "ok": true,
+          "detail": "focused"
+        },
+        {
+          "what": "the address bar loads an address typed without scheme",
+          "ok": true,
+          "detail": "http://127.0.0.1:47813/page?name=typed"
+        },
+        {
+          "what": "the address bar shows the current URL",
+          "ok": true,
+          "detail": "http://127.0.0.1:47813/page?name=typed-2"
+        },
+        {
+          "what": "Back button",
+          "ok": true,
+          "detail": "http://127.0.0.1:47813/page?name=typed"
+        },
+        {
+          "what": "Forward button",
+          "ok": true,
+          "detail": "http://127.0.0.1:47813/page?name=typed-2"
+        },
+        {
+          "what": "clicking a tab activates it",
+          "ok": true,
+          "detail": "activated"
+        },
+        {
+          "what": "the × button closes a tab",
+          "ok": true,
+          "detail": "closed"
+        },
+        {
+          "what": "web content sits exactly below the toolbar (x, y, w, h)",
+          "ok": true,
+          "detail": "Ok((0, 115, 1028, 664))"
+        },
+        {
+          "what": "the toolbar UI may not call plugin:window|close",
+          "ok": true,
+          "detail": "\"denied\""
+        },
+        {
+          "what": "the toolbar UI may not call plugin:webview|create_webview_window",
+          "ok": true,
+          "detail": "\"denied\""
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "internal_pages",
+      "title": "XIRO pages share a tab's history with web pages",
+      "status": "pass",
+      "millis": 775,
+      "checks": [
+        {
+          "what": "a new tab shows the new tab page",
+          "ok": true,
+          "detail": "\"xiro://newtab\""
+        },
+        {
+          "what": "with the address bar focused",
+          "ok": true,
+          "detail": "focused"
+        },
+        {
+          "what": "a page opened from the new tab page can go back to it",
+          "ok": true,
+          "detail": "canGoBack=true canGoForward=false"
+        },
+        {
+          "what": "Back returns to the new tab page",
+          "ok": true,
+          "detail": "canGoBack=false canGoForward=true"
+        },
+        {
+          "what": "the web page is hidden but kept",
+          "ok": true,
+          "detail": "invisible controller, hidden window"
+        },
+        {
+          "what": "Forward returns to the same document",
+          "ok": true,
+          "detail": "\"1jpzvoiussr\""
+        },
+        {
+          "what": "History opened over a page can go back",
+          "ok": true,
+          "detail": "canGoBack=true canGoForward=false"
+        },
+        {
+          "what": "the History page lists the visit",
+          "ok": true,
+          "detail": "listed"
+        },
+        {
+          "what": "Back from History returns to the same document",
+          "ok": true,
+          "detail": "\"1jpzvoiussr\""
+        },
+        {
+          "what": "xiro://bookmarks is drawn by the UI",
+          "ok": true,
+          "detail": "Bookmarks"
+        },
+        {
+          "what": "xiro://downloads is drawn by the UI",
+          "ok": true,
+          "detail": "Downloads"
+        },
+        {
+          "what": "xiro://settings is drawn by the UI",
+          "ok": true,
+          "detail": "Settings"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "tab_management",
+      "title": "Duplicate, pin, mute, groups, closed tabs, moving tabs",
+      "status": "pass",
+      "millis": 2457,
+      "checks": [
+        {
+          "what": "a duplicate sits next to the original",
+          "ok": true,
+          "detail": "Some(3)"
+        },
+        {
+          "what": "and loads the same page",
+          "ok": true,
+          "detail": "http://127.0.0.1:47813/page?name=one"
+        },
+        {
+          "what": "a pinned tab moves to the front",
+          "ok": true,
+          "detail": "Some((TabId(17), true))"
+        },
+        {
+          "what": "pinned tabs have no close button",
+          "ok": true,
+          "detail": "none"
+        },
+        {
+          "what": "muting a tab mutes its WebView",
+          "ok": true,
+          "detail": "Some(true)"
+        },
+        {
+          "what": "and marks the tab",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "two tabs share a new group",
+          "ok": true,
+          "detail": "(Number(1), Number(1))"
+        },
+        {
+          "what": "the group shows its name",
+          "ok": true,
+          "detail": "Work"
+        },
+        {
+          "what": "a collapsed group hides its tabs",
+          "ok": true,
+          "detail": "2 hidden"
+        },
+        {
+          "what": "ungrouping removes the group",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "a closed tab is listed first",
+          "ok": true,
+          "detail": "String(\"http://127.0.0.1:47813/page?name=two\")"
+        },
+        {
+          "what": "and can be reopened",
+          "ok": true,
+          "detail": "http://127.0.0.1:47813/page?name=two"
+        },
+        {
+          "what": "the tab moved to a new window",
+          "ok": true,
+          "detail": "[TabId(19)]"
+        },
+        {
+          "what": "and left the first",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "its page moved without reloading",
+          "ok": true,
+          "detail": "\"kept|jxurrtu44nq\""
+        },
+        {
+          "what": "and is on screen there",
+          "ok": true,
+          "detail": "visible"
+        },
+        {
+          "what": "closing a window releases its tabs",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "tabs open in the requested window",
+          "ok": true,
+          "detail": "[TabId(20), TabId(21), TabId(22), TabId(23)]"
+        },
+        {
+          "what": "close tabs to the right",
+          "ok": true,
+          "detail": "[TabId(20), TabId(21)]"
+        },
+        {
+          "what": "close other tabs",
+          "ok": true,
+          "detail": "[TabId(21)]"
+        },
+        {
+          "what": "the first window kept its own tabs",
+          "ok": true,
+          "detail": "[TabId(2), TabId(3)]"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "private_window",
+      "title": "Private windows are isolated and leave no trace",
+      "status": "pass",
+      "millis": 3675,
+      "checks": [
+        {
+          "what": "a private window opens",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "and looks different",
+          "ok": true,
+          "detail": "private style"
+        },
+        {
+          "what": "its tabs are private",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "using an InPrivate WebView2 profile",
+          "ok": true,
+          "detail": "Some((\"xiro-default-private\", true))"
+        },
+        {
+          "what": "it sees no normal cookies or storage",
+          "ok": true,
+          "detail": " | storage: null, null"
+        },
+        {
+          "what": "normal tabs see no private cookies or storage",
+          "ok": true,
+          "detail": "session=alice; pref=dark | storage: v1, null"
+        },
+        {
+          "what": "private pages are not in history",
+          "ok": true,
+          "detail": "Array []"
+        },
+        {
+          "what": "closed private tabs cannot be reopened",
+          "ok": true,
+          "detail": "[{\"favicon\":null,\"index\":0,\"title\":\"cookies\",\"url\":\"http://127.0.0.1:47813/cookies\"},{\"favicon\":null,\"index\":1,\"title\":\"one\",\"url\":\"http://127.0.0.1:47813/page?name=one\"},{\"index\":2,\"tabs\":1},{\"favicon\":null,\"index\":3,\"title\":\"\",\"url\":\"http://127.0.0.1:47813/page?name=z\"},{\"favicon\":null,\"index\":4,\"title\":\"\",\"url\":\"http://127.0.0.1:47813/page?name=y\"},{\"index\":5,\"tabs\":1},{\"favicon\":null,\"index\":6,\"title\":\"one\",\"url\":\"http://127.0.0.1:47813/page?name=one\"},{\"favicon\":null,\"index\":7,\"title\":\"Settings\",\"url\":\"xiro://settings\"},{\"favicon\":null,\"index\":8,\"title\":\"Downloads\",\"url\":\"xiro://downloads\"},{\"favicon\":null,\"index\":9,\"title\":\"Bookmarks\",\"url\":\"xiro://bookmarks\"},{\"favicon\":null,\"index\":10,\"title\":\"from-newtab\",\"url\":\"http://127.0.0.1:47813/page?name=from-newtab\"},{\"favicon\":null,\"index\":11,\"title\":\"typed-2\",\"url\":\"http://127.0.0.1:47813/page?name=typed-2\"},{\"favicon\":null,\"index\":12,\"title\":\"History\",\"url\":\"xiro://history\"},{\"favicon\":null,\"index\":13,\"title\":\"links-blank\",\"url\":\"http://127.0.0.1:47813/page?name=links-blank\"},{\"favicon\":null,\"index\":14,\"title\":\"popup\",\"url\":\"http://127.0.0.1:47813/page?name=popup\"},{\"favicon\":null,\"index\":15,\"title\":\"cookies\",\"url\":\"http://127.0.0.1:47813/cookies\"}]"
+        },
+        {
+          "what": "private data is gone after the private window closed",
+          "ok": true,
+          "detail": " | storage: null, null"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "bookmarks",
+      "title": "Bookmarks",
+      "status": "pass",
+      "millis": 364,
+      "checks": [
+        {
+          "what": "bookmarking a page",
+          "ok": true,
+          "detail": "Bool(true)"
+        },
+        {
+          "what": "lights up the star",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "and puts it on the bookmarks bar",
+          "ok": true,
+          "detail": "shown"
+        },
+        {
+          "what": "bookmarking twice keeps one bookmark",
+          "ok": true,
+          "detail": "(Bool(false), Number(3))"
+        },
+        {
+          "what": "a typed address is completed",
+          "ok": true,
+          "detail": "String(\"https://example.com/a\")"
+        },
+        {
+          "what": "bookmarks can be moved",
+          "ok": true,
+          "detail": "Some(Number(2))"
+        },
+        {
+          "what": "edited and moved back",
+          "ok": true,
+          "detail": "(String(\"Renamed\"), String(\"https://example.org/\"), Number(4))"
+        },
+        {
+          "what": "deleting a folder deletes what is in it",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "removing the page's bookmark clears the star",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "history",
+      "title": "History and address bar suggestions",
+      "status": "pass",
+      "millis": 573,
+      "checks": [
+        {
+          "what": "visits are listed newest first",
+          "ok": true,
+          "detail": "[String(\"http://127.0.0.1:47813/page?name=history-two\"), String(\"http://127.0.0.1:47813/page?name=history-one\")]"
+        },
+        {
+          "what": "with page titles",
+          "ok": true,
+          "detail": "String(\"history-two\")"
+        },
+        {
+          "what": "the address bar suggests visited pages",
+          "ok": true,
+          "detail": "[Object {\"kind\": String(\"search\"), \"score\": Number(1.7976931348623157e+308), \"title\": String(\"history-tw\"), \"url\": String(\"http://127.0.0.1:8720/search?q=history-tw\")}, Object {\"kind\": String(\"history\"), \"score\": Number(16.0), \"title\": String(\"history-two\"), \"url\": String(\"http://127.0.0.1:47813/page?name=history-two\")}]"
+        },
+        {
+          "what": "and shows them in a popup over the page",
+          "ok": true,
+          "detail": "shown"
+        },
+        {
+          "what": "single visits can be deleted",
+          "ok": true,
+          "detail": "[String(\"http://127.0.0.1:47813/page?name=history-two\")]"
+        },
+        {
+          "what": "so can every visit of a page",
+          "ok": true,
+          "detail": "0"
+        },
+        {
+          "what": "clearing browsing data empties history",
+          "ok": true,
+          "detail": "0"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "find",
+      "title": "Find in page",
+      "status": "pass",
+      "millis": 532,
+      "checks": [
+        {
+          "what": "Ctrl+F finds every match, ignoring case",
+          "ok": true,
+          "detail": "1 of 3"
+        },
+        {
+          "what": "the find bar shows the count",
+          "ok": true,
+          "detail": "1 of 3"
+        },
+        {
+          "what": "Next moves to the following match",
+          "ok": true,
+          "detail": "2 of 3"
+        },
+        {
+          "what": "match case",
+          "ok": true,
+          "detail": "1 of 2"
+        },
+        {
+          "what": "no matches",
+          "ok": true,
+          "detail": "0"
+        },
+        {
+          "what": "closing the find bar ends the search",
+          "ok": true,
+          "detail": "closed"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "zoom",
+      "title": "Zoom is remembered per site",
+      "status": "pass",
+      "millis": 702,
+      "checks": [
+        {
+          "what": "zoom in draws the page at 110%",
+          "ok": true,
+          "detail": "110%"
+        },
+        {
+          "what": "the zoom stays on the same site",
+          "ok": true,
+          "detail": "110%"
+        },
+        {
+          "what": "a new tab of the site starts at 110%",
+          "ok": true,
+          "detail": "110%"
+        },
+        {
+          "what": "other sites stay at 100%",
+          "ok": true,
+          "detail": "100%"
+        },
+        {
+          "what": "zoom reset",
+          "ok": true,
+          "detail": "100%"
+        },
+        {
+          "what": "zoom out",
+          "ok": true,
+          "detail": "90%"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "downloads",
+      "title": "Downloads",
+      "status": "pass",
+      "millis": 9586,
+      "checks": [
+        {
+          "what": "a download is saved in the chosen folder",
+          "ok": true,
+          "detail": "Some(\"D:\\\\a\\\\xiro-browser\\\\xiro-browser\\\\selftest-report\\\\downloads\")"
+        },
+        {
+          "what": "with the server's content",
+          "ok": true,
+          "detail": "\"XIRO self-test download\\nline two\\nline three\\n\""
+        },
+        {
+          "what": "the tab stays on its page",
+          "ok": true,
+          "detail": "(\"http://127.0.0.1:47813/page?name=downloads\", Ok, false)"
+        },
+        {
+          "what": "an existing file is not overwritten",
+          "ok": true,
+          "detail": "selftest (1).txt"
+        },
+        {
+          "what": "a running download can be paused",
+          "ok": true,
+          "detail": "paused"
+        },
+        {
+          "what": "nothing more arrives while it is paused",
+          "ok": true,
+          "detail": "Some((String(\"paused\"), Number(98304)))"
+        },
+        {
+          "what": "resuming completes the file",
+          "ok": true,
+          "detail": "1048576"
+        },
+        {
+          "what": "programs are marked as potentially harmful",
+          "ok": true,
+          "detail": "Bool(true)"
+        },
+        {
+          "what": "opening one asks first",
+          "ok": true,
+          "detail": "Err(\"confirm\")"
+        },
+        {
+          "what": "removing a list entry keeps the file",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "a tab opened only to download closes itself",
+          "ok": true,
+          "detail": "closed"
+        },
+        {
+          "what": "the Downloads page lists them",
+          "ok": true,
+          "detail": "listed"
+        },
+        {
+          "what": "the list can be cleared",
+          "ok": true,
+          "detail": "0"
+        },
+        {
+          "what": "the default is the Downloads folder",
+          "ok": true,
+          "detail": "String(\"C:\\\\Users\\\\runneradmin\\\\Downloads\")"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "permissions",
+      "title": "Site permission prompts",
+      "status": "pass",
+      "millis": 8447,
+      "checks": [
+        {
+          "what": "XIRO asks before a site gets the location",
+          "ok": true,
+          "detail": "(Location, \"http://perm.localhost:47813\")"
+        },
+        {
+          "what": "in a bar under the toolbar",
+          "ok": true,
+          "detail": "shown"
+        },
+        {
+          "what": "Block denies it",
+          "ok": true,
+          "detail": "\"error 1\""
+        },
+        {
+          "what": "and is remembered for the site",
+          "ok": true,
+          "detail": "[{\"allow\":false,\"kind\":\"location\",\"origin\":\"http://perm.localhost:47813\"}]"
+        },
+        {
+          "what": "a remembered Block needs no prompt",
+          "ok": true,
+          "detail": "(\"error 1\", true)"
+        },
+        {
+          "what": "a Block default needs no prompt",
+          "ok": true,
+          "detail": "(\"error 1\", true)"
+        },
+        {
+          "what": "Allow lets the request through",
+          "ok": true,
+          "detail": "error 3"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "https_only",
+      "title": "HTTPS-only mode",
+      "status": "pass",
+      "millis": 1011,
+      "checks": [
+        {
+          "what": "an HTTP address is upgraded, and failure warns first",
+          "ok": true,
+          "detail": "Insecure { url: \"http://page.xirotest:47813/page?name=plain\" }"
+        },
+        {
+          "what": "with a page offering to continue",
+          "ok": true,
+          "detail": "shown"
+        },
+        {
+          "what": "the WebView is hidden behind it",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "continuing loads the HTTP page",
+          "ok": true,
+          "detail": "http://page.xirotest:47813/page?name=plain"
+        },
+        {
+          "what": "a name that does not exist shows an error, not the warning",
+          "ok": true,
+          "detail": "Error { code: \"host not found\" }"
+        },
+        {
+          "what": "a page that did not load gets no padlock",
+          "ok": true,
+          "detail": "none"
+        },
+        {
+          "what": "a download from it leaves it marked as failed",
+          "ok": true,
+          "detail": "Error { code: \"host not found\" }"
+        },
+        {
+          "what": "so does coming back to it from History",
+          "ok": true,
+          "detail": "Error { code: \"host not found\" }"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "settings",
+      "title": "Settings",
+      "status": "pass",
+      "millis": 430,
+      "checks": [
+        {
+          "what": "hiding the bookmarks bar gives the page its room",
+          "ok": true,
+          "detail": "moved up"
+        },
+        {
+          "what": "showing it again moves the page back",
+          "ok": true,
+          "detail": "moved back"
+        },
+        {
+          "what": "dark mode: pages are told",
+          "ok": true,
+          "detail": "dark"
+        },
+        {
+          "what": "dark mode: the UI follows",
+          "ok": true,
+          "detail": "dark"
+        },
+        {
+          "what": "light mode: pages are told",
+          "ok": true,
+          "detail": "light"
+        },
+        {
+          "what": "light mode: the UI follows",
+          "ok": true,
+          "detail": "light"
+        },
+        {
+          "what": "system mode follows Windows",
+          "ok": true,
+          "detail": "system"
+        },
+        {
+          "what": "pinned shortcuts are accepted",
+          "ok": true,
+          "detail": "accepted"
+        },
+        {
+          "what": "a bare host becomes an https address",
+          "ok": true,
+          "detail": "String(\"https://youtube.com\")"
+        },
+        {
+          "what": "the name given is kept",
+          "ok": true,
+          "detail": "String(\"YouTube\")"
+        },
+        {
+          "what": "a blank name is filled from the host",
+          "ok": true,
+          "detail": "String(\"example.com\")"
+        },
+        {
+          "what": "addresses that are not addresses are dropped, and so are repeats",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "what": "no more than twelve are kept",
+          "ok": true,
+          "detail": "12"
+        },
+        {
+          "what": "the row can be emptied again",
+          "ok": true,
+          "detail": "0"
+        },
+        {
+          "what": "the chosen search engine is used",
+          "ok": true,
+          "detail": "{\"kind\":\"search\",\"score\":1.7976931348623157e+308,\"title\":\"two words\",\"url\":\"https://duckduckgo.com/?q=two+words\"}"
+        },
+        {
+          "what": "XIRO Search is used when chosen",
+          "ok": true,
+          "detail": "{\"kind\":\"search\",\"score\":1.7976931348623157e+308,\"title\":\"rust memory\",\"url\":\"http://127.0.0.1:8720/search?q=rust+memory\"}"
+        },
+        {
+          "what": "so is a bad XIRO Search address",
+          "ok": true,
+          "detail": "Err(\"The XIRO Search address must be an http(s) address such as http://127.0.0.1:8720\")"
+        },
+        {
+          "what": "unknown settings are refused",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "so is a search address without %s",
+          "ok": true,
+          "detail": "Err(\"A custom search URL must be an http(s) address containing %s\")"
+        },
+        {
+          "what": "leaving settings unchanged",
+          "ok": true,
+          "detail": "\"Brave\""
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "free_widgets",
+      "title": "Widgets can be put anywhere on the page",
+      "status": "pass",
+      "millis": 29,
+      "checks": [
+        {
+          "what": "a widget can be given a pixel position",
+          "ok": true,
+          "detail": "saved"
+        },
+        {
+          "what": "the layout is remembered",
+          "ok": true,
+          "detail": "String(\"free\")"
+        },
+        {
+          "what": "the dropped position is kept exactly",
+          "ok": true,
+          "detail": "Object {\"h\": Number(180.0), \"w\": Number(360.0), \"x\": Number(640.0), \"y\": Number(210.0)}"
+        },
+        {
+          "what": "an impossible position is pulled back onto the page",
+          "ok": true,
+          "detail": "{\"h\":90.0,\"w\":140.0,\"x\":0.0,\"y\":20.0}"
+        },
+        {
+          "what": "the layout is restored afterwards",
+          "ok": true,
+          "detail": "restored"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "video_wallpaper",
+      "title": "Video wallpapers are allowed by the content policy",
+      "status": "pass",
+      "millis": 611,
+      "checks": [
+        {
+          "what": "a muted data: video is accepted by the page",
+          "ok": true,
+          "detail": "accepted"
+        },
+        {
+          "what": "the content policy lets a video wallpaper play (media-src)",
+          "ok": true,
+          "detail": "no violations reported"
+        },
+        {
+          "what": "the check cleans up after itself",
+          "ok": true,
+          "detail": "cleaned"
+        },
+        {
+          "what": "a chosen video wallpaper survives being saved",
+          "ok": true,
+          "detail": "String(\"video\")"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "profiles",
+      "title": "Profiles are separate",
+      "status": "pass",
+      "millis": 3505,
+      "checks": [
+        {
+          "what": "a new profile opens its own window",
+          "ok": true,
+          "detail": "(String(\"p1\"), \"Selftest\")"
+        },
+        {
+          "what": "the app knows two profiles",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "what": "its toolbar names the profile",
+          "ok": true,
+          "detail": "Selftest"
+        },
+        {
+          "what": "it has its own cookies",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "in a separate WebView2 profile",
+          "ok": true,
+          "detail": "Some((\"xiro-default\", false)) vs Some((\"xiro-p1\", false))"
+        },
+        {
+          "what": "a cookie to clear is there",
+          "ok": true,
+          "detail": "<!doctype html><title>cookies</title><pre id=\"c\">clear_marker=1</pre>"
+        },
+        {
+          "what": "clearing with no page loaded is confirmed",
+          "ok": true,
+          "detail": "toast shown"
+        },
+        {
+          "what": "and removes the cookie",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "clearing the last hour with a page loaded is confirmed",
+          "ok": true,
+          "detail": "toast shown"
+        },
+        {
+          "what": "and removes a new cookie",
+          "ok": true,
+          "detail": "gone"
+        },
+        {
+          "what": "deleting it closes its windows and removes it",
+          "ok": true,
+          "detail": "1"
+        },
+        {
+          "what": "the first profile cannot be deleted",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "memory_saver",
+      "title": "Memory saver discards and restores hidden tabs",
+      "status": "pass",
+      "millis": 943,
+      "checks": [
+        {
+          "what": "Balanced keeps a tab hidden for 10 minutes loaded",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "Maximum puts a tab hidden for 16 minutes to sleep",
+          "ok": true,
+          "detail": "asleep"
+        },
+        {
+          "what": "releasing its WebView",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "the visible tab is never put to sleep",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "sleeping tabs look different",
+          "ok": true,
+          "detail": "dimmed"
+        },
+        {
+          "what": "selecting it loads it again",
+          "ok": true,
+          "detail": "loaded"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "close_releases",
+      "title": "Closing a tab releases its resources",
+      "status": "pass",
+      "millis": 267,
+      "checks": [
+        {
+          "what": "WebView2 controllers",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "what": "tab windows",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "what": "tab removed from the strip",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "what": "the tab's native window is destroyed",
+          "ok": true,
+          "detail": "Some(721592)"
+        },
+        {
+          "what": "the tab's renderer process exits",
+          "ok": true,
+          "detail": "pid 10900 exited"
+        }
+      ],
+      "notes": [],
+      "measurements": {
+        "after closing": {
+          "host": {
+            "gdiObjects": 16,
+            "handles": 432,
+            "privateBytes": 8687616,
+            "userObjects": 39
+          },
+          "processes": 6,
+          "processes_by_kind": {
+            "browser": 1,
+            "gpu": 1,
+            "renderer": 2,
+            "utility": 2
+          },
+          "views": 2,
+          "webview_private_bytes": 157184000,
+          "windows": 2
+        },
+        "with the tab open": {
+          "host": {
+            "gdiObjects": 16,
+            "handles": 433,
+            "privateBytes": 8687616,
+            "userObjects": 40
+          },
+          "processes": 7,
+          "processes_by_kind": {
+            "browser": 1,
+            "gpu": 1,
+            "renderer": 3,
+            "utility": 2
+          },
+          "views": 3,
+          "webview_private_bytes": 177868800,
+          "windows": 3
+        }
+      }
+    },
+    {
+      "name": "leak",
+      "title": "Repeated create/close does not leak",
+      "status": "pass",
+      "millis": 31118,
+      "checks": [
+        {
+          "what": "WebView2 controllers",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "what": "tab windows",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "what": "WebView2 process count does not grow",
+          "ok": true,
+          "detail": "6 → 6"
+        },
+        {
+          "what": "host process handles",
+          "ok": true,
+          "detail": "435 → 470 (limit +50)"
+        },
+        {
+          "what": "host GDI objects",
+          "ok": true,
+          "detail": "16 → 16 (limit +20)"
+        },
+        {
+          "what": "host USER objects",
+          "ok": true,
+          "detail": "37 → 37 (limit +20)"
+        },
+        {
+          "what": "host memory trend below 256 KB per cycle",
+          "ok": true,
+          "detail": "4 KB/cycle"
+        },
+        {
+          "what": "total memory trend below 1 MB per cycle",
+          "ok": true,
+          "detail": "-147 KB/cycle"
+        }
+      ],
+      "notes": [],
+      "measurements": {
+        "cycles": 30,
+        "host private memory trend (KB per cycle)": 4.0,
+        "series (cycle, counts)": [
+          [
+            0,
+            {
+              "host": {
+                "gdiObjects": 16,
+                "handles": 435,
+                "privateBytes": 8622080,
+                "userObjects": 37
+              },
+              "processes": 6,
+              "processes_by_kind": {
+                "browser": 1,
+                "gpu": 1,
+                "renderer": 2,
+                "utility": 2
+              },
+              "views": 2,
+              "webview_private_bytes": 149086208,
+              "windows": 2
+            }
+          ],
+          [
+            5,
+            {
+              "host": {
+                "gdiObjects": 16,
+                "handles": 445,
+                "privateBytes": 8683520,
+                "userObjects": 37
+              },
+              "processes": 6,
+              "processes_by_kind": {
+                "browser": 1,
+                "gpu": 1,
+                "renderer": 2,
+                "utility": 2
+              },
+              "views": 2,
+              "webview_private_bytes": 142782464,
+              "windows": 2
+            }
+          ],
+          [
+            10,
+            {
+              "host": {
+                "gdiObjects": 16,
+                "handles": 450,
+                "privateBytes": 8683520,
+                "userObjects": 37
+              },
+              "processes": 6,
+              "processes_by_kind": {
+                "browser": 1,
+                "gpu": 1,
+                "renderer": 2,
+                "utility": 2
+              },
+              "views": 2,
+              "webview_private_bytes": 142352384,
+              "windows": 2
+            }
+          ],
+          [
+            15,
+            {
+              "host": {
+                "gdiObjects": 16,
+                "handles": 455,
+                "privateBytes": 8683520,
+                "userObjects": 37
+              },
+              "processes": 6,
+              "processes_by_kind": {
+                "browser": 1,
+                "gpu": 1,
+                "renderer": 2,
+                "utility": 2
+              },
+              "views": 2,
+              "webview_private_bytes": 141189120,
+              "windows": 2
+            }
+          ],
+          [
+            20,
+            {
+              "host": {
+                "gdiObjects": 16,
+                "handles": 460,
+                "privateBytes": 8683520,
+                "userObjects": 37
+              },
+              "processes": 6,
+              "processes_by_kind": {
+                "browser": 1,
+                "gpu": 1,
+                "renderer": 2,
+                "utility": 2
+              },
+              "views": 2,
+              "webview_private_bytes": 141549568,
+              "windows": 2
+            }
+          ],
+          [
+            25,
+            {
+              "host": {
+                "gdiObjects": 16,
+                "handles": 465,
+                "privateBytes": 8769536,
+                "userObjects": 37
+              },
+              "processes": 6,
+              "processes_by_kind": {
+                "browser": 1,
+                "gpu": 1,
+                "renderer": 2,
+                "utility": 2
+              },
+              "views": 2,
+              "webview_private_bytes": 142409728,
+              "windows": 2
+            }
+          ],
+          [
+            30,
+            {
+              "host": {
+                "gdiObjects": 16,
+                "handles": 470,
+                "privateBytes": 8769536,
+                "userObjects": 37
+              },
+              "processes": 6,
+              "processes_by_kind": {
+                "browser": 1,
+                "gpu": 1,
+                "renderer": 2,
+                "utility": 2
+              },
+              "views": 2,
+              "webview_private_bytes": 142385152,
+              "windows": 2
+            }
+          ]
+        ],
+        "total private memory trend (KB per cycle)": -147.0
+      }
+    },
+    {
+      "name": "renderer_crash",
+      "title": "Renderer crash is contained and recoverable",
+      "status": "pass",
+      "millis": 606,
+      "checks": [
+        {
+          "what": "the crash is detected and shown on that tab",
+          "ok": true,
+          "detail": "Crashed { reason: \"renderer exited (code -2147483645)\" }"
+        },
+        {
+          "what": "XIRO shows its crash page instead of the dead WebView",
+          "ok": true,
+          "detail": "shown"
+        },
+        {
+          "what": "other tabs keep their document",
+          "ok": true,
+          "detail": "\"w24uh7a2xvn\""
+        },
+        {
+          "what": "reload brings the crashed tab back on screen",
+          "ok": true,
+          "detail": "reloaded"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "browser_crash",
+      "title": "Browser process crash is recovered",
+      "status": "pass",
+      "millis": 1205,
+      "checks": [
+        {
+          "what": "browser process exit is detected and the engine restarts",
+          "ok": true,
+          "detail": "restarted"
+        },
+        {
+          "what": "the visible tab reloads by itself",
+          "ok": true,
+          "detail": "http://127.0.0.1:47813/page?name=links"
+        },
+        {
+          "what": "tab 3 waits until it is selected",
+          "ok": true,
+          "detail": "asleep"
+        },
+        {
+          "what": "tab 3 restored",
+          "ok": true,
+          "detail": "http://localhost:47813/page?name=no-gesture"
+        },
+        {
+          "what": "same tabs in the same order",
+          "ok": true,
+          "detail": "[2, 3]"
+        },
+        {
+          "what": "a new browser process is running",
+          "ok": true,
+          "detail": "1688 → Some(7000)"
+        },
+        {
+          "what": "the toolbar UI keeps working",
+          "ok": true,
+          "detail": "Some(2)"
+        }
+      ],
+      "notes": [],
+      "measurements": {
+        "persistent cookie survived the crash": true,
+        "session cookie survived the crash": false
+      }
+    },
+    {
+      "name": "real_sites",
+      "title": "Real websites in separate tabs",
+      "status": "pass",
+      "millis": 1765,
+      "checks": [
+        {
+          "what": "https://example.com/ loads",
+          "ok": true,
+          "detail": "title \"Example Domain\", status Ok"
+        },
+        {
+          "what": "https://www.wikipedia.org/ loads",
+          "ok": true,
+          "detail": "title \"Wikipedia\", status Ok"
+        }
+      ],
+      "notes": [],
+      "measurements": {}
+    },
+    {
+      "name": "performance",
+      "title": "CPU, memory and latency measurements",
+      "status": "pass",
+      "millis": 6559,
+      "checks": [
+        {
+          "what": "a hidden tab costs less than 80 MB",
+          "ok": true,
+          "detail": "21.5 MB per tab"
+        },
+        {
+          "what": "the idle browser uses less than 5% of one core",
+          "ok": true,
+          "detail": "0.00%"
+        },
+        {
+          "what": "a toolbar query answers in under 25 ms",
+          "ok": true,
+          "detail": "2.09 ms mean of 40"
+        },
+        {
+          "what": "switching tabs takes under 40 ms",
+          "ok": true,
+          "detail": "33.52 ms mean of 20"
+        },
+        {
+          "what": "the tabs opened for the measurement are gone",
+          "ok": true,
+          "detail": "6 -> 2"
+        }
+      ],
+      "notes": [],
+      "measurements": {
+        "hostMegabytes": 8.66,
+        "idleCpuPercentOfOneCore": 0.0,
+        "ipcMeanMilliseconds": 2.09,
+        "ipcP95Milliseconds": 2.4,
+        "perHiddenTabMegabytes": 21.54,
+        "processes": 6,
+        "processesWithFiveTabs": 10,
+        "tabSwitchMeanMilliseconds": 33.52,
+        "tabSwitchP95Milliseconds": 45.81,
+        "tabsBefore": 2,
+        "webviewMegabytes": 119.67,
+        "webviewMegabytesAfterClosing": 121.23,
+        "webviewMegabytesWithFiveTabs": 205.82
+      }
+    },
+    {
+      "name": "persist_setup",
+      "title": "Write data for the restart test",
+      "status": "pass",
+      "millis": 684,
+      "checks": [
+        {
+          "what": "cookie, storage, bookmark, setting and tabs written",
+          "ok": true,
+          "detail": "{\"active\":\"http://127.0.0.1:47813/page?name=last\",\"marker\":\"m1798275423832\",\"tabs\":[[\"http://127.0.0.1:47813/page?name=pinned\",true,false],[\"http://127.0.0.1:47813/page?name=grouped\",false,true],[\"http://127.0.0.1:47813/page?name=last\",false,false]]}"
+        }
+      ],
+      "notes": [
+        "run again with --self-test=persist-verify and the same --data-dir to verify"
+      ],
+      "measurements": {}
+    }
+  ],
+  "completed": true
+}

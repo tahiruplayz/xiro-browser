@@ -1,0 +1,96 @@
+1798275323 INFO XIRO 0.1.0 starting
+1798275323 INFO WebView2 environment ready, runtime 158.0.4370.61
+1798275323 INFO self-test: WebView2 environment and first window start
+1798275325 INFO copied the bundled index (85102592 bytes) to C:\Users\runneradmin\AppData\Local\com.xiro.browser\selftest-profile\xiro-search-index.db
+1798275325 INFO XIRO Search started on port 8720
+1798275330 INFO self-test: WebView2 environment and first window start: Pass (6881 ms)
+1798275330 INFO self-test: Independent WebView2 instances in one window
+1798275333 INFO self-test: Independent WebView2 instances in one window: Pass (2543 ms)
+1798275333 INFO self-test: Different sites get different renderer processes
+1798275333 INFO self-test: Different sites get different renderer processes: Pass (5 ms)
+1798275333 INFO self-test: Switching tabs preserves page state
+1798275336 INFO self-test: Switching tabs preserves page state: Pass (2836 ms)
+1798275336 INFO self-test: Navigation and history are per tab
+1798275336 INFO self-test: Navigation and history are per tab: Pass (251 ms)
+1798275336 INFO self-test: Cookies and storage are shared by normal tabs
+1798275336 INFO self-test: Cookies and storage are shared by normal tabs: Pass (352 ms)
+1798275336 INFO self-test: Redirects, errors, reload and stop
+1798275338 INFO self-test: Redirects, errors, reload and stop: Pass (1404 ms)
+1798275338 INFO self-test: Web content cannot reach local files or app origins
+1798275338 INFO tab 2: blocked navigation (application origin)
+1798275338 INFO refused a request to the app's own origin
+1798275340 INFO self-test: Web content cannot reach local files or app origins: Pass (2086 ms)
+1798275340 INFO self-test: Web content has no IPC or host access
+1798275340 INFO self-test: Web content has no IPC or host access: Pass (15 ms)
+1798275340 INFO self-test: window.open opens a connected tab
+1798275340 INFO self-test: window.open opens a connected tab: Pass (279 ms)
+1798275340 INFO self-test: target=_blank link click opens a tab
+1798275341 INFO self-test: target=_blank link click opens a tab: Pass (429 ms)
+1798275341 INFO self-test: Popups without a user gesture are blocked
+1798275342 INFO self-test: Popups without a user gesture are blocked: Pass (1109 ms)
+1798275342 INFO self-test: Keyboard shortcuts while web content has focus
+1798275347 INFO self-test: Keyboard shortcuts while web content has focus: Pass (5745 ms)
+1798275347 INFO self-test: Toolbar UI drives the engine end to end
+1798275348 INFO self-test: Toolbar UI drives the engine end to end: Pass (741 ms)
+1798275348 INFO self-test: XIRO pages share a tab's history with web pages
+1798275349 INFO self-test: XIRO pages share a tab's history with web pages: Pass (775 ms)
+1798275349 INFO self-test: Duplicate, pin, mute, groups, closed tabs, moving tabs
+1798275350 INFO window 2 closed
+1798275351 INFO window 3 closed
+1798275351 INFO self-test: Duplicate, pin, mute, groups, closed tabs, moving tabs: Pass (2457 ms)
+1798275351 INFO self-test: Private windows are isolated and leave no trace
+1798275353 INFO window 4 closed
+1798275355 INFO window 5 closed
+1798275355 INFO self-test: Private windows are isolated and leave no trace: Pass (3675 ms)
+1798275355 INFO self-test: Bookmarks
+1798275355 INFO self-test: Bookmarks: Pass (364 ms)
+1798275355 INFO self-test: History and address bar suggestions
+1798275356 INFO self-test: History and address bar suggestions: Pass (573 ms)
+1798275356 INFO self-test: Find in page
+1798275357 INFO self-test: Find in page: Pass (532 ms)
+1798275357 INFO self-test: Zoom is remembered per site
+1798275357 INFO self-test: Zoom is remembered per site: Pass (702 ms)
+1798275357 INFO self-test: Downloads
+1798275367 INFO self-test: Downloads: Pass (9586 ms)
+1798275367 INFO self-test: Site permission prompts
+1798275375 INFO self-test: Site permission prompts: Pass (8447 ms)
+1798275375 INFO self-test: HTTPS-only mode
+1798275376 INFO tab 37: the secure connection failed
+1798275376 INFO self-test: HTTPS-only mode: Pass (1011 ms)
+1798275376 INFO self-test: Settings
+1798275377 INFO self-test: Settings: Pass (430 ms)
+1798275377 INFO self-test: Widgets can be put anywhere on the page
+1798275377 INFO self-test: Widgets can be put anywhere on the page: Pass (29 ms)
+1798275377 INFO self-test: Video wallpapers are allowed by the content policy
+1798275377 INFO self-test: Video wallpapers are allowed by the content policy: Pass (611 ms)
+1798275377 INFO self-test: Profiles are separate
+1798275380 INFO window 6 closed
+1798275380 INFO a profile was deleted
+1798275381 INFO self-test: Profiles are separate: Pass (3505 ms)
+1798275381 INFO self-test: Memory saver discards and restores hidden tabs
+1798275381 INFO tab 44: put to sleep
+1798275381 INFO tab 2: put to sleep
+1798275381 INFO tab 3: put to sleep
+1798275382 INFO self-test: Memory saver discards and restores hidden tabs: Pass (943 ms)
+1798275382 INFO self-test: Closing a tab releases its resources
+1798275382 INFO self-test: Closing a tab releases its resources: Pass (267 ms)
+1798275382 INFO self-test: Repeated create/close does not leak
+1798275413 INFO self-test: Repeated create/close does not leak: Pass (31118 ms)
+1798275413 INFO self-test: Renderer crash is contained and recoverable
+1798275414 ERROR tab 80: process failed (kind 1, reason 3, exit code -2147483645)
+1798275414 INFO self-test: Renderer crash is contained and recoverable: Pass (606 ms)
+1798275414 INFO self-test: Browser process crash is recovered
+1798275414 ERROR tab 3: process failed (kind 0, reason 0, exit code 1)
+1798275414 ERROR tab 2: process failed (kind 0, reason 0, exit code 1)
+1798275414 ERROR the browser process exited; restoring 2 tab(s)
+1798275414 INFO WebView2 environment ready, runtime 158.0.4370.61
+1798275415 INFO self-test: Browser process crash is recovered: Pass (1205 ms)
+1798275415 INFO self-test: Real websites in separate tabs
+1798275417 INFO self-test: Real websites in separate tabs: Pass (1765 ms)
+1798275417 INFO self-test: CPU, memory and latency measurements
+1798275423 INFO self-test: CPU, memory and latency measurements: Pass (6559 ms)
+1798275423 INFO self-test: Write data for the restart test
+1798275424 INFO self-test: Write data for the restart test: Pass (684 ms)
+1798275424 INFO self-test summary: 36 passed, 0 failed, 0 skipped
+1798275424 INFO self-test finished with exit code 0
+1798275424 INFO closing 3 WebView(s)
