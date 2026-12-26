@@ -337,21 +337,6 @@ fn type_link(query: &str, kind: &str, current: &str, label: &str) -> String {
 
 fn web_status_text(section: &WebSection) -> String {
     use crate::providers::ProviderState;
-    let status = match section.state {
-        ProviderState::Ok if section.cached => "Web results served from a 90-second cache.",
-        ProviderState::Ok => "Web results came from the configured web provider.",
-        ProviderState::Empty => "The web provider answered with no results for this query.",
-        ProviderState::Timeout => {
-            "The web provider did not answer in time; showing XIRO's own results only."
-        }
-        ProviderState::Failed => {
-            "The web provider could not be used; showing XIRO's own results only."
-        }
-        ProviderState::NotConfigured => {
-            "These results come from the XIRO index. Web results are not enabled on this installation."
-        }
-        ProviderState::Pending => "Searching the web for more results…",
-    };
     let detail = section
         .detail
         .as_deref()
@@ -365,7 +350,49 @@ fn web_status_text(section: &WebSection) -> String {
     } else {
         String::new()
     };
+    let status = match section.state {
+        ProviderState::Ok if section.cached => "Web results served from a 90-second cache.",
+        // Naming the engines is the honest version of "from the web": it says
+        // whose index these rows came from, and it shows when several answered.
+        ProviderState::Ok if !section.engines.is_empty() => {
+            return format!(
+                "Web results came from {} over the configured provider.{}{}",
+                list_of(&section.engines),
+                detail,
+                deduped
+            );
+        }
+        ProviderState::Ok => "Web results came from the configured web provider.",
+        ProviderState::Empty => "The web provider answered with no results for this query.",
+        ProviderState::Timeout => {
+            "The web provider did not answer in time; showing XIRO's own results only."
+        }
+        ProviderState::Failed => {
+            "The web provider could not be used; showing XIRO's own results only."
+        }
+        ProviderState::NotConfigured => {
+            "These results come from the XIRO index. Web results are not enabled on this installation."
+        }
+        ProviderState::Paused => {
+            "The web provider is paused after repeated failures; XIRO answered from its own index."
+        }
+        ProviderState::Pending => "Searching the web for more results…",
+    };
     format!("{status}{detail}{deduped}")
+}
+
+/// "bing", "bing and wikipedia", "bing, google cse and yandex".
+fn list_of(items: &[String]) -> String {
+    match items.len() {
+        0 => String::new(),
+        1 => items[0].clone(),
+        2 => format!("{} and {}", items[0], items[1]),
+        _ => format!(
+            "{} and {}",
+            items[..items.len() - 1].join(", "),
+            items[items.len() - 1]
+        ),
+    }
 }
 
 /// The web half of a result page, as one self-contained block.
@@ -868,6 +895,7 @@ mod tests {
             results,
             duplicates_removed: 0,
             cached: false,
+            engines: Vec::new(),
         }
     }
 

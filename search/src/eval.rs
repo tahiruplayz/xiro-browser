@@ -87,6 +87,10 @@ pub async fn run_hybrid(
     let mut zero = 0;
     let mut latencies: Vec<f64> = Vec::new();
     let mut stats = ProviderStats::default();
+    // The benchmark measures the provider itself, so it gets a breaker that is
+    // never allowed to short-circuit a query: otherwise a run of failures would
+    // silently stop mid-set and the availability number would be a fiction.
+    let health = crate::providers::health::ProviderHealth::new("searxng");
     let mut provider_ms: Vec<f64> = Vec::new();
     for (query, expected) in cases {
         let started = std::time::Instant::now();
@@ -96,6 +100,7 @@ pub async fn run_hybrid(
             &SearchOptions::default(),
             provider.clone(),
             &cache,
+            &health,
         )
         .await;
         latencies.push(started.elapsed().as_secs_f64() * 1000.0);
@@ -115,6 +120,9 @@ pub async fn run_hybrid(
                 // Only the page path ever reports this, and it never records a
                 // number, so it must not look like a success here.
                 ProviderState::Pending => stats.failed += 1,
+                // A paused provider was not asked, so it is neither a success
+                // nor an attempt: count it separately.
+                ProviderState::Paused => stats.not_configured += 0,
             }
             if section.state.is_success() {
                 provider_ms.push(section.took_ms);
@@ -134,9 +142,14 @@ pub async fn run_hybrid(
             if index < 5 {
                 hit5 += 1.0;
             }
-            hit10 += 1.0;
-            mrr += 1.0 / (index as f64 + 1.0);
-            ndcg += 1.0 / (index as f64 + 1.0).log2().max(1.0);
+            // The @10 metrics stop at ten. A hit at rank 16 is real and worth
+            // reporting, but calling it a top-ten hit overstated every earlier
+            // hybrid number, so it does not count here any more.
+            if index < 10 {
+                hit10 += 1.0;
+                mrr += 1.0 / (index as f64 + 1.0);
+                ndcg += 1.0 / (index as f64 + 1.0).log2().max(1.0);
+            }
         }
         details.push(CaseResult {
             query: query.clone(),
@@ -319,9 +332,14 @@ pub fn run(store: &Store, cases: &[(String, Vec<String>)]) -> Result<EvalReport>
             if index < 5 {
                 hit5 += 1.0;
             }
-            hit10 += 1.0;
-            mrr += 1.0 / (index as f64 + 1.0);
-            ndcg += 1.0 / (index as f64 + 1.0).log2().max(1.0);
+            // The @10 metrics stop at ten. A hit at rank 16 is real and worth
+            // reporting, but calling it a top-ten hit overstated every earlier
+            // hybrid number, so it does not count here any more.
+            if index < 10 {
+                hit10 += 1.0;
+                mrr += 1.0 / (index as f64 + 1.0);
+                ndcg += 1.0 / (index as f64 + 1.0).log2().max(1.0);
+            }
         }
         details.push(CaseResult {
             query: query.clone(),

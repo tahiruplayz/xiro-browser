@@ -13,6 +13,7 @@
 
 use serde::Serialize;
 
+pub mod health;
 pub mod searxng;
 
 /// One result from an external provider, as that provider wrote it.
@@ -46,6 +47,9 @@ pub enum ProviderState {
     NotConfigured,
     /// Configured, but the endpoint reported no results for this query.
     Empty,
+    /// The breaker is open after repeated failures; the provider is not being
+    /// called at all until the cooldown expires.
+    Paused,
     /// The page was sent before the provider answered. The web section loads
     /// into the already-rendered page, so a slow or dead endpoint costs the
     /// reader nothing.
@@ -110,4 +114,7 @@ pub struct ProviderReport {
     pub took_ms: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
+    /// Which upstream engines actually contributed, when the provider says.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub engines: Vec<String>,
 }

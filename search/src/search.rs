@@ -172,6 +172,7 @@ impl SearchResponse {
                 results: 0,
                 took_ms: 0.0,
                 detail: Some(why.to_string()),
+                engines: Vec::new(),
             }),
         }
     }

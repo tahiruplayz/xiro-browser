@@ -1,12 +1,29 @@
-# XIRO's SearXNG settings: the smallest change that makes the JSON API work.
+# XIRO's SearXNG settings — round 7, measured from a datacenter IP.
 #
-# Stock SearXNG enables only `html`, and a request for another format is
-# answered with 403 on purpose. XIRO needs `json`.
+# Two things matter here and nothing else does:
+#
+#   1. `formats: json`. Stock SearXNG enables only `html` and refuses other
+#      formats with 403 on purpose. XIRO needs JSON.
+#   2. Which engines are enabled. Measured in docs/XIRO_WEB_EVAL.md: from a
+#      cloud/datacenter address, Google, DuckDuckGo, Brave, Qwant, Startpage and
+#      Mojeek do not answer at all (instant "access denied", "too many requests",
+#      or a CAPTCHA page), while Bing, Yandex, Naver, Seznam, Mwmbl and Wikipedia
+#      do. Enabling the blocked ones costs nothing but a timeout on every query,
+#      so they are listed as disabled with the reason.
+#
+# The weights are not cosmetic. With equal weights the loudest engine supplied
+# about 20 % of the top ten and Mwmbl/Wiby, which rarely have the page you want,
+# supplied a third. With these weights Bing gets ~38 % of the top ten before
+# XIRO's own round-robin and ~20 % after, and the low-quality crawlers drop to
+# noise. Numbers: docs/XIRO_WEB_EVAL.md, "Engine study".
 use_default_settings: true
 
 general:
   instance_name: "XIRO web provider"
-  contact_url: false
+  # Some engines (wikipedia, wikidata, openstreetmap) refuse to register at all
+  # when this is unset — the instance then looks fine but quietly has no
+  # Wikipedia. Point it at anything that identifies you.
+  contact_url: "https://github.com/tahiruplayz/xiro-browser"
 
 search:
   safe_search: 0
@@ -21,18 +38,78 @@ server:
   # instance on localhost/LAN; turn it on if you expose this to the internet.
   limiter: false
   image_proxy: false
+  # Keep it on loopback unless XIRO runs on another machine.
+  bind_address: "127.0.0.1"
+  port: 8080
+
+outgoing:
+  # Search engines rate-limit by address, so a slow request rate is a feature.
+  request_timeout: 6.0
+  max_request_timeout: 10.0
 
 ui:
   static_use_hash: true
 
-# Keep the engine list short: every enabled engine is another chance for the
-# whole search to be slow. These four cover general web, news and reference.
 engines:
-  - name: google
-    disabled: false
-  - name: duckduckgo
-    disabled: false
+  # --- answered reliably from a datacenter IP (1.00 availability, 77 queries) --
   - name: bing
     disabled: false
+    weight: 1.6
+  - name: yandex
+    disabled: false
+    weight: 1.2
+  - name: naver
+    disabled: false
+    weight: 1.1
+  - name: seznam
+    disabled: false
+    weight: 1.0
   - name: wikipedia
+    disabled: false
+    weight: 1.2
+
+  # --- answered, but rate-limited quickly or rarely the right answer ----------
+  - name: google cse
+    disabled: false
+    weight: 1.3
+  - name: mwmbl
+    disabled: false
+    weight: 0.6
+  - name: wiby
+    disabled: false
+    weight: 0.3
+  - name: searchmysite
+    disabled: false
+    weight: 0.3
+  - name: privacywall
+    disabled: false
+    weight: 0.4
+
+  # --- do not answer from a datacenter IP; left here to document why ----------
+  - name: google          # "access denied" from cloud addresses
+    disabled: true
+  - name: duckduckgo      # bot-blocked by IP; the blocker is on the address, not the session
+    disabled: true
+  - name: brave           # "too many requests" without an API key
+    disabled: true
+  - name: qwant           # "access denied"
+    disabled: true
+  - name: startpage       # CAPTCHA (inactive upstream)
+    disabled: true
+  - name: mojeek          # inactive upstream; CAPTCHA
+    disabled: true
+  - name: yahoo           # answers 200 but parses to zero results
+
+  # --- API-backed engines: cheap, and they do work from a datacenter ----------
+  - name: github
+    disabled: false
+  - name: stackoverflow
+    disabled: false
+  - name: arxiv
+    disabled: false
+  - name: pubmed
+    disabled: false
+  - name: reuters
+    disabled: false
+  - name: bing news
     disabled: false

@@ -7,3 +7,7 @@ search/data/index.db
 search/data/*.db*
 search/target/
 src-tauri/bin/
+
+# cloud prototype credentials never go in the repo
+cloud/.env*
+.env*

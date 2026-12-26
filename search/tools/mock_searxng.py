@@ -11,6 +11,7 @@ into the failure modes real instances show, by choosing the path prefix:
     /429    429 — the limiter, for non-browser traffic
     /slow   sleeps 10 s before answering
     /empty  200 application/json with no results
+    /recover  the first three requests fail, then it works: exercises the breaker
 
 Usage:
     python3 tools/mock_searxng.py --port 8899
@@ -182,6 +183,10 @@ def build(query):
     ]
 
 
+# Requests seen by /recover, so the first few can fail and the rest succeed.
+RECOVER_STATE = {"calls": 0}
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "mock-searxng/1.0"
@@ -200,7 +205,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)
-        mode = parts.path.strip("/").split("/")[0] or "ok"
+        segments = parts.path.strip("/").split("/")
+        mode = segments[0] or "ok"
+        if mode == "recover" and len(segments) > 1 and segments[1] == "reset":
+            mode = "recover/reset"
         params = urllib.parse.parse_qs(parts.query)
         query = (params.get("q") or [""])[0]
 
@@ -213,6 +221,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(403, "text/html", "<h1>403</h1>JSON format is disabled")
             if roll < 0.34:
                 time.sleep(1.4)  # slow, but inside a 2.5 s budget
+            mode = "ok"
+
+        if mode == "recover/reset":
+            RECOVER_STATE["calls"] = 0
+            return self.send(200, "application/json", '{"reset": true}')
+
+        if mode == "recover":
+            RECOVER_STATE["calls"] += 1
+            if RECOVER_STATE["calls"] <= 3:
+                return self.send(500, "text/html", "<h1>500</h1>temporarily broken")
             mode = "ok"
 
         if mode == "html":

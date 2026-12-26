@@ -120,6 +120,7 @@ impl Searxng {
                     results: 0,
                     took_ms,
                     detail: Some(ProviderFailure::Timeout.detail()),
+                    engines: Vec::new(),
                 },
             ),
             Ok(Ok(results)) => {
@@ -129,6 +130,7 @@ impl Searxng {
                     ProviderState::Ok
                 };
                 let count = results.len();
+                let engines = engines_in_use(&results);
                 (
                     results,
                     ProviderReport {
@@ -137,6 +139,7 @@ impl Searxng {
                         results: count,
                         took_ms,
                         detail: None,
+                        engines,
                     },
                 )
             }
@@ -148,6 +151,7 @@ impl Searxng {
                     results: 0,
                     took_ms,
                     detail: Some(failure.detail()),
+                    engines: Vec::new(),
                 },
             ),
         }
@@ -251,6 +255,27 @@ impl Searxng {
         }
         Ok(results)
     }
+}
+
+/// Distinct engines present in a result set, in first-seen order, capped so the
+/// status line stays a sentence.
+fn engines_in_use(results: &[WebResult]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for item in results {
+        for engine in item.engine.split(',') {
+            let engine = engine.trim();
+            if engine.is_empty() || engine == "searxng" {
+                continue;
+            }
+            if !out.iter().any(|seen| seen == engine) {
+                out.push(engine.to_string());
+            }
+            if out.len() >= 4 {
+                return out;
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]

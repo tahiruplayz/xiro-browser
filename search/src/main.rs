@@ -514,7 +514,16 @@ async fn main() -> Result<()> {
             }
             let app = Arc::new(server::App::with_provider(store, provider)?);
             let port = args.number("port", 8720) as u16;
-            let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+            // Loopback by default: this is a companion process for the browser
+            // and nothing else on the machine should reach it. `--host 0.0.0.0`
+            // is the opt-in for a real deployment behind a proxy.
+            let host = args.get("host").unwrap_or("127.0.0.1").to_string();
+            let addr: std::net::SocketAddr = format!("{host}:{port}")
+                .parse()
+                .with_context(|| format!("bad --host/--port: {host}:{port}"))?;
+            if host != "127.0.0.1" && host != "localhost" && host != "::1" {
+                println!("warning: listening on {host} — put a proxy and auth in front of it");
+            }
             server::serve(app, addr).await?;
         }
         "crawl" => run_crawl(&args).await?,

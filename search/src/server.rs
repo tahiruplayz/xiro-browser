@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use crate::db::Store;
 use crate::pages;
 use crate::hybrid::{self, WebCache};
+use crate::providers::health::ProviderHealth;
 use crate::providers::searxng::Searxng;
 use crate::search::{self, SearchOptions};
 
@@ -33,6 +34,8 @@ pub struct App {
     /// The external provider, when one is configured. `None` is the shipped
     /// state and is not an error: XIRO then answers from its own index.
     searxng: Option<Arc<Searxng>>,
+    /// Per-provider circuit breaker, shared by every request.
+    health: Arc<ProviderHealth>,
     /// Short-lived copies of provider answers, bounded by count and TTL.
     web_cache: WebCache,
 }
@@ -62,6 +65,7 @@ impl App {
             answers: Mutex::new(HashMap::new()),
             searxng,
             web_cache: WebCache::default(),
+            health: Arc::new(ProviderHealth::new("searxng")),
         })
     }
 }
@@ -155,6 +159,7 @@ async fn search_page(
         &opts,
         app.searxng.clone(),
         &app.web_cache,
+        &app.health,
     )
     .await;
     if let Ok(mut store) = app.store.lock() {
@@ -201,6 +206,7 @@ async fn api_web(
     let (results, report, cached) = hybrid::fetch_web(
         app.searxng.clone(),
         &app.web_cache,
+        &app.health,
         &raw,
     )
     .await;
@@ -312,6 +318,7 @@ async fn api_search(
         &opts,
         app.searxng.clone(),
         &app.web_cache,
+        &app.health,
     )
     .await;
     if let Ok(mut store) = app.store.lock() {
@@ -364,7 +371,23 @@ async fn api_stats(State(app): State<Arc<App>>) -> Response {
             last_crawl: None,
         })
     };
-    json(StatusCode::OK, serde_json::to_value(stats).unwrap_or_default())
+    // The provider block is additive: existing clients read the index fields and
+    // ignore this. It is the monitoring surface for the breaker — what any
+    // uptime check or dashboard needs to tell "index fine, provider paused" from
+    // "the whole service is down".
+    let mut body = serde_json::to_value(stats).unwrap_or_default();
+    if let Some(map) = body.as_object_mut() {
+        map.insert(
+            "provider".to_string(),
+            serde_json::json!({
+                "name": app.health.name(),
+                "configured": app.searxng.is_some(),
+                "url": app.searxng.as_ref().map(|p| p.endpoint().to_string()),
+                "health": app.health.snapshot(),
+            }),
+        );
+    }
+    json(StatusCode::OK, body)
 }
 
 async fn about(State(app): State<Arc<App>>) -> Response {
