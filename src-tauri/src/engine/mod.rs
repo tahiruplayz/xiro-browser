@@ -525,7 +525,9 @@ impl Engine {
             url,
             exe: search_service::find_exe(),
             db: xiro_core::searchsvc::db_path(&self.config.data_dir),
-            autostart: settings.xiro_search_autostart,
+            // Cloud-only search with fallback off does not start the local
+            // stack at all — see Settings::start_local_service.
+            autostart: settings.start_local_service(),
         })
     }
 

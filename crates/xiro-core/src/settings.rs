@@ -138,6 +138,20 @@ fn host_of(url: &str) -> String {
     host.strip_prefix("www.").unwrap_or(host).to_string()
 }
 
+/// How much of the interface's animation and background work XIRO spends.
+///
+/// It is a real switch, not a label: `performance` turns off animated wallpapers,
+/// background blur and non-essential transitions, lengthens the suggestion
+/// debounce and shortens the favicon cache; `quality` keeps everything on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum PerformanceMode {
+    Performance,
+    #[default]
+    Balanced,
+    Quality,
+}
+
 fn default_true() -> bool {
     true
 }
@@ -177,6 +191,8 @@ pub struct Settings {
     pub xiro_cloud_fallback: bool,
     /// Start `xiro-search.exe` with the browser and stop it on exit.
     pub xiro_search_autostart: bool,
+    /// How much animation and background work the interface spends.
+    pub performance_mode: PerformanceMode,
     /// When XIRO's own index has nothing for a query, send the same search to a
     /// public engine instead of showing an empty page. Only ever for XIRO Search:
     /// a public engine is already the whole web.
@@ -263,6 +279,7 @@ impl Default for Settings {
             xiro_cloud_url: crate::address::DEFAULT_CLOUD_SEARCH.to_string(),
             xiro_cloud_key: crate::address::DEFAULT_CLOUD_KEY.to_string(),
             xiro_cloud_fallback: true,
+            performance_mode: PerformanceMode::Balanced,
             xiro_search_autostart: true,
             search_web_fallback: true,
             search_web_fallback_engine: SearchEngineKind::DuckDuckGo,
@@ -287,6 +304,23 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// Whether XIRO should launch the local search service.
+    ///
+    /// The master switch still wins. On top of it, cloud-only search with fallback
+    /// switched off is the one configuration where nothing in the interface can
+    /// reach the local stack, so starting it would only load a large index next to
+    /// the browser for nothing. With fallback on it is started, because a fallback
+    /// that is not running is not a fallback.
+    pub fn start_local_service(&self) -> bool {
+        if !self.xiro_search_autostart {
+            return false;
+        }
+        match self.xiro_backend {
+            XiroBackend::Local | XiroBackend::Auto => true,
+            XiroBackend::Cloud => self.xiro_cloud_fallback,
+        }
+    }
+
     pub fn engine(&self) -> SearchEngine {
         match self.search_engine {
             SearchEngineKind::Xiro => match self.xiro_backend {
@@ -476,6 +510,33 @@ mod tests {
         assert_eq!(s.xiro_backend, XiroBackend::Auto);
         assert_eq!(s.engine().name(), "XIRO Cloud Search");
         assert_eq!(s.engine().search_url("rust memory").as_str(), "xiro://search?q=rust+memory");
+    }
+
+    #[test]
+    fn local_service_is_not_started_for_cloud_only_without_fallback() {
+        let mut s = Settings::default();
+        assert!(s.start_local_service(), "auto keeps the local index ready");
+        s.apply_patch(&json!({"xiroBackend": "cloud"})).unwrap();
+        assert!(s.start_local_service(), "fallback is on by default, so local is needed");
+        s.apply_patch(&json!({"xiroCloudFallback": false})).unwrap();
+        assert!(!s.start_local_service(), "cloud only, no fallback: nothing can reach it");
+        s.apply_patch(&json!({"xiroBackend": "local"})).unwrap();
+        assert!(s.start_local_service(), "local mode always needs the service");
+        s.apply_patch(&json!({"xiroSearchAutostart": false})).unwrap();
+        assert!(!s.start_local_service(), "the master switch still wins");
+    }
+
+    #[test]
+    fn performance_mode_defaults_to_balanced_and_round_trips() {
+        let mut s = Settings::default();
+        assert_eq!(s.performance_mode, PerformanceMode::Balanced);
+        s.apply_patch(&json!({"performanceMode": "performance"})).unwrap();
+        assert_eq!(s.performance_mode, PerformanceMode::Performance);
+        s.apply_patch(&json!({"performanceMode": "quality"})).unwrap();
+        assert_eq!(s.performance_mode, PerformanceMode::Quality);
+        // An unknown value is rejected rather than silently guessed at.
+        assert!(s.apply_patch(&json!({"performanceMode": "turbo"})).is_err());
+        assert_eq!(s.performance_mode, PerformanceMode::Quality);
     }
 
     #[test]

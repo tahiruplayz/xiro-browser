@@ -470,3 +470,81 @@ here. **Phase 2 is not a success; it is a measured negative result.**
 | 6 browser | implemented and type-checked/built (see 11.1). Resource measurements on a real Windows install are **not** available from this Linux sandbox. |
 | 7 failure tests | cloud-failure and fallback paths are exercised by construction and by the parity suite; the full 18-scenario matrix was not run end to end on Windows. |
 | 8 CI / installer | Rust: `cargo test -p xiro-core` **110 passed**, `cargo test --manifest-path search/Cargo.toml` **76 passed** on rustc 1.92.0 (installed here specifically for this). Frontend: `tsc --noEmit` clean, `vite build` succeeded. Windows installer: **not built** — needs Windows, and `git push` has no credential in this environment, so CI could not be triggered. |
+
+---
+
+## 12. Round 10 — coverage, caching, performance modes, and the installer that is not here
+
+### 12.1 Coverage grew 25 % and latency did not move
+
+`docs/XIRO_SEARCH_COVERAGE.md` has the run in full. Summary: 708 seeded domains,
+1 480 pages indexed from 256 domains, 1 269 new pages and 214 new domains imported,
+cloud index 5 028 → 6 297 pages, 231 → 445 domains, 276 MB of 500 MB.
+
+Warm latency measured immediately after the import and the 3-minute term-index
+rebuild, same queries as run D:
+
+```
+pass 1: 1017 1480 1128 1061 1135 1400 ms
+pass 2: 1052 1154  369 1065  984 1296 ms
+```
+
+p50 ≈ 1.1 s, unchanged from D (1 049 ms) within this instance's noise, with 25 % more
+pages and 24 % more term postings behind it. First queries after the rebuild were
+2.5–6.3 s (cold buffers); that is the same cache effect documented in §11.2, not a
+regression from the import.
+
+Parity suite on the expanded corpus: **36 passed, 0 failed**.
+
+### 12.2 Response caching — written, not deployed
+
+`cloud/functions/xiro-search/index.ts` now has a per-isolate response cache: 200
+entries, 60 s TTL, keyed on `(q, page, per_page, kind, web)`. A search is a pure
+function of those inputs — there is no user identity in the answer — so sharing a
+response cannot leak anything personal. Empty answers, failures, rate-limited calls
+and relaxed answers are never stored, because a corpus gap or a provider outage must
+not be frozen in for a minute.
+
+It bundles cleanly with esbuild. **It is not deployed**: this sandbox has no Supabase
+access token, and the deployed function is still v5. So no cache-hit rate is claimed
+and no latency win is claimed. Deploy it with:
+
+```bash
+supabase functions deploy xiro-search --project-ref <ref>
+```
+
+and expect the win to be confined to repeated popular queries — a 257-query
+benchmark with distinct queries would show a ~0 % hit rate by construction.
+
+### 12.3 Browser performance modes — implemented
+
+`Settings → Performance → Performance mode` (Performance / Balanced / Quality) is a
+real switch, persisted like any other setting and enforced in three places:
+
+* `data-perf` on the document root; CSS stops the wallpaper animations
+  (`.nt-anim-flow`, `.nt-anim-pulse`, `.nt-anim-drift`), removes `backdrop-filter`
+  from the toolbar, tab strip and settings sidebar, and drops page-transition
+  animations. Loading spinners are deliberately exempt — a frozen spinner reads as a
+  hang.
+* A video wallpaper stops decoding in performance mode (`WallpaperVideo` gets
+  `still`), because a looping video is a decoded frame every 16 ms.
+* Rust: `PerformanceMode` in `xiro-core`, defaulting to `balanced`, rejecting unknown
+  values rather than guessing, with tests.
+
+### 12.4 Cloud-only mode no longer starts the local stack
+
+`Settings::start_local_service()`: the master autostart switch still wins; beyond it,
+`cloud` + `fallback off` does not launch `xiro-search.exe` at all, because nothing in
+the interface can reach it and it would load a several-hundred-megabyte index beside
+the browser for nothing. `cloud` + fallback on still starts it — a fallback that is
+not running is not a fallback — as do `auto` and `local`. Wired at the single
+decision point in `src-tauri/src/engine/mod.rs`; covered by a test.
+
+### 12.5 The installer
+
+Not built, and not faked. This environment is Linux with 1 GB of RAM, no Windows, no
+wine, no container runtime and no repository credential; the release build of the
+search engine was OOM-killed by the kernel at 1 GB, which is the same wall a Tauri
+Windows bundle would hit. `docs/RELEASE_CANDIDATE.md` states the exact one manual
+step: push the branch with a token and let `.github/workflows/windows-build.yml`
+produce `XIRO BROWSER_<version>_x64-setup.exe` as a run artifact.

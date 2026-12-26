@@ -25,6 +25,14 @@ is a measured or observed limitation as of commit `HEAD` (round 9).
    page with no date earns nothing rather than being assumed new — correct, but it
    means `fresh` queries stay hard until the corpus carries dates.
 
+### 1a. Coverage is 445 domains / 6 297 pages, not 1 000 / 10 000
+
+`docs/XIRO_SEARCH_COVERAGE.md` has the numbers and the per-category breakdown. News
+and shopping are the weak categories (12 of 106 and 8 of 60 seeded domains produce
+pages) because those sites block crawlers; they need a legitimate search provider,
+not a workaround. The crawl itself was also OOM-killed at 1 GB in the sandbox — a
+larger machine will index more from the same seed list without code changes.
+
 ## Crawler
 
 6. **Discovery is still seed-driven in practice.** Fair claiming, bounded recrawl and
@@ -55,6 +63,14 @@ is a measured or observed limitation as of commit `HEAD` (round 9).
     showing them needs the attribution design finished.
 
 ## Platform / quotas
+
+12a. **Performance modes affect the interface only.** `Performance` stops wallpaper
+animations, video decoding and blur; it does not change tab sleeping (that is the
+separate Memory saver setting), and no RAM comparison between modes is published,
+because measuring it needs a Windows build.
+
+12b. **The Edge response cache is in the source but not deployed.** See
+`docs/XIRO_CLOUD_BENCH.md` §12.2.
 
 12. **Free-plan ceiling:** 500 MB database (currently 222 MB, ~25 k pages at the
     measured ~25 KB/page for term tables), 500 k Edge invocations/month, project

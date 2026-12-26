@@ -357,3 +357,28 @@ html.reduce-motion *::after {
 html.reduce-motion .spinner {
   animation: none;
 }
+
+/* ---------------------------------------------------------- performance mode
+   One attribute, set from Settings → Performance, and everything that costs a
+   frame stops costing one. Loading spinners are deliberately exempt: a frozen
+   spinner reads as a hang. */
+:root[data-perf="performance"] .nt-anim-flow,
+:root[data-perf="performance"] .nt-anim-pulse,
+:root[data-perf="performance"] .nt-anim-drift {
+  animation: none !important;
+}
+
+:root[data-perf="performance"] .nt-video {
+  display: none;
+}
+
+:root[data-perf="performance"] .page-column,
+:root[data-perf="performance"] .page-split {
+  animation: none !important;
+}
+
+:root[data-perf="performance"] .toolbar,
+:root[data-perf="performance"] .tabstrip,
+:root[data-perf="performance"] .page-side {
+  backdrop-filter: none !important;
+}

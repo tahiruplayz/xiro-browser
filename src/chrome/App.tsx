@@ -251,11 +251,15 @@ export default function App() {
     root.toggle("private", snapshot.window.private);
     root.toggle("fullscreen", snapshot.window.fullscreen);
     root.toggle("reduce-motion", snapshot.window.settings.reduceMotion);
+    // Performance mode is a real switch: CSS keys off this attribute, and pages
+    // that animate (the new tab wallpaper) read it from the snapshot.
+    document.documentElement.dataset.perf = snapshot.window.settings.performanceMode;
     setTheme(snapshot.window.settings.colorScheme);
   }, [
     snapshot?.window.private,
     snapshot?.window.fullscreen,
     snapshot?.window.settings.reduceMotion,
+    snapshot?.window.settings.performanceMode,
     snapshot?.window.settings.colorScheme,
   ]);
 

@@ -174,6 +174,41 @@ async function fetchWeb(query: string, limit: number) {
   }
 }
 
+// ---------------------------------------------------------------- response cache
+//
+// A search is a pure function of (query, page, per_page, kind, wantWeb): no user
+// identity enters the answer, so identical requests may share a response. The cache
+// is per isolate and small — a cold isolate simply misses. What is never cached:
+// failures, rate-limited calls, empty answers (a corpus gap a recrawl may fill) and
+// degraded answers (a provider outage must not be frozen in).
+const CACHE_TTL_MS = 60_000;
+const CACHE_MAX = 200;
+const cache = new Map<string, { at: number; body: string }>();
+
+function cacheKey(query: string, page: number, perPage: number, kind: string | null, web: boolean): string {
+  return `${query}\u0000${page}\u0000${perPage}\u0000${kind ?? ""}\u0000${web ? 1 : 0}`;
+}
+
+function cacheGet(key: string): string | null {
+  const hit = cache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    cache.delete(key);
+    return null;
+  }
+  cache.delete(key); // refresh recency
+  cache.set(key, hit);
+  return hit.body;
+}
+
+function cachePut(key: string, body: string): void {
+  if (cache.size >= CACHE_MAX) {
+    const oldest = cache.keys().next();
+    if (!oldest.done) cache.delete(oldest.value);
+  }
+  cache.set(key, { at: Date.now(), body });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: CORS });
@@ -196,6 +231,14 @@ Deno.serve(async (req) => {
   const wantWeb = url.searchParams.get("web") !== "0";
 
   const began = performance.now();
+  const key = cacheKey(query, page, perPage, kind, wantWeb);
+  const cached = cacheGet(key);
+  if (cached !== null) {
+    return new Response(cached, {
+      status: 200,
+      headers: { ...CORS, "content-type": "application/json", "x-xiro-cache": "hit" },
+    });
+  }
   let rows: Array<Record<string, unknown>> = [];
   let provider: Record<string, unknown> | null = null;
   try {
@@ -240,7 +283,7 @@ Deno.serve(async (req) => {
   // corrected a misspelt word, and null when the query was used as typed.
   const corrected = (rows[0]?.corrected as string | null | undefined) ?? null;
 
-  return json({
+  const payload = {
     query,
     corrected,
     page,
@@ -270,5 +313,19 @@ Deno.serve(async (req) => {
       results: web.results.map((item) => ({ ...item, source: "web" })),
     },
     provider,
+  };
+
+  // Share only a clean answer: something to show, and nothing degraded.
+  if (total > 0 && !web.degraded) {
+    const body = JSON.stringify(payload);
+    cachePut(key, body);
+    return new Response(body, {
+      status: 200,
+      headers: { ...CORS, "content-type": "application/json", "x-xiro-cache": "miss" },
+    });
+  }
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { ...CORS, "content-type": "application/json", "x-xiro-cache": "store-skip" },
   });
 });

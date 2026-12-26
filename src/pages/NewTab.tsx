@@ -16,15 +16,17 @@ import "./newtab/newtab.css";
  * is looking. It stops with the window and starts again, from where it was, when
  * the window comes back.
  */
-function WallpaperVideo({ src }: { src: string }) {
+function WallpaperVideo({ src, still }: { src: string; still: boolean }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   const visible = usePageVisible();
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
-    if (visible) void video.play().catch(() => undefined);
+    // In performance mode the first frame is enough: a looping video decodes a
+    // frame every 16 ms whether or not anyone is looking at it.
+    if (visible && !still) void video.play().catch(() => undefined);
     else video.pause();
-  }, [visible]);
+  }, [visible, still]);
   return <video ref={ref} className="nt-video" src={src} autoPlay muted loop playsInline aria-hidden="true" />;
 }
 
@@ -321,7 +323,9 @@ export function NewTab({ snapshot, tab, onError }: Props) {
   return (
     <div className={`nt-root align-${config?.align ?? "center"} layout-${config?.layout ?? "stacked"}`} style={style}>
       <div className="nt-wallpaper" style={background}>
-        {wallpaper.kind === "video" && <WallpaperVideo src={wallpaper.path} />}
+        {wallpaper.kind === "video" && (
+          <WallpaperVideo src={wallpaper.path} still={snapshot.window.settings.performanceMode === "performance"} />
+        )}
         {wallpaper.kind === "image" && <div className="nt-photo" style={{ backgroundImage: `url("${wallpaper.path}")` }} />}
         {wallpaper.kind === "animated" && <div className={`nt-anim nt-anim-${wallpaper.id}`} aria-hidden="true" />}
       </div>

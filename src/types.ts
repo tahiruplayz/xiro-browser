@@ -167,6 +167,7 @@ export interface UiSettings {
   xiroCloudUrl: string;
   xiroCloudKey: string;
   xiroCloudFallback: boolean;
+  performanceMode: "performance" | "balanced" | "quality";
   reduceMotion: boolean;
   homepage: string;
   colorScheme: WindowTheme;
@@ -362,6 +363,7 @@ export interface Settings {
   xiroCloudUrl: string;
   xiroCloudKey: string;
   xiroCloudFallback: boolean;
+  performanceMode: "performance" | "balanced" | "quality";
   xiroSearchAutostart: boolean;
   /** Send a query the local index cannot answer to a public engine. */
   searchWebFallback: boolean;

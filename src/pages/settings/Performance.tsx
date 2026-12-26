@@ -1,8 +1,31 @@
 import type { Settings } from "../../types";
 import { Group, Select, type SectionProps } from "./controls";
 
+const MODE_DETAIL = {
+  performance:
+    "Animated wallpapers stop, background blur and non-essential transitions are off, and interface timers back off. The plainest, lightest interface XIRO can draw.",
+  balanced:
+    "Animations and blur on, wallpaper motion kept — the normal experience.",
+  quality:
+    "Everything the interface can do, including animated wallpapers and full blur. Costs the most GPU and memory.",
+} as const;
+
 export function Performance({ settings, patch }: SectionProps) {
   return (
+    <>
+    <Group title="Performance mode">
+      <Select<Settings["performanceMode"]>
+        label="How much XIRO spends on the interface"
+        detail={MODE_DETAIL[settings.performanceMode]}
+        value={settings.performanceMode}
+        options={[
+          ["performance", "Performance"],
+          ["balanced", "Balanced"],
+          ["quality", "Quality"],
+        ]}
+        onChange={(performanceMode) => patch({ performanceMode })}
+      />
+    </Group>
     <Group title="Memory saver">
       <Select<Settings["memorySaver"]>
         label="Sleeping background tabs"
@@ -22,5 +45,7 @@ export function Performance({ settings, patch }: SectionProps) {
         onChange={(memorySaver) => patch({ memorySaver })}
       />
     </Group>
+  );
+    </>
   );
 }
