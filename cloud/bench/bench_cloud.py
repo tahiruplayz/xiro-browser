@@ -39,10 +39,26 @@ def load_queries(path):
             if not line or line.startswith("#") or "\t" not in line:
                 continue
             parts = line.split("\t")
-            expected = [p.strip() for p in parts[1].split(",") if p.strip()]
+            # The label column holds alternatives separated by spaces, not commas —
+            # that is how search/src/eval.rs parses it, and the local baseline was
+            # measured with that parser. Splitting on "," here silently kept
+            # space-separated pairs ("a/ b/") as one unmatchable string, which
+            # under-counted every cloud hit for queries carrying two alternatives.
+            expected = [p.strip() for p in parts[1].split() if p.strip()]
             category = parts[2].strip() if len(parts) > 2 else "uncategorised"
             rows.append({"query": parts[0].strip(), "expected": expected, "category": category})
     return rows
+
+
+def without_www(url):
+    """The reference evaluator's www rule, copied exactly.
+
+    search/src/eval.rs::without_www() strips "://www." from both the expectation
+    and the candidate before comparing. The local baseline was measured with that
+    rule, so anything measured here has to use it too — otherwise a correct result
+    on www.<site> is scored as a miss and the cloud looks worse than it is.
+    """
+    return url.replace("://www.", "://")
 
 
 def normalise(url):
@@ -51,9 +67,9 @@ def normalise(url):
 
 
 def matches(expected, url):
-    url = url.replace("http://", "").replace("https://", "")
+    url = without_www(url).replace("http://", "").replace("https://", "")
     for want in expected:
-        want = want.replace("http://", "").replace("https://", "").rstrip("/")
+        want = without_www(want).replace("http://", "").replace("https://", "").rstrip("/")
         if url == want or url.startswith(want):
             return True
     return False
@@ -223,7 +239,10 @@ def main():
     if args.local and os.path.exists(args.local):
         with open(args.local) as handle:
             local = json.load(handle)
-        local_tops = {row["query"]: row.get("top") or [] for row in local.get("details", [])}
+        # Two shapes are accepted: the Rust eval's ("details"/"found_at") and this
+        # suite's own bench_local.py ("detail"/"rank"). Both are the same engine.
+        local_detail = local.get("details") or local.get("detail") or []
+        local_tops = {row["query"]: (row.get("top") or []) for row in local_detail}
         same_top1 = 0
         overlap = []
         local_only = 0
@@ -239,12 +258,13 @@ def main():
                 same_top1 += 1
             if cloud_top and local_top:
                 overlap.append(len(set(cloud_top) & set(local_top)) / len(set(cloud_top) | set(local_top)))
+        local_rank_by_query = {}
+        for row in local_detail:
+            rank = row.get("found_at")
+            local_rank_by_query[row["query"]] = None if rank is None else rank + 1 \
+                if "found_at" in row else row.get("rank")
         for case in cases:
-            local_rank = None
-            for row in local.get("details", []):
-                if row["query"] == case["query"]:
-                    local_rank = row.get("found_at")
-                    break
+            local_rank = local_rank_by_query.get(case["query"])
             cloud_rank = next(
                 (d.get("rank") for d in details if d["query"] == case["query"]), None
             )
@@ -261,9 +281,9 @@ def main():
             "hit_at_10_local_only": local_only,
             "hit_at_10_cloud_only": cloud_only,
             "local_report": {
-                "hit@1": round(local.get("hit_at_1", 0), 3),
-                "hit@10": round(local.get("hit_at_10", 0), 3),
-                "mrr@10": round(local.get("mrr_at_10", 0), 3),
+                "hit@1": round(local.get("hit_at_1", local.get("hit@1", 0)), 3),
+                "hit@10": round(local.get("hit_at_10", local.get("hit@10", 0)), 3),
+                "mrr@10": round(local.get("mrr_at_10", local.get("mrr", 0)), 3),
             },
         }
 

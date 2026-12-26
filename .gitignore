@@ -11,3 +11,4 @@ src-tauri/bin/
 # cloud prototype credentials never go in the repo
 cloud/.env*
 .env*
+__pycache__/

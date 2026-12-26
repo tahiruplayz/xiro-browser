@@ -3,7 +3,8 @@
 // Deno / Supabase Edge Function. It does four things and nothing else:
 //
 //   1. Validate the request so a bad query costs microseconds, not a scan.
-//   2. Run one RPC (`xiro_search`) that returns at most `per_page` compact rows.
+//   2. Run one RPC (`xiro_search_next`) that returns at most `per_page` compact
+//      rows: registry card, corrected query, bm25 ranking, freshness.
 //      The document body never leaves Postgres.
 //   3. Optionally merge external web results from the XIRO gateway, labelled
 //      separately, so a cloud answer looks the same as the desktop one.
@@ -199,7 +200,7 @@ Deno.serve(async (req) => {
   let provider: Record<string, unknown> | null = null;
   try {
     const [found, status] = await Promise.all([
-      rpc("xiro_search", {
+      rpc("xiro_search_next", {
         q_raw: query,
         page_no: page,
         per_page: perPage,
@@ -235,8 +236,13 @@ Deno.serve(async (req) => {
       .EdgeRuntime.waitUntil(record);
   }
 
+  // Did-you-mean: the database returns the query it actually searched when it
+  // corrected a misspelt word, and null when the query was used as typed.
+  const corrected = (rows[0]?.corrected as string | null | undefined) ?? null;
+
   return json({
     query,
+    corrected,
     page,
     per_page: perPage,
     pages: Math.max(1, Math.ceil(total / perPage)),

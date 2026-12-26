@@ -10,7 +10,7 @@ deletes them, and the migration is gated on the comparison in
 
 | path | what it is |
 |---|---|
-| `migrations/` | schema, search functions, RLS, stemmer, navigational registry, typo correction — applied in filename order |
+| `migrations/` | schema, search functions, RLS, stemmer, navigational registry, typo correction, bm25 term tables, crawl fairness — applied in filename order |
 | `import/export_sqlite.py` | SQLite index → CSV |
 | `import/0001_import.sql` | CSV → Postgres, stems and tsvector computed in SQL |
 | `import/0002_sites.sql` | `search/data/sites.tsv` → `official_sites` |
@@ -26,7 +26,10 @@ Quick start:
 
 ```bash
 set -a; . ~/.xiro-cloud.env; set +a
-for f in cloud/migrations/000*.sql; do psql "$XIRO_CLOUD_DB_URL" -v ON_ERROR_STOP=1 -f "$f"; done
+# 0008 and 0009 create the bm25 term tables; 0008's rebuild function is run
+# separately afterwards (it takes ~2 minutes and needs a raised statement timeout):
+#   psql ... -c "set statement_timeout='900s'; select * from xiro_rebuild_term_index();"
+for f in cloud/migrations/00*.sql; do psql "$XIRO_CLOUD_DB_URL" -v ON_ERROR_STOP=1 -f "$f"; done
 python3 cloud/import/export_sqlite.py --db search/data/index.db --out /var/tmp/cloud
 (cd /var/tmp/cloud && psql "$XIRO_CLOUD_DB_URL" -v ON_ERROR_STOP=1 -f "$OLDPWD/cloud/import/0001_import.sql" \
     && psql "$XIRO_CLOUD_DB_URL" -v ON_ERROR_STOP=1 -f "$OLDPWD/cloud/import/0002_sites.sql")

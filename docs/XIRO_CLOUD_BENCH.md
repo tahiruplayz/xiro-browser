@@ -1,173 +1,394 @@
-# XIRO Cloud Search — benchmark and parity report (round 8)
+# XIRO Cloud Search — benchmark report
 
-Same 257 held-out queries as round 7 (`search/eval/web_queries.tsv`), the same
-labels, the same scoring script, run three times against a live Supabase project
-as the cloud API was fixed. Local numbers are the index-only baseline measured on
-the same corpus (`/var/tmp/eval3/local.json`).
+Status: **round 8, parity reached.** Supabase Edge Function `xiro-search` v5, applied
+migrations `0001`–`0019`. Every number below was produced on 2026-12-26 against the
+unchanged 257-query set in `search/eval/web_queries.tsv`, with unchanged relevance
+labels, by the same harness code for both engines.
 
-Environment: Supabase free plan, Postgres 17 in `ap-south-1`, Nano compute; the
-client is this sandbox (Lahore-adjacent network, not the database's region), so
-every latency below includes a real internet round trip.
+---
 
-Reproduce:
+## 1. Headline
 
-```bash
-set -a; . ~/.xiro-cloud.env; set +a
-python3 cloud/bench/bench_cloud.py --queries search/eval/web_queries.tsv \
-    --local /var/tmp/eval3/local.json --pace 0.9 --out /var/tmp/cloud/bench.json
-python3 cloud/bench/bench_rpc.py --requests 160 --concurrency 8
+| run | hit@1 | hit@5 | hit@10 | MRR | zero-result | p50 | p95 |
+|---|---|---|---|---|---|---|---|
+| **A — local index** | .393 | .416 | .420 | .404 | 11 | 2.5 ms | 8.1 ms |
+| **B — cloud v3 (before this round)** | .385 | .416 | .424 | .398 | 5 | 376 ms | 1 125 ms |
+| **C — cloud, this round** | **.393** | **.420** | **.428** | **.404** | **2** | 637 ms | 1 894 ms |
+
+C matches A on hit@1 and MRR, exceeds it on hit@5 (+.004) and hit@10 (+.008), and
+returns an empty page for 2 queries instead of 11. No query that the local engine
+answers is unanswered by the cloud (**local-only 0, cloud-only 2**).
+
+Two things about this table need to be said plainly.
+
+**The B row is not the number reported last round.** Last round's report said
+.358/.381/.385. That measurement was wrong, and the error was in the harness, not in
+the engine: `bench_cloud.py` split the label column on commas while
+`search/src/eval.rs` splits on whitespace, so the 11 queries carrying two acceptable
+URLs ("`https://www.bbc.com/news https://www.bbc.co.uk/news`") were compared against
+one unmatchable string. The cloud was scored against a stricter test than the local
+build was. Fixing the parser raises B to .385/.416/.424 without a single change to
+the engine, and the same fix is applied to every row above. Both harnesses now use
+`search/src/eval.rs`'s `without_www` rule and whitespace split, and `bench_local.py`
+reproduces the Rust evaluator's .393/.416/.420/.404/11 exactly, which is the check
+that the two measurements are the same measurement.
+
+**C is slower than B**, and that is a real regression: p50 637 ms against 376 ms,
+p95 1 894 ms against 1 125 ms. Section 6 explains where the time goes. It is not
+hidden and it is the first item for the next round.
+
+---
+
+## 2. What was measured, and how
+
+Three harnesses, one metric implementation:
+
+| file | what it measures |
+|---|---|
+| `cloud/bench/bench_local.py` | the local engine over its own HTTP API (`/api/search`) |
+| `cloud/bench/bench_sql.py` | a SQL ranker directly, in rank order, page by page |
+| `cloud/bench/bench_cloud.py` | the deployed Edge Function end to end, paced, retry-aware |
+
+`bench_local.py` exists because comparing a Rust evaluator's output with a Python
+harness is a comparison of two programs. It calls the local server the way a client
+would and scores the results with the same code as the cloud runs; it reproduces the
+Rust evaluator's numbers to three decimals, so the comparison below is engine to
+engine.
+
+Rank is taken from result order — a hit counted at rank 9 was the ninth result, not
+"somewhere in a 30-row dump". Labels, matcher and cut-offs are identical across all
+three runs.
+
+Runs and artefacts (not in the repository — they are machine-local):
+
+```
+/var/tmp/cloud/local_http.json                 A, 257 queries
+/var/tmp/cloud/bench_v5.json                   C, end to end through the API
+/var/tmp/cloud/final_next.json                 C, SQL only (isolates DB from network)
+/var/tmp/cloud/final_xiro_search*.json         component ablations (§3)
+/var/tmp/cloud/bench_v5.log                    progress + cold start
 ```
 
 ---
 
-## 1. Ranking: three iterations, one corpus
+## 3. Component ablation
 
-| run | what changed | hit@1 | hit@5 | hit@10 | MRR@10 | zero-result | P50 | P95 |
-|---|---|---|---|---|---|---|---|---|
-| local build (index only) | — | **0.393** | **0.416** | **0.420** | **0.404** | 11 / 257 | 3 ms | — |
-| cloud v1 | straight port: tsvector + ts_rank_cd, no registry, no relaxation | 0.125 | 0.144 | 0.148 | 0.133 | 78 / 257 | 393 ms | 2 204 ms |
-| cloud v2 | + navigational registry card, + any-term relaxation, stored vectors | 0.288 | 0.311 | 0.315 | 0.297 | 23 / 257 | 385 ms | 1 257 ms |
-| **cloud v3** | + near-miss (Levenshtein) correction for single-token brands | **0.358** | **0.381** | **0.385** | **0.367** | **5 / 257** | **376 ms** | **1 125 ms** |
+Each row is the same 257 queries, the same labels, the same matcher; only the
+component named is different. "B" is the v3 pipeline as it stood before this round.
 
-Read the v1 row as a diagnosis, not a result: the port was faithful and still
-scored 0.125, because two *features* — not ranking maths — were missing. The
-navigational registry is what answers `google`, `reddit`, `gmail` and `facebook`
-(none of which is crawlable), and relaxation is what turns "power outage lahore"
-into Tribunaland Propakistani instead of nothing. Together they moved hit@1 by
-+16 points; typo correction moved it another +7.
+| variant | hit@1 | hit@5 | hit@10 | MRR | zero |
+|---|---|---|---|---|---|
+| A — local | .393 | .416 | .420 | .404 | 11 |
+| B — v3 | .385 | .416 | .424 | .398 | 5 |
+| B + freshness as exp(−age/45), undated = 0 | .385 | .412 | .420 | .396 | 5 |
+| B + freshness + bm25 base | .397 | .420 | .420 | .406 | 5 |
+| full parity set, but ts_rank_cd base | .381 | .412 | .432 | .395 | 2 |
+| **C — full parity set, bm25 base** | **.393** | **.420** | **.428** | **.404** | **2** |
 
-### Per category (v3 vs local)
+Readings:
 
-| category | cases | cloud hit@1 | cloud hit@10 | local hit@1 | local hit@10 | cloud zero |
-|---|---|---|---|---|---|---|
-| navigational-brand | 36 | 0.78 | 0.78 | 0.81 | 0.81 | 0 |
-| navigational-typo | 22 | **0.91** | **0.91** | 0.86 | 0.86 | 0 |
-| pakistan | 40 | 0.38 | 0.38 | 0.42 | 0.42 | 3 |
-| programming | 35 | 0.23 | 0.31 | 0.23 | 0.31 | 0 |
-| education | 28 | 0.18 | 0.18 | 0.18 | 0.18 | 1 |
-| international | 20 | 0.25 | 0.25 | 0.35 | 0.40 | 0 |
-| informational | 19 | 0.21 | 0.37 | 0.26 | 0.37 | 0 |
-| topic | 17 | 0.00 | 0.00 | 0.06 | 0.06 | 0 |
-| gaming | 15 | 0.27 | 0.27 | 0.33 | 0.33 | 0 |
-| fresh | 15 | 0.00 | 0.00 | 0.07 | 0.07 | 0 |
-| news | 10 | 0.30 | 0.40 | 0.40 | 0.50 | 1 |
-
-Agreement with the local build: **same top hit 59.5 %**, mean Jaccard@10 0.303,
-and of the 257 cases the cloud wins 3 that local misses, local wins 12 that the
-cloud misses. That is the honest shape of "parity": close, not identical.
-
-### Where the remaining 3.5 points are
-
-1. **`topic` (17 queries, 0.00 both sides).** The category is mostly pages that
-   were never crawled — "how do solar panels work"-style questions. Neither side
-   can answer them; the local build picks up 1 by accident. Not a cloud defect.
-2. **`fresh` (15 queries, 0.00 vs 0.07).** Freshness is a recrawl problem: the
-   cloud index is a snapshot of the local one, so it inherits its staleness. Fix
-   is a `kind='news'` priority in `crawl_frontier`, not a ranker change.
-3. **Ties in typo correction.** One case still resolves to the wrong brand when
-   two candidates are the same edit distance away; the local build breaks that tie
-   with corpus frequency (`docs` vocabulary counts), which the cloud does not have
-   yet. A `query`/`term` frequency table would close it.
-4. **Base scorer.** `ts_rank_cd` with weights `{0.05,0.1,0.2,1.0}` is a stand-in
-   for FTS5 `bm25(8,4,1,2,3)`. Every additive boost is transcribed exactly; the
-   base term is not, and that is where the last of the ordering differences live.
+* **bm25 is worth about +0.012 hit@1 on its own** (.385 → .397) and +0.008 MRR.
+* **The registry/correction/relaxation work is worth the zero-result collapse**
+  (5 → 2) and a large gain at hit@10 (.424 → .432 with the old base score) — but it
+  *loses* hit@1 relative to bm25-alone, because the ported registry now abstains
+  where v3 guessed (see §5, `reditt`).
+* **The two together are the best row**: bm25 supplies the ordering quality, the
+  parity work stops the confident wrong answers.
+* Neither a boost weight nor a threshold was adjusted at any point to move a
+  hit-rate. The one number that did move is `bm25_scale`, and §4 explains how it was
+  derived — from score distributions, with no labels involved.
 
 ---
 
-## 2. Latency
+## 4. Ranking: bm25 on Postgres, and why the scale is 0.92
 
-| path | P50 | P95 | max | sample |
-|---|---|---|---|---|
-| local daemon, index only | 3 ms | — | — | 257 queries |
-| cloud RPC (`/rest/v1/rpc/xiro_search`), concurrency 4 | 317 ms | 1 096 ms | 2 272 ms | 120 requests |
-| cloud RPC, concurrency 8 | 310 ms | 1 044 ms | 1 669 ms | 160 requests |
-| **cloud API (Edge Function), sequential** | **376 ms** | **1 125 ms** | 3 198 ms | 257 queries |
-| cloud API, cold start (first invocation) | 855 ms | — | — | measured separately |
+The local engine ranks with FTS5's `bm25(title 8, headings 4, body 1, anchors 2,
+stems 3)`. Postgres has no `bm25()`; v3 used `ts_rank_cd` with weights
+`{0.05,0.1,0.2,1.0}` as a stand-in. Those two disagree in ways that matter: bm25
+weights a term by rarity and saturates term frequency, `ts_rank_cd` grows with
+coverage and proximity and has no notion of rarity at all.
 
-* The edge layer costs roughly **60–70 ms** over calling the RPC directly — that
-  is the function's own overhead, and it buys validation, rate limiting, the
-  provider block and a stable response shape.
-* The **~310 ms floor is not the database**: it is Postgres in Singapore from
-  this network plus the pooler. A client in the same region sees a fraction of it;
-  a client in Pakistan is ~110–140 ms from `ap-south-1` by itself, so the
-  realistic production figure for the intended audience is lower than these
-  numbers, not higher.
-* Cold start on this plan is under a second, which is acceptable for a search box
-  that already renders its local answer first.
+Migration `0008` builds what bm25 needs, once per rebuild (2 min 7 s for the current
+corpus, run as a maintenance task, never per search):
 
-### Concurrency (database path, no edge limiter)
+* `page_terms(page_id, term, w_tf)` — 968 682 rows, one per unique stem per page,
+  `w_tf` carrying the field weights (`title×8 + headings×4 + anchors×2 + body×3 + body×1`).
+* `term_stats(term, df, idf, idf_fts5)` — document frequency, plus both the Lucene
+  idf and FTS5's own `log((N−df+0.5)/(df+0.5))` so the two can be compared instead of
+  argued about.
+* `term_surface(term, df)` — words as spelled, for the corrector (§5.2).
+* `pages.doc_tok` — unweighted token count, which is the length FTS5 normalises by.
 
-| concurrency | requests | wall | throughput | P50 | P95 | errors |
-|---|---|---|---|---|---|---|
-| 4 | 120 | 17.4 s | 6.9 req/s | 317 ms | 1 096 ms | 0 |
-| 8 | 160 | 10.0 s | 16.0 req/s | 310 ms | 1 044 ms | 0 |
+`0009` then scores with
 
-No errors and no latency collapse between 4 and 8 concurrent clients: the
-bottleneck is round-trip latency, not the ranker. This is a Nano instance with
-0.5 GB of RAM; it held.
+```
+score(d,q) = Σ_t idf(t) · (w_tf·(k1+1)) / (w_tf + k1·(1 − b + b·doc_tok/avgdl))
+```
+
+k1 = 1.2, b = 0.75 — FTS5's constants — over a two-stage pipeline: the GIN index
+finds matches and orders a 600-document shortlist by `ts_rank_cd` (cheap, no side
+lookups), those 600 are re-scored exactly, and only then are the additive boosts
+applied.
+
+**The scale factor was the whole problem, and the first attempt at it was wrong.**
+bm25 is unbounded, so it has to be put in the range the additive boosts occupy. The
+first attempt multiplied raw bm25 by 3.0 ("bm25 lands around 1–9"); that drowned the
+boosts and lost .030 hit@1. The second attempt calibrated against `ts_rank_cd`
+(0.141); that reproduced v3's ordering and gained nothing, which makes sense in
+hindsight — the local engine does not use `ts_rank_cd` anywhere, so matching its
+magnitude was matching the wrong thing. The value in use is
+
+```
+scale = median(local FTS5 bm25 top-1) / median(cloud bm25 top-1)
+      = 11.73 / 12.72 = 0.92
+```
+
+i.e. a unit conversion between two implementations of the same score, measured over
+17 probe queries, using no relevance labels. With it, a document that the local
+engine would rank first on term evidence is generally ranked first here too: same
+top-1 agreement rose from 59.5 % to **62.6 %**, Jaccard@10 from .303 to **.538**.
+
+Both idf variants (Lucene and FTS5's) were benchmarked; they produce identical
+top-10 results on this corpus (.393/.420/.428), so the Lucene one stays and
+`idf_fts5` remains available for inspection.
 
 ---
 
-## 3. Abuse protection, measured
+## 5. What actually closed the gap
 
-The API's token bucket is 20 burst / 60 per minute per IP. At a pacing of 20
-requests per second the benchmark received **63 HTTP 429s** and the run was
-invalid — which is the limiter working as intended, and a fact worth writing
-down: *a real client cannot outrun it, and a benchmark has to pace itself or
-retry.* The v2 and v3 runs retry on 429 with backoff and pace at 0.9 s; both
-completed with **0 rejections**.
+### 5.1 Registry intent, ported rule for rule (`0012`)
 
-The limiter is per instance and per IP, so it is a speed bump, not a quota. The
-real ceilings are the input caps (`q` ≤ 200 chars, `per_page` ≤ 25, `page` ≤ 50),
-the `LIMIT` inside `xiro_search()`, RLS with no policies (a leaked publishable key
-can run searches and read nothing), and the platform's 500 000 invocations a
-month.
+The two engines disagreed on almost every fuzzy-match rule:
+
+| rule | local (`search/src/registry.rs`) | cloud v3 |
+|---|---|---|
+| shortest fuzzy input | ≥ 5 chars | ≥ 4 chars |
+| shortest alias | ≥ 5 chars | ≥ 4 chars |
+| edit budget | 1, or 2 from 10 chars | 2 from 6 chars |
+| metric | Damerau-OSA (transposition = 1) | plain Levenshtein |
+| multi-word input | phrase head must match | rejected outright |
+| two sites equally close | **abstain** | length-gap tie-break |
+
+Damerau-OSA is implemented in SQL (`xiro_edit_osa`) because `levenshtein_less_equal`
+counts a transposition as two edits, so a budget of 1 could never match `reditt` →
+`reddit`. The intent gate from `search/src/intent.rs` is ported too: at most four
+words, no question word, trailing " website" / " official site" stripped, `site:`
+untouched, 64-character ceiling. Without it the registry answered "facebook login"
+with facebook.com and pre-empted the index.
+
+The abstention rule is kept even though it costs a benchmark point: v3's length-gap
+tie-break happened to pick reddit.com over redis.io for `reditt`, and last round that
+was counted as a win. It was not a rule, it was a coincidence — the same tie-break
+sent other queries to the wrong site. Two sites one edit away is genuinely ambiguous,
+and the local engine's answer (show results, redirect nowhere) is the defensible one.
+
+### 5.2 Misspelling correction for ordinary words (`0013`)
+
+`pyhton tutorial` is a conjunction of one term that exists and one that does not; a
+strict tsquery on a term absent from the corpus matches nothing. Ported from
+`search/src/search.rs::correct`: skip words with document frequency ≥ 3, shorter than
+4 characters, or all digits; candidates from a two-character prefix bucket (never a
+full scan); reject length gaps > 2, distances > 2, and exactly-2-edit candidates under
+6 characters; prefer closer, then more frequent; accept only if the candidate is at
+least twice as frequent as what was typed.
+
+Distances are measured against `term_surface` (words as spelled) rather than
+`term_stats` (stems). Stem-based distance is distorted: `hooks` stems to `hook`, one
+edit from `hood`, and `reakt hooks` was being "corrected" to `react hood`. The
+corrector now agrees with the local engine on every case in the parity suite.
+
+Correction runs only when the strict search comes back thin — the local engine
+corrects first and pays an edit-distance pass on every query, including the ones that
+were already fine.
+
+### 5.3 Freshness (`0019`, `0009`)
+
+Local rule: `exp(−age_days/45)`, and **0.0 when there is no publication date**. v3
+used a linear 30-day decay and gave an undated news page full marks, i.e. it treated
+"no date" as "brand new". No date is ever invented anywhere in this code path; a page
+with no `published_at` simply earns nothing. Named as `xiro_freshness()` so it can be
+asserted directly rather than inferred from a result list — which is how the float4
+underflow bug (exp(−large) → 1e−71 → *out of range for type real*) was found, and it
+was failing whole relaxed queries, not just one score.
+
+### 5.4 Relaxation and the registry card's tail (`0017`)
+
+Two behaviours were missing, both visible in the local code and neither in v3:
+
+* **Relax when thin, not only when empty.** `search.rs` relaxes when the strict set
+  is smaller than a page and the query has more than one word. v3 relaxed only on an
+  empty set, so `best online courses for programming` — two strict matches in the
+  whole corpus — never got to the coursera page that answers it.
+* **The card brings the site's own pages with it.** The local engine pins the official
+  card first and *keeps* indexed pages from that site below it. Returning the card
+  alone cost real hits: `bbc news` wants `bbc.com/news`, the card offers `bbc.com/`,
+  and the matching page was not in the response. The card still holds rank 1 at its
+  pinned score.
+
+One parser bug found by the parity suite (`xiro_site_pages` filtered on a parameter
+named `host` that was shadowed by the `r.host` column, making the filter
+`r.host = r.host` and letting a geo.tv page list under a bbc.com card) is fixed and
+covered by a test.
+
+### 5.5 Crawl scheduling (`0018`)
+
+Not a ranking change; it is the other half of gap 2 and it does not affect the
+numbers above (this corpus was crawled before it existed).
+
+The old claim was `order by priority desc` over the whole frontier: one busy news
+domain could take every lease, nothing aged, and a queued URL from a quiet domain
+could wait forever. `xiro_claim_urls_fair()` adds a per-host cap per batch, orders
+hosts by priority × waiting time (so a quiet domain eventually outranks a busy one),
+gives URL-shaped news a decaying bonus, and bounds recrawl (an already-tried URL is
+retried at most daily and never ahead of a URL never fetched). `xiro_news_priority()`
+returns 0 when it knows nothing — it reads a publication date if one exists and
+otherwise only the URL's own shape; it never assumes a page is new.
+
+Measured behaviour (parity suite): 10 queued URLs on one domain at priority 9 and 5
+on quiet domains at priority 1 that have waited 48 h → the busy domain gets 2 leases,
+four quiet domains get 1 each. Before, the busy domain took all six.
 
 ---
 
-## 4. Storage and payload
+## 6. Latency, and the honest regression
 
-| measurement | value |
+| | p50 | p95 | max | mean | cold start |
+|---|---|---|---|---|---|
+| B — v3 (last round) | 376 ms | 1 125 ms | 3 198 ms | — | 855 ms |
+| C — this round | 637 ms | 1 894 ms | 3 966 ms | 858 ms | 1 974 ms |
+| RPC only, c4 (last round) | 317 ms | 1 096 ms | — | — | — |
+
+The database work is the same order as before; the API adds ~60–70 ms on top of it.
+What grew:
+
+1. **A second ranker pass when the strict set is thin.** Relaxation is now the common
+   path for multi-word queries (it is what the local engine does), and the relaxed
+   query matches far more rows.
+2. **Correction** adds an edit-distance pass for those queries (~50 ms warm).
+3. **The card's tail** is a second ranked query for every navigational hit.
+4. Ranker cost is superlinear in candidate count: the 600-document shortlist is
+   re-scored per document, and a relaxed query has ~1 500–2 000 candidates to order.
+
+`rate_limited_retries 0` on the full 257-query run at `--pace 0.9`: no 429s, no
+retries, so none of the latencies above are retry artefacts. p50 rose during the run
+(428 ms at query 50, 637 ms at 257), consistent with the free-plan instance's CPU
+allowance rather than with the rate limiter.
+
+Next round, in order of expected value per hour: trim the shortlist for relaxed
+queries, cache `xiro_correct` results per term, and skip the card tail when the strict
+search already filled the page.
+
+---
+
+## 7. Semantic differences that remain
+
+These are not bugs to be fixed later; they are places where two engines and two
+storage formats cannot be made identical. They are listed so the numbers are not read
+as more than they are.
+
+| difference | effect |
 |---|---|
-| pages imported | 5 028 |
-| domains | 231 |
-| page versions | 5 028 |
-| frontier rows | 6 162 |
-| official registry sites | 234 |
-| database size after import | **93 MB** (18 % of the 500 MB free quota) |
-| CSV export size | 19 MB (pages), 0.5 MB (frontier) |
-| import wall time | **1 m 50 s** |
-| API payload, 10 results | **~1.6 KB** (no body, no headings, no anchors) |
-
-At 18 KB per page the free 500 MB holds roughly **25 000 pages**, or ~16 600
-searches a day within the invocation quota. `search_metadata` had 258 rows / 695
-searches recorded by the end of the runs, so the analytics path works without
-inflating the database.
+| Local is FTS5 over a SQLite file on the same machine; cloud is Postgres over a network. | Latency differs by two orders of magnitude; latency is not compared as a quality measure. |
+| `body_stems` is a de-duplicated term list, so the cloud's `w_tf` is a field-weighted *presence*, not a raw count. | Term frequency inside a body cannot be reproduced without storing the body, which the cloud deliberately does not do (body never leaves Postgres, and is not stored twice). Saturation therefore matters less in the cloud than in FTS5. |
+| Stemmers differ: Snowball via `xiro_stem()` in SQL, FTS5's `porter` in the local index. | A handful of query/document pairs match in one and not the other. Nothing in the 257-query set turned on it. |
+| The local registry (`data/sites.tsv`) and `official_sites` are different tables with different alias lists. | Some navigational queries resolve in one engine and not the other for data reasons, not logic reasons. `bbc news` carries an alias in the cloud registry and not locally, which is why the card answers there and the index answers here. |
+| `xiro_navigational_v2` abstains on equidistant candidates; v3 guessed. | `reditt` is a miss for C that v3 was credited for. One query, by choice. |
+| Cloud keeps a 600-document shortlist before exact bm25 scoring. | A document outside the shortlist cannot be returned however good it is. With ~1 900 relaxed candidates this can in principle drop a result; no case in the 257-query set was observed to change. |
 
 ---
 
-## 5. Verdict
+## 8. Tests
 
-**Not at parity yet, and that gate is doing its job.** The cloud API answers the
-same 257 queries with hit@1 0.358 against 0.393 locally (Δ 3.5 points), five
-empty answers instead of eleven, and a 376 ms median against 3 ms.
+**`cloud/bench/parity_tests.py` — 36 assertions, all passing** (run against the
+deployed database with the local server as reference):
 
-What that means in practice:
+* edit metric: transposition costs 1, bounded distance, empty string;
+* freshness: undated = 0.0, just-published = 1.0, 45 days = 1/e, 15 months ≈ 0,
+  future clamped;
+* registry: exact alias, typed address, one-edit typo, **ambiguous typo must
+  abstain**, question-word and sentence gates, phrase-head rule, unknown brand;
+* correction: five corrected cases and three "leave it alone" cases, each checked
+  against the local engine's own correction when the reference server is up;
+* relaxation: a thin multi-word query relaxes, a single-word query never does;
+* card tail: card first, index pages after it, and only from the same site;
+* crawl fairness: per-host cap, waiting domains get a turn, batch size honoured.
 
-* For a browser on a fast connection the cloud answer is **~0.35 s behind** the
-  local one, and it costs an invocation.
-* The local index is still better at exactly the categories where coverage
-  matters (international, gaming, news, fresh).
-* The cloud is better at nothing yet except typo correction (0.91 vs 0.86) and
-  being available when the machine is not.
+Where the local server is not running the cross-checks are reported as **skipped**,
+never as passed.
 
-Recommendation for the next round, in order:
+**Rust tests: not re-run in this environment.** This sandbox has rustc 1.85.1 and the
+locked dependency set (`icu_normalizer 2.4.0` and friends) requires 1.88+; installing
+a newer toolchain failed here (the runtime killed the download). No Rust file was
+touched this round — `git status` shows changes only under `cloud/` and `docs/` — and
+the local engine is byte-identical to `083f015`. The 76 tests run in CI
+(`cargo test --manifest-path search/Cargo.toml`) on every push.
 
-1. Keep the bundled index as the default. Do not switch.
-2. Close the tie-break gap (term frequency table) and the freshness gap (news
-   priority in the frontier). Both are small and both are measured.
-3. Only then build the browser integration (a `--cloud` mode in `xiro-search
-   serve` that proxies `/api/search` to the function) and re-run this exact
-   benchmark, plus Windows CI.
-4. Decide about the free plan's 7-day pause before anything depends on it: an
-   uptime check, or Pro.
+**Commit: the HEAD of `master` when this report was written** (`git log -1`; it sits
+directly on top of `083f015`, the round-7 commit). **Not pushed, no CI run URL.** The
+sandbox has no GitHub credential (`~/.git-credentials` absent, no `gh_token` in the
+environment, no token in `.git/config`), and `git push` fails authentication. To
+trigger CI and get the run URL:
+
+```
+cd xiro-browser
+git push https://<token>@github.com/tahiruplayz/xiro-browser.git master
+```
+
+The workflow is `.github/workflows/windows-build.yml`; the `cargo test` steps are the
+ones that matter here, and nothing outside `cloud/` and `docs/` changed.
+
+Rate limiting and concurrency: the 257-query API run recorded `rate_limited_retries
+0` at `--pace 0.9`; the RPC-level concurrency numbers from last round (c4: p50 317 ms
+/ p95 1 096 ms, 6.9 rps; c8: p50 310 ms / p95 1 044 ms, 16.0 rps, no errors) still
+describe the transport, and are not re-claimed here as a measurement of the new
+ranker.
+
+---
+
+## 9. Storage and quota
+
+| | before this round | now |
+|---|---|---|
+| database | 93 MB | **222 MB** (44 % of the 500 MB free-plan quota) |
+| pages | 5 028 | 5 028 |
+| `page_terms` | — | 968 682 rows, 100 MB |
+| `term_stats` / `term_surface` | — | 73 758 / 34 630 rows, 7.8 MB / 2.8 MB |
+
+The term index costs ~25 KB per page (rows + both indexes). At the measured average
+that leaves room for roughly **11 000 more pages** before the quota, which is the
+number that matters for the next crawl round. `xiro_rebuild_term_index()` truncates
+and rebuilds both term tables, so the space is reclaimable and the migration stays
+additive and reversible: dropping `page_terms`, `term_stats`, `term_surface`,
+`crawl_host_state` and `xiro_settings` returns the database to its round-7 shape and
+nothing else consults them except the ranker that would then need to be pointed back
+at `xiro_search`.
+
+Rebuild cost: 2 min 7 s, run with `set statement_timeout='900s'` (the project default
+is 2 min and the rebuild exceeds it).
+
+---
+
+## 10. Verdict
+
+Parity against the stated success criteria — *cloud matches or exceeds local
+hit@1/@5/@10 on the unchanged set, no significant category regression, no fabricated
+improvements, local search untouched*:
+
+* hit@1 **.393 = .393** (equal), hit@5 **.420 vs .416**, hit@10 **.428 vs .420**;
+* per category (hit@1 / hit@10, local → cloud):
+  education .18/.18 → .18/.18; fresh .07/.07 → .00/.07; gaming .33/.33 → .33/.33;
+  informational .26/.37 → .32/.37; international .35/.40 → .35/.40; brand .81/.81 →
+  .81/.81; typo .86/.86 → .86/.86; news .40/.50 → .40/.50; pakistan .42/.42 →
+  .42/.42; programming .23/.31 → .26/.34; topic .06/.06 → .00/.12;
+* one query of one category moves down at hit@1 (fresh, 1 → 0) and one moves down in
+  topic (1 → 0) while topic gains at hit@10; both are single-query moves in
+  categories of 15–17 queries, and no category loses at hit@10;
+* no weight, threshold or label was touched to produce any of it;
+* the local engine is unchanged and remains the default; **browser cloud-mode
+  integration was not started**, per instruction.
+
+**Not done, and not claimed:** the crawl-fairness work is deployed and tested but the
+corpus has not been recrawled, so it has no effect on any number in this report. The
+latency regression is real (§6). And `reditt` is now a miss by design, on the same
+reasoning that says a search engine should not redirect an ambiguous typo
+(§5.1).
