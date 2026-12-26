@@ -107,6 +107,14 @@ except when the index has little to say (< 3 results) or only matched by relaxin
 the query, in which case it leads. The rule is about how weak the local answer
 is, not about which provider answered.
 
+**One exception, and it is absolute:** for a navigational query
+(`response.intent == "navigational"` — the person typed a destination) the official
+card stays first and the web block never leads, however thin the index is. A live
+run caught this: `roblox` had two index results, so the block moved above the
+official card and the page answered the wrong question. Both halves of the rule are
+now tests (`a_navigational_query_keeps_the_official_card_above_the_web_block`,
+`a_thin_informational_query_leads_with_the_web_block`).
+
 ## 6. Caching
 
 `WebCache`: 90 s TTL, 128 queries, 12 results per query, keyed by query + page.

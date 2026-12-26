@@ -554,7 +554,12 @@ Pages that only mention it are left out of a navigational result.</p>",
             // The web block leads when the index has little to say — fewer than
             // three results, or a result set that only matched after relaxing
             // the query. A weak answer first is worse than an honest one second.
-            let thin_index = local_count < 3 || response.relaxed;
+            //
+            // Never for a navigational query: when the person typed a
+            // destination, the official address is the answer and nothing may
+            // be placed above it.
+            let navigational = response.intent == "navigational";
+            let thin_index = !navigational && (local_count < 3 || response.relaxed);
             let lead = (has_web || section.state == ProviderState::Pending) && thin_index;
             if lead {
                 (block, String::new())
@@ -934,5 +939,98 @@ mod tests {
     fn a_timeout_is_explained_rather_than_hidden() {
         let html = web_section_html(&section(ProviderState::Timeout, Vec::new()));
         assert!(html.contains("did not answer in time"));
+    }
+
+    fn response_with(intent: &str, results: Vec<crate::search::SearchResult>, relaxed: bool) -> SearchResponse {
+        SearchResponse {
+            query: "roblox".to_string(),
+            total: results.len() as i64,
+            page: 1,
+            per_page: 10,
+            pages: 1,
+            elapsed_ms: 1.4,
+            corrected: None,
+            relaxed,
+            results,
+            related: Vec::new(),
+            took_candidates: 0,
+            intent: intent.to_string(),
+            provider: None,
+        }
+    }
+
+    fn official_card() -> crate::search::SearchResult {
+        crate::search::SearchResult {
+            rank: 1,
+            id: -1,
+            url: "https://www.roblox.com/".to_string(),
+            title: "Roblox".to_string(),
+            host: "roblox.com".to_string(),
+            breadcrumb: "roblox.com".to_string(),
+            description: "Game platform and creation tool.".to_string(),
+            kind: "registry".to_string(),
+            image: None,
+            video: None,
+            published_at: None,
+            words: 0,
+            score: 0.0,
+            matched_terms: 0,
+            source: "registry".to_string(),
+            indexed: false,
+            engine: None,
+        }
+    }
+
+    fn indexed_row(url: &str) -> crate::search::SearchResult {
+        let mut row = official_card();
+        row.kind = "index".to_string();
+        row.source = "index".to_string();
+        row.url = url.to_string();
+        row.indexed = true;
+        row
+    }
+
+    #[test]
+    fn a_navigational_query_keeps_the_official_card_above_the_web_block() {
+        // Two results only — thin enough that a non-navigational query would
+        // lead with the web — but the person named a destination, so the
+        // official address must stay first.
+        let response = response_with(
+            "navigational",
+            vec![official_card(), indexed_row("https://www.roblox.com/games")],
+            false,
+        );
+        let web = section(
+            ProviderState::Ok,
+            vec![
+                row("https://www.roblox.com/login", "Log in to Roblox", "", "bing"),
+                row("https://play.google.com/store/apps/details?id=com.roblox", "Roblox - Google Play", "", "bing"),
+                row("https://about.roblox.com/", "About Roblox", "", "bing"),
+            ],
+        );
+        let html = results_page(&response, "all", Some(&web));
+        let card = html.find("official site").expect("the card is rendered");
+        let block = html.find("From the web").expect("the block is rendered");
+        assert!(card < block, "the web block was placed above the official card");
+    }
+
+    #[test]
+    fn a_thin_informational_query_leads_with_the_web_block() {
+        let response = response_with(
+            "informational",
+            vec![indexed_row("https://example.org/a")],
+            false,
+        );
+        let web = section(
+            ProviderState::Ok,
+            vec![row("https://en.wikipedia.org/wiki/Roblox", "Roblox - Wikipedia", "", "bing")],
+        );
+        let html = results_page(&response, "all", Some(&web));
+        let block = html.find("From the web").expect("the block is rendered");
+        let first_index_row = html.find("https://example.org/a").expect("the row is rendered");
+        assert!(
+            block < first_index_row,
+            "a one-result non-navigational answer should show the web block first"
+        );
     }
 }

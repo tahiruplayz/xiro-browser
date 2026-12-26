@@ -36,6 +36,39 @@ Optional: `--searxng-timeout-ms 2500` (default 2 500 ms, floor 250 ms).
 At startup the service prints which provider it is using, or that none is
 configured. That line is the truth the result pages report.
 
+### Verified against a live instance
+
+Everything in this document was exercised against a **real** SearXNG built from
+upstream source (`b034a41`) on 2026-12-22, not only against the stand-in used by
+the tests: 175 queries, 175 answers, real web results, `web · bing` attribution in
+the page. Numbers and screenshots: [XIRO_WEB_EVAL.md](XIRO_WEB_EVAL.md).
+
+Two things that run taught us, both documented rather than smoothed over:
+
+* the instance's own JSON reported
+  `unresponsive_engines: [["duckduckgo", "Suspended: access denied"], ["google", "Suspended: access denied"]]`
+  — from a datacenter IP, two of the four configured engines refuse to answer, and
+  every result came from Bing and Wikipedia. The software was free and worked; the
+  *engines* decided what "working" meant.
+* with one general engine instead of three, some informational queries get a
+  mediocre web answer (a dictionary entry for "how to use github actions"). XIRO
+  labels it honestly instead of hiding it, but the fix is more engines, not more
+  code.
+
+### Without Docker
+
+Docker is the supported route, but the source tree runs fine for a trial:
+
+```bash
+git clone --depth 1 https://github.com/searxng/searxng.git && cd searxng
+pip install -r requirements.txt
+SEARXNG_SETTINGS_PATH=/path/to/settings.yml SEARXNG_SECRET=$(openssl rand -hex 32) \
+  python -m searx.webapp          # binds per server.bind_address / server.port
+```
+
+That is the Flask development server — fine for one person on localhost, not for
+anything public.
+
 ---
 
 ## 2. A SearXNG that answers JSON

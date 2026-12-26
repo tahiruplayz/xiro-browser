@@ -207,3 +207,21 @@ If any of these appear on Windows, treat them as real bugs.
 - **The mock's ~44 ms provider latency is an artefact.** Python's
   `BaseHTTPRequestHandler` writes headers and body separately, which interacts
   with delayed ACKs; a real instance's latency is dominated by its engines.
+- **Which engines answer depends on the host, not on XIRO.** The live round ran
+  against a self-hosted instance from a datacenter IP; SearXNG reported
+  `duckduckgo` and `google` as *"Suspended: access denied"* and every result came
+  from Bing and Wikipedia. A home connection usually keeps all of them. The 175
+  live numbers in [XIRO_WEB_EVAL.md](XIRO_WEB_EVAL.md) are a floor for that reason.
+- **With one working engine, informational web answers can be poor.** "how to use
+  github actions" surfaced a dictionary entry for "use" in the web block on the
+  live run. It is labelled external and does not displace the index results, which
+  is the honest behaviour available; better engines fix it, not more code.
+- **The web block never leads a navigational query.** This was found in a live
+  screenshot (`roblox` had two index results, so the block jumped above the
+  official card) and fixed with a rule plus two tests. It is listed here because
+  it is a class of bug worth watching: anything that reorders results must be
+  checked against `response.intent`.
+- **No live provider test runs on Windows CI.** The workflow builds, runs 65
+  search tests and the 36-case self-test, but it has no SearXNG instance, so the
+  provider is only exercised by the in-process tests there. The page's web half on
+  Windows is unverified against a live instance.

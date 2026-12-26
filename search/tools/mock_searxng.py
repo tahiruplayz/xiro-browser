@@ -32,6 +32,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # query fragment -> [(url, title, snippet, engine)]
 KNOWN = {
+    "roblox": [("https://www.roblox.com/", "Roblox", "Imagine, create and play together.", "bing")],
+    "minecraft": [
+        ("https://www.minecraft.net/", "Minecraft", "Official Minecraft site.", "bing"),
+        ("https://www.minecraft.net/en-us/download", "Download Minecraft", "Get the game.", "bing"),
+    ],
+    "minecraft pvp": [("https://www.minecraft.net/", "Minecraft", "Official site.", "bing")],
+    "lunar": [("https://www.lunarclient.com/", "Lunar Client", "Minecraft client.", "bing")],
+    "google maps": [("https://maps.google.com/", "Google Maps", "Find local businesses and directions.", "google")],
+    "maps": [("https://maps.google.com/", "Google Maps", "Find local businesses and directions.", "google")],
+    "youtube music": [("https://music.youtube.com/", "YouTube Music", "A music streaming service.", "google")],
     "youtube": [
         ("https://www.youtube.com/", "YouTube", "Enjoy the videos and music you love.", "google"),
         ("https://m.youtube.com/", "YouTube Mobile", "YouTube on your phone.", "google"),

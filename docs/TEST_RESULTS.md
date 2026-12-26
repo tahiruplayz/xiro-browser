@@ -1,5 +1,48 @@
 # Test results
 
+## 2026-12-22 — hybrid web search milestone (round 6), local run
+
+```
+cd search && cargo test --release   → 65 passed, 0 failed   (2 new: page-order rules)
+```
+
+The two new tests pin the placement rule the live screenshots exposed: a
+navigational query keeps the official card above the web block even when the
+index is thin, and a thin informational query leads with the web block.
+
+### Regression check on the preserved sets (baseline `8bca328`)
+
+Same index, same machine; the baseline is a release build from a worktree at
+`8bca328`, the current build is `a548bad` + this round's changes.
+
+| set | cases | baseline hit@1 / @10 | current hit@1 / @10 | better | same | worse |
+|---|---|---|---|---|---|---|
+| `queries.tsv` | 39 | 0.462 / 0.769 | **0.513 / 0.795** | 2 | 37 | **0** |
+| `navigational.tsv` | 186 | 0.269 / 0.306 | **1.000 / 1.000** | 136 | 50 | **0** |
+| `coverage.tsv` | 120 | 0.450 / 0.675 | **0.467 / 0.675** | 2 | 118 | **0** |
+
+`sqlite` #2 → #1, `electron documentation` miss → #1,
+`postgresql select distinct` #3 → #1, `sqlite fts5 match` #5 → #1. Nothing
+regressed; `rust programming language` still misses its Wikipedia label both
+before and after (the pin changed which wrong answer is first). Details in
+[XIRO_WEB_EVAL.md](XIRO_WEB_EVAL.md) §7.
+
+### Hybrid web layer, 175 held-out queries (live instance + failure matrix)
+
+Full report: [XIRO_WEB_EVAL.md](XIRO_WEB_EVAL.md). The live row is a self-hosted
+SearXNG (upstream source, JSON enabled) answering with real engines.
+
+| provider | hit@1 | hit@10 | zero-result | P50 | P95 | availability |
+|---|---|---|---|---|---|---|
+| none | 0.440 | 0.469 | 9 / 175 | 2.3 ms | — | — |
+| **live SearXNG** | 0.463 | **0.714** | **0 / 175** | **143.5 ms** | **344.3 ms** | 175/175 |
+| stand-in `/ok` | 0.480 | 0.789 | 0 / 175 | 44.0 ms | 44.2 ms | 175/175 |
+| flaky (84 %) | 0.474 | 0.743 | 1 / 175 | 44.0 ms | 1 444 ms | 147/175 |
+| 403 / anti-bot HTML / refused / 10 s slow | 0.440 | 0.469 | 9 / 175 | 1.7–2 501 ms | — | 0/175 |
+
+Page latency is independent of the provider: **7–13 ms** with a dead, slow or
+misconfigured instance, because the web block loads after the page is sent.
+
 ## 2026-12-22 — web search round (run 51832135997, commit c397fe9): 36 passed, 0 failed
 
 The Windows job is green on the first attempt for this commit: **`Passed 36 ·
