@@ -1,4 +1,4 @@
-# Release candidate — round 9
+# Release candidate — round 10 (supersedes round 9)
 
 **Commit:** `9e8732a4e634f77917498b6aef259f493e748534` (`Round 9: cloud search in the
 browser, latency measured (failed), docs`), tree clean, parent `9516308`.
@@ -93,3 +93,33 @@ never a blank page).
 2. Idle RAM/CPU, startup, search CPU, installer size, index size on the real build.
 3. Sitemap/RSS/Atom discovery and a recrawl of the corpus.
 4. The 18-scenario failure matrix on a real installation.
+
+
+---
+
+## Round 10 addendum
+
+**Commit:** `46292f9` on top of the round-9 work, tree clean.
+
+**Tests re-run after the round-10 changes:** `cargo test -p xiro-core` **112 passed**,
+`cargo test --manifest-path search/Cargo.toml` **76 passed**, `tsc --noEmit` clean,
+`vite build` succeeded, cloud parity **36/36** on the expanded corpus.
+
+**Coverage:** 708 seeded domains crawled → 1 480 pages from 256 domains, 1 269 new
+pages and 214 new domains imported. Cloud index: 6 297 pages, 445 domains, 276 MB of
+500 MB. Per-category table in `docs/XIRO_SEARCH_COVERAGE.md`. The 1 000-domain /
+10 000-page targets were not reached, and the document says so.
+
+**Latency:** warm p50 ≈ 1.1 s on the larger index (1 017/1 480/1 128/1 061/1 135/1 400
+and 1 052/1 154/369/1 065/984/1 296 ms over two passes) — unchanged within noise from
+the 1 049 ms of round 9. Cold first queries 2.5–6.3 s. No improvement is claimed.
+
+**Browser:** performance modes (performance/balanced/quality) with real CSS, wallpaper
+and settings effects; cloud-only + fallback-off no longer starts the local stack.
+
+**Still blocked, unchanged:** the Windows installer. Linux sandbox, 1 GB RAM, no
+Windows, no credential. `.github/workflows/windows-build.yml` builds and verifies it
+the moment the branch is pushed with a token; `docs/XIRO_CLOUD_BENCH.md` §12.5 and
+the notes in this file's "Blocked" section name that as the single manual step.
+There is no installer filename, size or SHA256 to report, and inventing one would be
+a lie about the one thing this task asked for.
