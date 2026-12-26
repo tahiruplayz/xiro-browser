@@ -1,0 +1,23 @@
+XIRO Browser — installation check
+
+OS:        Windows 10.0.26100.0 (AMD64)
+Memory:    16 GB
+Directory: D:\a\xiro-browser\xiro-browser\target\release
+
+Files
+- ok: xiro-browser.exe — 14,353,920 bytes at D:\a\xiro-browser\xiro-browser\target\release\xiro-browser.exe
+- ok: xiro-search.exe — 6,768,640 bytes at D:\a\xiro-browser\xiro-browser\target\release\xiro-search.exe
+- info: search index — 81.2 MB at D:\a\xiro-browser\xiro-browser\target\release\xiro-search-index.db
+- ok: search index is not empty — 4897 pages indexed
+
+Runtime
+- info: WebView2 runtime — 158.0.4370.61
+- info: DLLs beside the browser — none, as expected (WebView2 is the system runtime)
+- info: log file — %LOCALAPPDATA%\com.xiro.browser\xiro.log
+
+Starting the search engine on a free port
+  (serving a copy of the shipped index: D:\a\xiro-browser\xiro-browser\target\release\xiro-search-index.db)
+- ok: search engine answers /api/stats — port 53755, 0.6s, 4897 documents, 233 hosts
+- ok: the shipped index answers a query — 'browser' returned 10 result(s)
+
+All checks passed.

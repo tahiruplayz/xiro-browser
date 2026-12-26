@@ -1,0 +1,368 @@
+crawling 631 seed(s): max 6000 pages, 25 per host, 60 ms delay, depth 2, 40 sitemap page(s) per host
+  sitemap: archivesfoundation.org listed 40 page(s)
+  sitemap: 1password.com listed 40 page(s)
+  sitemap: archive.org listed 40 page(s)
+  sitemap: afro.who.int listed 40 page(s)
+  sitemap: blogs.loc.gov listed 1 page(s)
+  sitemap: blog.rust-lang.org listed 40 page(s)
+  sitemap: ask.loc.gov listed 40 page(s)
+  sitemap: asana.com listed 40 page(s)
+  sitemap: arynews.tv listed 40 page(s)
+  sitemap: backlog.com listed 14 page(s)
+  sitemap: caselaw.nationalarchives.gov.uk listed 23 page(s)
+  sitemap: claude.com listed 40 page(s)
+  sitemap: developer.mozilla.org listed 10 page(s)
+  sitemap: dev.to listed 40 page(s)
+  sitemap: docs.python.org listed 7 page(s)
+  sitemap: docs.rs listed 40 page(s)
+  sitemap: discuss.kubernetes.io listed 4 page(s)
+  sitemap: discuss.python.org listed 22 page(s)
+  sitemap: discord.com listed 40 page(s)
+  sitemap: donate.python.org listed 13 page(s)
+  sitemap: docsteach.org listed 37 page(s)
+  sitemap: github.com listed 40 page(s)
+  sitemap: ftna.org.uk listed 19 page(s)
+  sitemap: freedomplane.org listed 1 page(s)
+  sitemap: interactive.aljazeera.com listed 40 page(s)
+  sitemap: itch.io listed 40 page(s)
+  sitemap: internals.rust-lang.org listed 3 page(s)
+  sitemap: library-of-congress-shop.myshopify.com listed 5 page(s)
+  sitemap: kubernetes.io listed 40 page(s)
+  sitemap: learn.microsoft.com listed 40 page(s)
+  sitemap: lfprojects.org listed 15 page(s)
+  sitemap: minecraft.wiki listed 32 page(s)
+  sitemap: narations.blogs.archives.gov listed 1 page(s)
+  sitemap: medium.com listed 40 page(s)
+  sitemap: nationalarchivestrust.org.uk listed 6 page(s)
+  sitemap: nodejs.org listed 40 page(s)
+  sitemap: ocw.mit.edu listed 9 page(s)
+  sitemap: opensource.org listed 2 page(s)
+  sitemap: openjsf.org listed 40 page(s)
+  sitemap: openstax.org listed 40 page(s)
+  sitemap: openknowledge.worldbank.org listed 40 page(s)
+  sitemap: projects.worldbank.org listed 2 page(s)
+  sitemap: pkg.go.dev listed 40 page(s)
+  sitemap: polypane.app listed 40 page(s)
+  sitemap: pypi.org listed 40 page(s)
+  sitemap: science.nasa.gov listed 40 page(s)
+  sitemap: rustfoundation.org listed 40 page(s)
+  sitemap: research.un.org listed 40 page(s)
+  sitemap: redis.io listed 40 page(s)
+  sitemap: slack.com listed 40 page(s)
+  sitemap: screen.studio listed 40 page(s)
+  sitemap: shop.nationalarchives.gov.uk listed 4 page(s)
+  sitemap: splice.com listed 18 page(s)
+  sitemap: snapcraft.io listed 9 page(s)
+  sitemap: targets.worldbank.org listed 13 page(s)
+  sitemap: support.theguardian.com listed 2 page(s)
+  sitemap: ucr.fbi.gov listed 40 page(s)
+  sitemap: tribune.com.pk listed 40 page(s)
+  sitemap: tomcat.apache.org listed 40 page(s)
+  sitemap: training.linuxfoundation.org listed 40 page(s)
+  sitemap: v2.tauri.app listed 40 page(s)
+  sitemap: users.rust-lang.org listed 40 page(s)
+  sitemap: vimeo.com listed 20 page(s)
+  sitemap: www.bbc.co.uk listed 40 page(s)
+  sitemap: www.aljazeera.com listed 40 page(s)
+  sitemap: www.allrecipes.com listed 39 page(s)
+  sitemap: www.aliexpress.com listed 40 page(s)
+  sitemap: www.bbcgoodfood.com listed 40 page(s)
+  sitemap: www.census.gov listed 40 page(s)
+  sitemap: www.fda.gov listed 3 page(s)
+  sitemap: www.cnn.com listed 40 page(s)
+  sitemap: www.dawn.com listed 40 page(s)
+  sitemap: www.edx.org listed 40 page(s)
+  sitemap: www.geo.tv listed 40 page(s)
+  sitemap: www.coursera.org listed 5 page(s)
+  sitemap: www.ebay.com listed 40 page(s)
+  sitemap: www.fifa.com listed 40 page(s)
+  sitemap: www.gutenberg.org listed 40 page(s)
+  sitemap: www.nationalarchives.gov.uk listed 40 page(s)
+  sitemap: www.icc-cricket.com listed 40 page(s)
+  sitemap: www.ign.com listed 40 page(s)
+  sitemap: www.khanacademy.org listed 1 page(s)
+  sitemap: www.theguardian.com listed 40 page(s)
+  sitemap: www.thenews.com.pk listed 40 page(s)
+  sitemap: www.seriouseats.com listed 8 page(s)
+  sitemap: www.roblox.com listed 40 page(s)
+  sitemap: www.twitch.tv listed 17 page(s)
+  sitemap: www.postgresql.org listed 40 page(s)
+  sitemap: www.pcgamer.com listed 20 page(s)
+  sitemap: www.usa.gov listed 40 page(s)
+  sitemap: www.worldbank.org listed 14 page(s)
+  sitemap: www.wto.org listed 40 page(s)
+  sitemap: www.youtube.com listed 6 page(s)
+  sitemap: www.usgs.gov listed 3 page(s)
+  sitemap: www.w3schools.com listed 4 page(s)
+  sitemap: www.walmart.com listed 40 page(s)
+  sitemaps: 2772 page(s) queued from seeded hosts in 134.2s
+  … 25/6000 pages fetched
+  … 50/6000 pages fetched
+  … 75/6000 pages fetched
+  … 100/6000 pages fetched
+  … 125/6000 pages fetched
+  … 150/6000 pages fetched
+  … 175/6000 pages fetched
+  … 200/6000 pages fetched
+  … 225/6000 pages fetched
+  … 250/6000 pages fetched
+  … 275/6000 pages fetched
+  … 300/6000 pages fetched
+  … 325/6000 pages fetched
+  … 350/6000 pages fetched
+  … 375/6000 pages fetched
+  … 400/6000 pages fetched
+  … 425/6000 pages fetched
+  … 450/6000 pages fetched
+  … 475/6000 pages fetched
+  … 500/6000 pages fetched
+  … 525/6000 pages fetched
+  … 550/6000 pages fetched
+  … 575/6000 pages fetched
+  … 600/6000 pages fetched
+  … 625/6000 pages fetched
+  … 650/6000 pages fetched
+  … 675/6000 pages fetched
+  … 700/6000 pages fetched
+  … 725/6000 pages fetched
+  … 750/6000 pages fetched
+  … 775/6000 pages fetched
+  … 800/6000 pages fetched
+  … 825/6000 pages fetched
+  … 850/6000 pages fetched
+  … 875/6000 pages fetched
+  … 900/6000 pages fetched
+  … 925/6000 pages fetched
+  … 950/6000 pages fetched
+  … 975/6000 pages fetched
+  … 1000/6000 pages fetched
+  … 1025/6000 pages fetched
+  … 1050/6000 pages fetched
+  … 1075/6000 pages fetched
+  … 1100/6000 pages fetched
+  … 1125/6000 pages fetched
+  … 1150/6000 pages fetched
+  … 1175/6000 pages fetched
+  … 1200/6000 pages fetched
+  … 1225/6000 pages fetched
+  … 1250/6000 pages fetched
+  … 1275/6000 pages fetched
+  … 1300/6000 pages fetched
+  … 1325/6000 pages fetched
+  … 1350/6000 pages fetched
+  … 1375/6000 pages fetched
+  … 1400/6000 pages fetched
+  … 1425/6000 pages fetched
+  … 1450/6000 pages fetched
+  … 1475/6000 pages fetched
+  … 1500/6000 pages fetched
+  … 1525/6000 pages fetched
+  … 1550/6000 pages fetched
+  … 1575/6000 pages fetched
+  … 1600/6000 pages fetched
+  … 1625/6000 pages fetched
+  … 1650/6000 pages fetched
+  … 1675/6000 pages fetched
+  … 1700/6000 pages fetched
+  … 1725/6000 pages fetched
+  … 1750/6000 pages fetched
+  … 1775/6000 pages fetched
+  … 1800/6000 pages fetched
+  … 1825/6000 pages fetched
+  … 1850/6000 pages fetched
+  … 1875/6000 pages fetched
+  … 1900/6000 pages fetched
+  … 1925/6000 pages fetched
+  … 1950/6000 pages fetched
+  … 1975/6000 pages fetched
+  … 2000/6000 pages fetched
+  … 2025/6000 pages fetched
+  … 2050/6000 pages fetched
+  … 2075/6000 pages fetched
+  … 2100/6000 pages fetched
+  … 2125/6000 pages fetched
+  … 2150/6000 pages fetched
+  … 2175/6000 pages fetched
+  … 2200/6000 pages fetched
+  … 2225/6000 pages fetched
+  … 2250/6000 pages fetched
+  … 2275/6000 pages fetched
+  … 2300/6000 pages fetched
+  … 2325/6000 pages fetched
+  … 2350/6000 pages fetched
+  … 2375/6000 pages fetched
+  … 2400/6000 pages fetched
+  … 2425/6000 pages fetched
+  … 2450/6000 pages fetched
+  … 2475/6000 pages fetched
+  … 2500/6000 pages fetched
+  … 2525/6000 pages fetched
+  … 2550/6000 pages fetched
+  … 2575/6000 pages fetched
+  … 2600/6000 pages fetched
+  … 2625/6000 pages fetched
+  … 2650/6000 pages fetched
+  … 2675/6000 pages fetched
+  … 2700/6000 pages fetched
+  … 2725/6000 pages fetched
+  … 2750/6000 pages fetched
+  … 2775/6000 pages fetched
+  … 2800/6000 pages fetched
+  … 2825/6000 pages fetched
+  … 2850/6000 pages fetched
+  … 2875/6000 pages fetched
+  … 2900/6000 pages fetched
+  … 2925/6000 pages fetched
+  … 2950/6000 pages fetched
+  … 2975/6000 pages fetched
+  … 3000/6000 pages fetched
+  … 3025/6000 pages fetched
+  … 3050/6000 pages fetched
+  … 3075/6000 pages fetched
+  … 3100/6000 pages fetched
+  … 3125/6000 pages fetched
+  … 3150/6000 pages fetched
+  … 3175/6000 pages fetched
+  … 3200/6000 pages fetched
+  … 3225/6000 pages fetched
+  … 3250/6000 pages fetched
+  … 3275/6000 pages fetched
+  … 3300/6000 pages fetched
+  … 3325/6000 pages fetched
+  … 3350/6000 pages fetched
+  … 3375/6000 pages fetched
+  … 3400/6000 pages fetched
+  … 3425/6000 pages fetched
+  … 3450/6000 pages fetched
+  … 3475/6000 pages fetched
+  … 3500/6000 pages fetched
+  … 3525/6000 pages fetched
+  … 3550/6000 pages fetched
+  … 3575/6000 pages fetched
+  … 3600/6000 pages fetched
+  … 3625/6000 pages fetched
+  … 3650/6000 pages fetched
+  … 3675/6000 pages fetched
+  … 3700/6000 pages fetched
+  … 3725/6000 pages fetched
+  … 3750/6000 pages fetched
+  … 3775/6000 pages fetched
+  … 3800/6000 pages fetched
+  … 3825/6000 pages fetched
+  … 3850/6000 pages fetched
+  … 3875/6000 pages fetched
+  … 3900/6000 pages fetched
+  … 3925/6000 pages fetched
+  … 3950/6000 pages fetched
+  … 3975/6000 pages fetched
+  … 4000/6000 pages fetched
+  … 4025/6000 pages fetched
+  … 4050/6000 pages fetched
+  … 4075/6000 pages fetched
+  … 4100/6000 pages fetched
+  … 4125/6000 pages fetched
+  … 4150/6000 pages fetched
+  … 4175/6000 pages fetched
+  … 4200/6000 pages fetched
+  … 4225/6000 pages fetched
+  … 4250/6000 pages fetched
+  … 4275/6000 pages fetched
+  … 4300/6000 pages fetched
+  … 4325/6000 pages fetched
+  … 4350/6000 pages fetched
+  … 4375/6000 pages fetched
+  … 4400/6000 pages fetched
+  … 4425/6000 pages fetched
+  … 4450/6000 pages fetched
+  … 4475/6000 pages fetched
+  … 4500/6000 pages fetched
+  … 4525/6000 pages fetched
+  … 4550/6000 pages fetched
+  … 4575/6000 pages fetched
+  … 4600/6000 pages fetched
+  … 4625/6000 pages fetched
+  … 4650/6000 pages fetched
+  … 4675/6000 pages fetched
+  … 4700/6000 pages fetched
+  … 4725/6000 pages fetched
+  … 4750/6000 pages fetched
+  … 4775/6000 pages fetched
+  … 4800/6000 pages fetched
+  … 4825/6000 pages fetched
+  … 4850/6000 pages fetched
+  … 4875/6000 pages fetched
+  … 4900/6000 pages fetched
+  … 4925/6000 pages fetched
+  … 4950/6000 pages fetched
+  … 4975/6000 pages fetched
+  … 5000/6000 pages fetched
+  … 5025/6000 pages fetched
+  … 5050/6000 pages fetched
+  … 5075/6000 pages fetched
+  … 5100/6000 pages fetched
+  … 5125/6000 pages fetched
+  … 5150/6000 pages fetched
+  … 5175/6000 pages fetched
+  … 5200/6000 pages fetched
+  … 5225/6000 pages fetched
+  … 5250/6000 pages fetched
+  … 5275/6000 pages fetched
+  … 5300/6000 pages fetched
+  … 5325/6000 pages fetched
+  … 5350/6000 pages fetched
+  … 5375/6000 pages fetched
+  … 5400/6000 pages fetched
+  … 5425/6000 pages fetched
+  … 5450/6000 pages fetched
+  … 5475/6000 pages fetched
+  … 5500/6000 pages fetched
+  … 5525/6000 pages fetched
+  … 5550/6000 pages fetched
+  … 5575/6000 pages fetched
+  … 5600/6000 pages fetched
+  … 5625/6000 pages fetched
+  … 5650/6000 pages fetched
+  … 5675/6000 pages fetched
+  … 5700/6000 pages fetched
+  … 5725/6000 pages fetched
+  … 5750/6000 pages fetched
+  … 5775/6000 pages fetched
+  … 5800/6000 pages fetched
+  … 5825/6000 pages fetched
+  … 5850/6000 pages fetched
+  … 5875/6000 pages fetched
+  … 5900/6000 pages fetched
+  … 5925/6000 pages fetched
+  … 5950/6000 pages fetched
+  … 5975/6000 pages fetched
+  … 6000/6000 pages fetched
+fetched 6009 pages, indexed 4463, refreshed 0, near-duplicates 925, noindex 92, robots-blocked 112, errors 303, non-HTML 239, 1225.2 MiB in 492.8s
+documents        4897
+sites            233
+words indexed    6419380
+links mapped     175771
+news pages       876
+pages w/ images  4602
+pages w/ video   40
+vocabulary       81044
+last crawl       1798275188
+  en.wikipedia.org                         401
+  developer.mozilla.org                    109
+  science.nasa.gov                         105
+  learn.microsoft.com                      92
+  plus.nasa.gov                            82
+  arxiv.org                                79
+  en.wiktionary.org                        75
+  www.sqlite.org                           68
+  nodejs.org                               68
+  docs.python.org                          63
+  www.bbcgoodfood.com                      60
+  pkg.go.dev                               53
+  go.dev                                   51
+  tribune.com.pk                           50
+  www.geo.tv                               48
+  www.gutenberg.org                        47
+  www.nasa.gov                             45
+  www.dawn.com                             38
+  sqlite.org                               37
+  apr.apache.org                           25

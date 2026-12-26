@@ -1,0 +1,591 @@
+**********************
+PowerShell transcript start
+Start time: 20261226084444
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Program Files\PowerShell\7\pwsh.dll -command . 'D:\a\_temp\218f818b-0eea-4e8b-8e1e-864b02d87daa.ps1'
+Process ID: 6164
+PSVersion: 7.6.11
+PSEdition: Core
+GitCommitId: 7.6.11
+OS: Microsoft Windows 10.0.26100
+Platform: Win32NT
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1, 6.0, 7.0
+PSRemotingProtocolVersion: 2.4
+SerializationVersion: 1.1.0.1
+WSManStackVersion: 3.0
+**********************
+
+=== Checking the toolchain
+Node v20.20.2, rustc 1.101.0 (4fe83d837 2026-12-22), 16 GB RAM
+
+=== Installing JavaScript dependencies
+
+
+=== Building the XIRO Search engine
+> cargo build --release --manifest-path search/Cargo.toml
+   Compiling xiro-search v0.1.0 (D:\a\xiro-browser\xiro-browser\search)
+warning: field `id` is never read
+  --> src\db.rs:47:9
+   |
+46 | pub struct Upserted {
+   |            -------- field in this struct
+47 |     pub id: i64,
+   |         ^^
+   |
+   = note: `Upserted` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: multiple fields are never read
+  --> src\db.rs:54:9
+   |
+53 | pub struct StoredDoc {
+   |            --------- fields in this struct
+54 |     pub id: i64,
+   |         ^^
+55 |     pub url: String,
+   |         ^^^
+56 |     pub host: String,
+   |         ^^^^
+57 |     pub path: String,
+   |         ^^^^
+58 |     pub title: String,
+   |         ^^^^^
+59 |     pub description: String,
+   |         ^^^^^^^^^^^
+60 |     pub body: String,
+61 |     pub headings: String,
+   |         ^^^^^^^^
+62 |     pub lang: String,
+   |         ^^^^
+63 |     pub site: String,
+   |         ^^^^
+64 |     pub kind: String,
+   |         ^^^^
+65 |     pub image: Option<String>,
+   |         ^^^^^
+66 |     pub video: Option<String>,
+   |         ^^^^^
+67 |     pub favicon: Option<String>,
+   |         ^^^^^^^
+68 |     pub author: String,
+   |         ^^^^^^
+69 |     pub published_at: Option<i64>,
+   |         ^^^^^^^^^^^^
+70 |     pub fetched_at: i64,
+   |         ^^^^^^^^^^
+71 |     pub words: i64,
+   |         ^^^^^
+   |
+   = note: `StoredDoc` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: methods `count_hosts`, `log_follow_up`, and `meta` are never used
+   --> src\db.rs:179:12
+    |
+162 | impl Store {
+    | ---------- methods in this implementation
+...
+179 |     pub fn count_hosts(&self) -> Result<i64> {
+    |            ^^^^^^^^^^^
+...
+420 |     pub fn log_follow_up(&mut self, a: &str, b: &str) -> Result<()> {
+    |            ^^^^^^^^^^^^^
+...
+540 |     pub fn meta(&self, key: &str) -> Result<Option<String>> {
+    |            ^^^^
+
+warning: function `load_cases` is never used
+   --> src\eval.rs:187:8
+    |
+187 | pub fn load_cases(path: &std::path::Path) -> Result<Vec<(String, Vec<String>)>> {
+    |        ^^^^^^^^^^
+
+warning: methods `len`, `is_empty`, and `sites` are never used
+  --> src\registry.rs:50:12
+   |
+49 | impl Registry {
+   | ------------- methods in this implementation
+50 |     pub fn len(&self) -> usize {
+   |            ^^^
+...
+54 |     pub fn is_empty(&self) -> bool {
+   |            ^^^^^^^^
+...
+58 |     pub fn sites(&self) -> &[Site] {
+   |            ^^^^^
+
+warning: field `raw` is never read
+  --> src\search.rs:19:9
+   |
+18 | pub struct Parsed {
+   |            ------ field in this struct
+19 |     pub raw: String,
+   |         ^^^
+   |
+   = note: `Parsed` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: field `safe_page` is never read
+   --> src\search.rs:187:9
+    |
+181 | pub struct SearchOptions {
+    |            ------------- field in this struct
+...
+187 |     pub safe_page: i64,
+    |         ^^^^^^^^^
+    |
+    = note: `SearchOptions` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: associated function `new` is never used
+  --> src\server.rs:45:12
+   |
+44 | impl App {
+   | -------- associated function in this implementation
+45 |     pub fn new(store: Store) -> Result<Self> {
+   |            ^^^
+
+warning: function `content_terms` is never used
+  --> src\text.rs:95:8
+   |
+95 | pub fn content_terms(text: &str) -> Vec<String> {
+   |        ^^^^^^^^^^^^^
+
+warning: `xiro-search` (bin "xiro-search") generated 9 warnings
+    Finished `release` profile [optimized] target(s) in 10.08s
+Staged src-tauri\bin\xiro-search.exe (6.5 MB)
+
+=== Crawling a starter index (6000 pages)
+  643 seed(s) from search/seeds.txt to seeds5.txt
+> xiro-search crawl --db C:\Users\runneradmin\AppData\Local\Temp\xiro-crawl-e6acf5f7859d42de9c974c9a32535f2b\index.db --seeds C:\Users\runneradmin\AppData\Local\Temp\xiro-crawl-e6acf5f7859d42de9c974c9a32535f2b\seeds.txt --max-pages 6000
+crawling 631 seed(s): max 6000 pages, 25 per host, 60 ms delay, depth 2, 40 sitemap page(s) per host
+  sitemap: archivesfoundation.org listed 40 page(s)
+  sitemap: 1password.com listed 40 page(s)
+  sitemap: archive.org listed 40 page(s)
+  sitemap: afro.who.int listed 40 page(s)
+  sitemap: blogs.loc.gov listed 1 page(s)
+  sitemap: blog.rust-lang.org listed 40 page(s)
+  sitemap: ask.loc.gov listed 40 page(s)
+  sitemap: asana.com listed 40 page(s)
+  sitemap: arynews.tv listed 40 page(s)
+  sitemap: backlog.com listed 14 page(s)
+  sitemap: caselaw.nationalarchives.gov.uk listed 23 page(s)
+  sitemap: claude.com listed 40 page(s)
+  sitemap: developer.mozilla.org listed 10 page(s)
+  sitemap: dev.to listed 40 page(s)
+  sitemap: docs.python.org listed 7 page(s)
+  sitemap: docs.rs listed 40 page(s)
+  sitemap: discuss.kubernetes.io listed 4 page(s)
+  sitemap: discuss.python.org listed 22 page(s)
+  sitemap: discord.com listed 40 page(s)
+  sitemap: donate.python.org listed 13 page(s)
+  sitemap: docsteach.org listed 37 page(s)
+  sitemap: github.com listed 40 page(s)
+  sitemap: ftna.org.uk listed 19 page(s)
+  sitemap: freedomplane.org listed 1 page(s)
+  sitemap: interactive.aljazeera.com listed 40 page(s)
+  sitemap: itch.io listed 40 page(s)
+  sitemap: internals.rust-lang.org listed 3 page(s)
+  sitemap: library-of-congress-shop.myshopify.com listed 5 page(s)
+  sitemap: kubernetes.io listed 40 page(s)
+  sitemap: learn.microsoft.com listed 40 page(s)
+  sitemap: lfprojects.org listed 15 page(s)
+  sitemap: minecraft.wiki listed 32 page(s)
+  sitemap: narations.blogs.archives.gov listed 1 page(s)
+  sitemap: medium.com listed 40 page(s)
+  sitemap: nationalarchivestrust.org.uk listed 6 page(s)
+  sitemap: nodejs.org listed 40 page(s)
+  sitemap: ocw.mit.edu listed 9 page(s)
+  sitemap: opensource.org listed 2 page(s)
+  sitemap: openjsf.org listed 40 page(s)
+  sitemap: openstax.org listed 40 page(s)
+  sitemap: openknowledge.worldbank.org listed 40 page(s)
+  sitemap: projects.worldbank.org listed 2 page(s)
+  sitemap: pkg.go.dev listed 40 page(s)
+  sitemap: polypane.app listed 40 page(s)
+  sitemap: pypi.org listed 40 page(s)
+  sitemap: science.nasa.gov listed 40 page(s)
+  sitemap: rustfoundation.org listed 40 page(s)
+  sitemap: research.un.org listed 40 page(s)
+  sitemap: redis.io listed 40 page(s)
+  sitemap: slack.com listed 40 page(s)
+  sitemap: screen.studio listed 40 page(s)
+  sitemap: shop.nationalarchives.gov.uk listed 4 page(s)
+  sitemap: splice.com listed 18 page(s)
+  sitemap: snapcraft.io listed 9 page(s)
+  sitemap: targets.worldbank.org listed 13 page(s)
+  sitemap: support.theguardian.com listed 2 page(s)
+  sitemap: ucr.fbi.gov listed 40 page(s)
+  sitemap: tribune.com.pk listed 40 page(s)
+  sitemap: tomcat.apache.org listed 40 page(s)
+  sitemap: training.linuxfoundation.org listed 40 page(s)
+  sitemap: v2.tauri.app listed 40 page(s)
+  sitemap: users.rust-lang.org listed 40 page(s)
+  sitemap: vimeo.com listed 20 page(s)
+  sitemap: www.bbc.co.uk listed 40 page(s)
+  sitemap: www.aljazeera.com listed 40 page(s)
+  sitemap: www.allrecipes.com listed 39 page(s)
+  sitemap: www.aliexpress.com listed 40 page(s)
+  sitemap: www.bbcgoodfood.com listed 40 page(s)
+  sitemap: www.census.gov listed 40 page(s)
+  sitemap: www.fda.gov listed 3 page(s)
+  sitemap: www.cnn.com listed 40 page(s)
+  sitemap: www.dawn.com listed 40 page(s)
+  sitemap: www.edx.org listed 40 page(s)
+  sitemap: www.geo.tv listed 40 page(s)
+  sitemap: www.coursera.org listed 5 page(s)
+  sitemap: www.ebay.com listed 40 page(s)
+  sitemap: www.fifa.com listed 40 page(s)
+  sitemap: www.gutenberg.org listed 40 page(s)
+  sitemap: www.nationalarchives.gov.uk listed 40 page(s)
+  sitemap: www.icc-cricket.com listed 40 page(s)
+  sitemap: www.ign.com listed 40 page(s)
+  sitemap: www.khanacademy.org listed 1 page(s)
+  sitemap: www.theguardian.com listed 40 page(s)
+  sitemap: www.thenews.com.pk listed 40 page(s)
+  sitemap: www.seriouseats.com listed 8 page(s)
+  sitemap: www.roblox.com listed 40 page(s)
+  sitemap: www.twitch.tv listed 17 page(s)
+  sitemap: www.postgresql.org listed 40 page(s)
+  sitemap: www.pcgamer.com listed 20 page(s)
+  sitemap: www.usa.gov listed 40 page(s)
+  sitemap: www.worldbank.org listed 14 page(s)
+  sitemap: www.wto.org listed 40 page(s)
+  sitemap: www.youtube.com listed 6 page(s)
+  sitemap: www.usgs.gov listed 3 page(s)
+  sitemap: www.w3schools.com listed 4 page(s)
+  sitemap: www.walmart.com listed 40 page(s)
+  sitemaps: 2772 page(s) queued from seeded hosts in 134.2s
+  … 25/6000 pages fetched
+  … 50/6000 pages fetched
+  … 75/6000 pages fetched
+  … 100/6000 pages fetched
+  … 125/6000 pages fetched
+  … 150/6000 pages fetched
+  … 175/6000 pages fetched
+  … 200/6000 pages fetched
+  … 225/6000 pages fetched
+  … 250/6000 pages fetched
+  … 275/6000 pages fetched
+  … 300/6000 pages fetched
+  … 325/6000 pages fetched
+  … 350/6000 pages fetched
+  … 375/6000 pages fetched
+  … 400/6000 pages fetched
+  … 425/6000 pages fetched
+  … 450/6000 pages fetched
+  … 475/6000 pages fetched
+  … 500/6000 pages fetched
+  … 525/6000 pages fetched
+  … 550/6000 pages fetched
+  … 575/6000 pages fetched
+  … 600/6000 pages fetched
+  … 625/6000 pages fetched
+  … 650/6000 pages fetched
+  … 675/6000 pages fetched
+  … 700/6000 pages fetched
+  … 725/6000 pages fetched
+  … 750/6000 pages fetched
+  … 775/6000 pages fetched
+  … 800/6000 pages fetched
+  … 825/6000 pages fetched
+  … 850/6000 pages fetched
+  … 875/6000 pages fetched
+  … 900/6000 pages fetched
+  … 925/6000 pages fetched
+  … 950/6000 pages fetched
+  … 975/6000 pages fetched
+  … 1000/6000 pages fetched
+  … 1025/6000 pages fetched
+  … 1050/6000 pages fetched
+  … 1075/6000 pages fetched
+  … 1100/6000 pages fetched
+  … 1125/6000 pages fetched
+  … 1150/6000 pages fetched
+  … 1175/6000 pages fetched
+  … 1200/6000 pages fetched
+  … 1225/6000 pages fetched
+  … 1250/6000 pages fetched
+  … 1275/6000 pages fetched
+  … 1300/6000 pages fetched
+  … 1325/6000 pages fetched
+  … 1350/6000 pages fetched
+  … 1375/6000 pages fetched
+  … 1400/6000 pages fetched
+  … 1425/6000 pages fetched
+  … 1450/6000 pages fetched
+  … 1475/6000 pages fetched
+  … 1500/6000 pages fetched
+  … 1525/6000 pages fetched
+  … 1550/6000 pages fetched
+  … 1575/6000 pages fetched
+  … 1600/6000 pages fetched
+  … 1625/6000 pages fetched
+  … 1650/6000 pages fetched
+  … 1675/6000 pages fetched
+  … 1700/6000 pages fetched
+  … 1725/6000 pages fetched
+  … 1750/6000 pages fetched
+  … 1775/6000 pages fetched
+  … 1800/6000 pages fetched
+  … 1825/6000 pages fetched
+  … 1850/6000 pages fetched
+  … 1875/6000 pages fetched
+  … 1900/6000 pages fetched
+  … 1925/6000 pages fetched
+  … 1950/6000 pages fetched
+  … 1975/6000 pages fetched
+  … 2000/6000 pages fetched
+  … 2025/6000 pages fetched
+  … 2050/6000 pages fetched
+  … 2075/6000 pages fetched
+  … 2100/6000 pages fetched
+  … 2125/6000 pages fetched
+  … 2150/6000 pages fetched
+  … 2175/6000 pages fetched
+  … 2200/6000 pages fetched
+  … 2225/6000 pages fetched
+  … 2250/6000 pages fetched
+  … 2275/6000 pages fetched
+  … 2300/6000 pages fetched
+  … 2325/6000 pages fetched
+  … 2350/6000 pages fetched
+  … 2375/6000 pages fetched
+  … 2400/6000 pages fetched
+  … 2425/6000 pages fetched
+  … 2450/6000 pages fetched
+  … 2475/6000 pages fetched
+  … 2500/6000 pages fetched
+  … 2525/6000 pages fetched
+  … 2550/6000 pages fetched
+  … 2575/6000 pages fetched
+  … 2600/6000 pages fetched
+  … 2625/6000 pages fetched
+  … 2650/6000 pages fetched
+  … 2675/6000 pages fetched
+  … 2700/6000 pages fetched
+  … 2725/6000 pages fetched
+  … 2750/6000 pages fetched
+  … 2775/6000 pages fetched
+  … 2800/6000 pages fetched
+  … 2825/6000 pages fetched
+  … 2850/6000 pages fetched
+  … 2875/6000 pages fetched
+  … 2900/6000 pages fetched
+  … 2925/6000 pages fetched
+  … 2950/6000 pages fetched
+  … 2975/6000 pages fetched
+  … 3000/6000 pages fetched
+  … 3025/6000 pages fetched
+  … 3050/6000 pages fetched
+  … 3075/6000 pages fetched
+  … 3100/6000 pages fetched
+  … 3125/6000 pages fetched
+  … 3150/6000 pages fetched
+  … 3175/6000 pages fetched
+  … 3200/6000 pages fetched
+  … 3225/6000 pages fetched
+  … 3250/6000 pages fetched
+  … 3275/6000 pages fetched
+  … 3300/6000 pages fetched
+  … 3325/6000 pages fetched
+  … 3350/6000 pages fetched
+  … 3375/6000 pages fetched
+  … 3400/6000 pages fetched
+  … 3425/6000 pages fetched
+  … 3450/6000 pages fetched
+  … 3475/6000 pages fetched
+  … 3500/6000 pages fetched
+  … 3525/6000 pages fetched
+  … 3550/6000 pages fetched
+  … 3575/6000 pages fetched
+  … 3600/6000 pages fetched
+  … 3625/6000 pages fetched
+  … 3650/6000 pages fetched
+  … 3675/6000 pages fetched
+  … 3700/6000 pages fetched
+  … 3725/6000 pages fetched
+  … 3750/6000 pages fetched
+  … 3775/6000 pages fetched
+  … 3800/6000 pages fetched
+  … 3825/6000 pages fetched
+  … 3850/6000 pages fetched
+  … 3875/6000 pages fetched
+  … 3900/6000 pages fetched
+  … 3925/6000 pages fetched
+  … 3950/6000 pages fetched
+  … 3975/6000 pages fetched
+  … 4000/6000 pages fetched
+  … 4025/6000 pages fetched
+  … 4050/6000 pages fetched
+  … 4075/6000 pages fetched
+  … 4100/6000 pages fetched
+  … 4125/6000 pages fetched
+  … 4150/6000 pages fetched
+  … 4175/6000 pages fetched
+  … 4200/6000 pages fetched
+  … 4225/6000 pages fetched
+  … 4250/6000 pages fetched
+  … 4275/6000 pages fetched
+  … 4300/6000 pages fetched
+  … 4325/6000 pages fetched
+  … 4350/6000 pages fetched
+  … 4375/6000 pages fetched
+  … 4400/6000 pages fetched
+  … 4425/6000 pages fetched
+  … 4450/6000 pages fetched
+  … 4475/6000 pages fetched
+  … 4500/6000 pages fetched
+  … 4525/6000 pages fetched
+  … 4550/6000 pages fetched
+  … 4575/6000 pages fetched
+  … 4600/6000 pages fetched
+  … 4625/6000 pages fetched
+  … 4650/6000 pages fetched
+  … 4675/6000 pages fetched
+  … 4700/6000 pages fetched
+  … 4725/6000 pages fetched
+  … 4750/6000 pages fetched
+  … 4775/6000 pages fetched
+  … 4800/6000 pages fetched
+  … 4825/6000 pages fetched
+  … 4850/6000 pages fetched
+  … 4875/6000 pages fetched
+  … 4900/6000 pages fetched
+  … 4925/6000 pages fetched
+  … 4950/6000 pages fetched
+  … 4975/6000 pages fetched
+  … 5000/6000 pages fetched
+  … 5025/6000 pages fetched
+  … 5050/6000 pages fetched
+  … 5075/6000 pages fetched
+  … 5100/6000 pages fetched
+  … 5125/6000 pages fetched
+  … 5150/6000 pages fetched
+  … 5175/6000 pages fetched
+  … 5200/6000 pages fetched
+  … 5225/6000 pages fetched
+  … 5250/6000 pages fetched
+  … 5275/6000 pages fetched
+  … 5300/6000 pages fetched
+  … 5325/6000 pages fetched
+  … 5350/6000 pages fetched
+  … 5375/6000 pages fetched
+  … 5400/6000 pages fetched
+  … 5425/6000 pages fetched
+  … 5450/6000 pages fetched
+  … 5475/6000 pages fetched
+  … 5500/6000 pages fetched
+  … 5525/6000 pages fetched
+  … 5550/6000 pages fetched
+  … 5575/6000 pages fetched
+  … 5600/6000 pages fetched
+  … 5625/6000 pages fetched
+  … 5650/6000 pages fetched
+  … 5675/6000 pages fetched
+  … 5700/6000 pages fetched
+  … 5725/6000 pages fetched
+  … 5750/6000 pages fetched
+  … 5775/6000 pages fetched
+  … 5800/6000 pages fetched
+  … 5825/6000 pages fetched
+  … 5850/6000 pages fetched
+  … 5875/6000 pages fetched
+  … 5900/6000 pages fetched
+  … 5925/6000 pages fetched
+  … 5950/6000 pages fetched
+  … 5975/6000 pages fetched
+  … 6000/6000 pages fetched
+fetched 6009 pages, indexed 4463, refreshed 0, near-duplicates 925, noindex 92, robots-blocked 112, errors 303, non-HTML 239, 1225.2 MiB in 492.8s
+documents        4897
+sites            233
+words indexed    6419380
+links mapped     175771
+news pages       876
+pages w/ images  4602
+pages w/ video   40
+vocabulary       81044
+last crawl       1798275188
+  en.wikipedia.org                         401
+  developer.mozilla.org                    109
+  science.nasa.gov                         105
+  learn.microsoft.com                      92
+  plus.nasa.gov                            82
+  arxiv.org                                79
+  en.wiktionary.org                        75
+  www.sqlite.org                           68
+  nodejs.org                               68
+  docs.python.org                          63
+  www.bbcgoodfood.com                      60
+  pkg.go.dev                               53
+  go.dev                                   51
+  tribune.com.pk                           50
+  www.geo.tv                               48
+  www.gutenberg.org                        47
+  www.nasa.gov                             45
+  www.dawn.com                             38
+  sqlite.org                               37
+  apr.apache.org                           25
+> src-tauri\bin\xiro-search.exe compact --db C:\Users\runneradmin\AppData\Local\Temp\xiro-index-657ee22e0871446db596def15c369167\index.db
+compacted C:\Users\runneradmin\AppData\Local\Temp\xiro-index-657ee22e0871446db596def15c369167\index.db (87.1 MB to 85.1 MB)
+Crawled and packed 4897 pages (81.2 MB) as src-tauri\bin\xiro-search-index.db
+
+=== Building XIRO Browser
+> npx tauri build
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> xiro-browser@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.5 building client environment for production...
+transforming...
+✓ 74 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                       0.58 kB │ gzip:   0.37 kB
+dist/assets/xiro-mark-CjSvy2LU.png   75.08 kB
+dist/assets/index-Bo7f5sR5.css       50.72 kB │ gzip:  10.72 kB
+dist/assets/index-D7ID4rR3.js       373.04 kB │ gzip: 111.10 kB
+
+✓ built in 142ms
+   Compiling xiro-browser v0.1.0 (D:\a\xiro-browser\xiro-browser\src-tauri)
+   Compiling xiro-core v0.1.0 (D:\a\xiro-browser\xiro-browser\crates\xiro-core)
+warning: method `is_running` is never used
+   --> src-tauri\src\engine\search_service.rs:213:12
+    |
+ 74 | impl SearchService {
+    | ------------------ method in this implementation
+...
+213 |     pub fn is_running(&self) -> bool {
+    |            ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `xiro-browser` (bin "xiro-browser") generated 1 warning
+    Finished `release` profile [optimized] target(s) in 1m 12s
+       Built application at: D:\a\xiro-browser\xiro-browser\target\release\xiro-browser.exe
+        Info Patching D:\a\xiro-browser\xiro-browser\target\release\xiro-browser.exe with bundle type information: nsis
+ Downloading https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip
+        Info validating hash
+        Info extracting NSIS
+ Downloading https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip
+        Info validating hash
+        Info Target: x64
+     Running makensis to produce D:\a\xiro-browser\xiro-browser\target\release\bundle\nsis\XIRO BROWSER_0.1.0_x64-setup.exe
+    Finished 1 bundle at:
+        D:\a\xiro-browser\xiro-browser\target\release\bundle\nsis\XIRO BROWSER_0.1.0_x64-setup.exe (20.78 MiB)
+
+
+=== Collecting the artifacts
+  xiro-browser.exe                              13.7 MB  FA573618FE95B997
+  xiro-search.exe                                6.5 MB  42B935BB430168F5
+  xiro-search-index.db                          81.2 MB  FB1342C02309A4F9
+  XIRO BROWSER_0.1.0_x64-setup.exe              20.8 MB  6B338177FC222A56
+
+Build finished. Artifacts above; log in build-logs\build-windows.log.
+Next: pwsh -File tools/verify-windows.ps1 -Run -SearchSmoke
+**********************
+PowerShell transcript end
+End time: 20261226085502
+**********************

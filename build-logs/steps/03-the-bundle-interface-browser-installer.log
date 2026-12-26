@@ -1,0 +1,45 @@
+> npx tauri build
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> xiro-browser@0.1.0 build
+> tsc --noEmit && vite build
+
+[36mvite v8.4.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 74 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                       0.58 kB │ gzip:   0.37 kB
+dist/assets/xiro-mark-CjSvy2LU.png   75.08 kB
+dist/assets/index-Bo7f5sR5.css       50.72 kB │ gzip:  10.72 kB
+dist/assets/index-D7ID4rR3.js       373.04 kB │ gzip: 111.10 kB
+
+[32m✓ built in 142ms[39m
+   Compiling xiro-browser v0.1.0 (D:\a\xiro-browser\xiro-browser\src-tauri)
+   Compiling xiro-core v0.1.0 (D:\a\xiro-browser\xiro-browser\crates\xiro-core)
+warning: method `is_running` is never used
+   --> src-tauri\src\engine\search_service.rs:213:12
+    |
+ 74 | impl SearchService {
+    | ------------------ method in this implementation
+...
+213 |     pub fn is_running(&self) -> bool {
+    |            ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `xiro-browser` (bin "xiro-browser") generated 1 warning
+    Finished `release` profile [optimized] target(s) in 1m 12s
+       Built application at: D:\a\xiro-browser\xiro-browser\target\release\xiro-browser.exe
+        Info Patching D:\a\xiro-browser\xiro-browser\target\release\xiro-browser.exe with bundle type information: nsis
+ Downloading https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip
+        Info validating hash
+        Info extracting NSIS
+ Downloading https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip
+        Info validating hash
+        Info Target: x64
+     Running makensis to produce D:\a\xiro-browser\xiro-browser\target\release\bundle\nsis\XIRO BROWSER_0.1.0_x64-setup.exe
+    Finished 1 bundle at:
+        D:\a\xiro-browser\xiro-browser\target\release\bundle\nsis\XIRO BROWSER_0.1.0_x64-setup.exe (20.78 MiB)
+

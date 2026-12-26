@@ -1,0 +1,2 @@
+> src-tauri\bin\xiro-search.exe compact --db C:\Users\runneradmin\AppData\Local\Temp\xiro-index-657ee22e0871446db596def15c369167\index.db
+compacted C:\Users\runneradmin\AppData\Local\Temp\xiro-index-657ee22e0871446db596def15c369167\index.db (87.1 MB to 85.1 MB)

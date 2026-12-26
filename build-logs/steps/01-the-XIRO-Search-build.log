@@ -1,0 +1,128 @@
+> cargo build --release --manifest-path search/Cargo.toml
+   Compiling xiro-search v0.1.0 (D:\a\xiro-browser\xiro-browser\search)
+warning: field `id` is never read
+  --> src\db.rs:47:9
+   |
+46 | pub struct Upserted {
+   |            -------- field in this struct
+47 |     pub id: i64,
+   |         ^^
+   |
+   = note: `Upserted` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: multiple fields are never read
+  --> src\db.rs:54:9
+   |
+53 | pub struct StoredDoc {
+   |            --------- fields in this struct
+54 |     pub id: i64,
+   |         ^^
+55 |     pub url: String,
+   |         ^^^
+56 |     pub host: String,
+   |         ^^^^
+57 |     pub path: String,
+   |         ^^^^
+58 |     pub title: String,
+   |         ^^^^^
+59 |     pub description: String,
+   |         ^^^^^^^^^^^
+60 |     pub body: String,
+61 |     pub headings: String,
+   |         ^^^^^^^^
+62 |     pub lang: String,
+   |         ^^^^
+63 |     pub site: String,
+   |         ^^^^
+64 |     pub kind: String,
+   |         ^^^^
+65 |     pub image: Option<String>,
+   |         ^^^^^
+66 |     pub video: Option<String>,
+   |         ^^^^^
+67 |     pub favicon: Option<String>,
+   |         ^^^^^^^
+68 |     pub author: String,
+   |         ^^^^^^
+69 |     pub published_at: Option<i64>,
+   |         ^^^^^^^^^^^^
+70 |     pub fetched_at: i64,
+   |         ^^^^^^^^^^
+71 |     pub words: i64,
+   |         ^^^^^
+   |
+   = note: `StoredDoc` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: methods `count_hosts`, `log_follow_up`, and `meta` are never used
+   --> src\db.rs:179:12
+    |
+162 | impl Store {
+    | ---------- methods in this implementation
+...
+179 |     pub fn count_hosts(&self) -> Result<i64> {
+    |            ^^^^^^^^^^^
+...
+420 |     pub fn log_follow_up(&mut self, a: &str, b: &str) -> Result<()> {
+    |            ^^^^^^^^^^^^^
+...
+540 |     pub fn meta(&self, key: &str) -> Result<Option<String>> {
+    |            ^^^^
+
+warning: function `load_cases` is never used
+   --> src\eval.rs:187:8
+    |
+187 | pub fn load_cases(path: &std::path::Path) -> Result<Vec<(String, Vec<String>)>> {
+    |        ^^^^^^^^^^
+
+warning: methods `len`, `is_empty`, and `sites` are never used
+  --> src\registry.rs:50:12
+   |
+49 | impl Registry {
+   | ------------- methods in this implementation
+50 |     pub fn len(&self) -> usize {
+   |            ^^^
+...
+54 |     pub fn is_empty(&self) -> bool {
+   |            ^^^^^^^^
+...
+58 |     pub fn sites(&self) -> &[Site] {
+   |            ^^^^^
+
+warning: field `raw` is never read
+  --> src\search.rs:19:9
+   |
+18 | pub struct Parsed {
+   |            ------ field in this struct
+19 |     pub raw: String,
+   |         ^^^
+   |
+   = note: `Parsed` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: field `safe_page` is never read
+   --> src\search.rs:187:9
+    |
+181 | pub struct SearchOptions {
+    |            ------------- field in this struct
+...
+187 |     pub safe_page: i64,
+    |         ^^^^^^^^^
+    |
+    = note: `SearchOptions` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: associated function `new` is never used
+  --> src\server.rs:45:12
+   |
+44 | impl App {
+   | -------- associated function in this implementation
+45 |     pub fn new(store: Store) -> Result<Self> {
+   |            ^^^
+
+warning: function `content_terms` is never used
+  --> src\text.rs:95:8
+   |
+95 | pub fn content_terms(text: &str) -> Vec<String> {
+   |        ^^^^^^^^^^^^^
+
+warning: `xiro-search` (bin "xiro-search") generated 9 warnings
+    Finished `release` profile [optimized] target(s) in 10.08s
