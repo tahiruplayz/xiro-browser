@@ -107,6 +107,9 @@ jobs:
       # Two failures shipped together in 0.1.0 because nothing checked them: the
       # content policy had no media-src (so a video wallpaper could never play) and
       # the installer carried an empty index (so every search answered "no results").
+      - name: Test the result aggregator
+        run: npm run -s test:aggregate
+
       - name: Check the content policy and the search index
         shell: pwsh
         run: |

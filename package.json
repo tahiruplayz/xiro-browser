@@ -10,7 +10,9 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:aggregate": "npx --yes esbuild src/search/aggregate.ts --format=esm --outfile=.tmp/aggregate.mjs --log-level=error",
+    "test:aggregate": "npm run -s build:aggregate && node scripts/test-aggregate.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

@@ -8,6 +8,10 @@ type SearchStatus =
   | { kind: "offline"; reason: string };
 
 
+/** XIRO's own deployment, so the field can always be put back to something that works. */
+const DEFAULT_CLOUD_ENDPOINT =
+  "https://hcndeseeuflgnqpbzoor.supabase.co/functions/v1/xiro-search";
+
 type CloudStatus =
   | { kind: "idle" }
   | { kind: "checking" }
@@ -96,7 +100,7 @@ function CloudSettings({ settings, patch }: Pick<SectionProps, "settings" | "pat
         <input
           className="text-input"
           aria-label="Cloud endpoint"
-          placeholder="https://<project>.supabase.co/functions/v1/xiro-search"
+          placeholder={DEFAULT_CLOUD_ENDPOINT}
           value={endpoint}
           spellCheck={false}
           onChange={(event) => setEndpoint(event.target.value)}
@@ -108,6 +112,18 @@ function CloudSettings({ settings, patch }: Pick<SectionProps, "settings" | "pat
         />
         <button type="button" className="text-button" onClick={() => test(endpoint)}>
           Test connection
+        </button>
+        <button
+          type="button"
+          className="text-button"
+          disabled={settings.xiroCloudUrl === DEFAULT_CLOUD_ENDPOINT}
+          onClick={() => {
+            setEndpoint(DEFAULT_CLOUD_ENDPOINT);
+            patch({ xiroCloudUrl: DEFAULT_CLOUD_ENDPOINT });
+            test(DEFAULT_CLOUD_ENDPOINT);
+          }}
+        >
+          Use XIRO's endpoint
         </button>
         {lastOk && <span className="hint">Last successful test: {lastOk}</span>}
       </Row>

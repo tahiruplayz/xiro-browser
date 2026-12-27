@@ -548,3 +548,62 @@ search engine was OOM-killed by the kernel at 1 GB, which is the same wall a Tau
 Windows bundle would hit. `docs/RELEASE_CANDIDATE.md` states the exact one manual
 step: push the branch with a token and let `.github/workflows/windows-build.yml`
 produce `XIRO BROWSER_<version>_x64-setup.exe` as a run artifact.
+
+---
+
+## 13. Round 11 — one results page over several sources
+
+### 13.1 What was built
+
+* `src/search/aggregate.ts` — the only place that knows a result can come from more than
+  one place. URL canonicalisation (strip `www`, trailing slash, `utm_*`/`fbclid`/`gclid`
+  and friends), duplicate collapse across providers, **reciprocal-rank fusion** (k=60)
+  so ranking is blind to which provider supplied a document, plus three small
+  content-based terms: title coverage of the query (0.30), verified publication freshness
+  (0.05), and a −0.01 penalty for a bare host root. Host diversity keeps at most two
+  results per host in the head of the list and defers the rest to the tail — nothing is
+  dropped, so a page that is genuinely the only answer stays reachable.
+* The results page fetches the index and the web provider **in parallel with separate
+  deadlines** (7 s index, 5 s web), merges what arrived, and pages over the merged list
+  so pagination spans providers instead of repeating each one's own paging.
+* A two-strike circuit breaker per source in `localStorage`: two consecutive failures
+  skip that source for two minutes, one success clears it. A provider that is down costs
+  its own results and nothing else.
+* `npm run test:aggregate` — 11 assertions, executed in CI and locally: canonicalisation
+  (www / trailing slash / tracking params / http-vs-https), cross-provider dedupe,
+  longest-snippet wins, agreement counting, **score equality when the same document
+  arrives from a different source**, host diversity in the head, and "nothing is lost".
+  It is the one test that would catch a future change quietly making ranking
+  provider-dependent.
+
+### 13.2 Branding
+
+Cards show the site's own identity only: favicon (hidden if absent, so the layout cannot
+jump), host, title, snippet, URL, a date when one was verified, and a single neutral
+`Web` chip on results that came from an external provider — because claiming a web
+result was locally indexed would be a lie. No engine name, logo or badge appears
+anywhere in the results interface. Provider names, result counts and latencies are
+behind the collapsed **Sources** disclosure at the bottom, and in Settings.
+
+### 13.3 Cloud endpoint
+
+`Settings → Search → Cloud endpoint` no longer shows a bare `<project>` template: the
+placeholder is XIRO's real endpoint, the field always holds the effective value, and a
+**Use XIRO's endpoint** button restores the shipped default in one click and immediately
+runs the real-search connection test. No key is exposed by any of it — the publishable
+key is the only credential involved.
+
+### 13.4 Measured this round
+
+| | |
+|---|---|
+| aggregator tests | **11 passed, 0 failed** (`npm run test:aggregate`) |
+| `tsc --noEmit` | clean |
+| `vite build` | succeeded, 385 kB / 115 kB gzip |
+| live SearXNG probes | searx.be `200 text/html` (JSON disabled), tiekoetter `429` |
+| YaCy | not deployed (no instance; 1 GB RAM) |
+
+Not measured, and therefore not claimed: external-provider latency, diversity or
+duplicate rate against a *working* upstream, because none is reachable from here. The
+aggregator's behaviour under a failing provider is covered by the breaker and the
+"provider that fails costs only its own results" path, not by a live outage test.

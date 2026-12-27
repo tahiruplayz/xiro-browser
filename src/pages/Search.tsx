@@ -1,53 +1,73 @@
-// XIRO Cloud Search results page (xiro://search?q=…).
+// XIRO search results — one interface over XIRO's index and any external provider.
 //
-// The fetch happens here, in the trusted chrome WebView, rather than in a remote
-// HTML page: the cloud API returns JSON, and this page is what renders cards,
-// attribution and the fallback banner. The key used is the *publishable* cloud
-// key from Settings — the same key any client of the API would send. It cannot
-// read the crawl tables and never reaches the service role.
+// Three things can answer a query: the cloud index, the index on this computer (also
+// the fallback), and an external web provider. They are fetched in parallel with
+// independent deadlines, merged by `search/aggregate.ts`, and rendered as XIRO cards.
+// A provider that fails costs only its own results — the page never goes blank and
+// never shows an error unless *every* source failed.
 //
-// Failure policy, in order:
-//   1. cloud answers            → show cloud results, labelled "XIRO Cloud".
-//   2. cloud fails, fallback on → show local index results, labelled "Local
-//                                 fallback — cloud unreachable". Never labelled
-//                                 as cloud results.
-//   3. both fail                → an error card with a retry, never a blank page.
+// Nothing on this page names a provider. The chips describe the *site* (its host) and
+// whether the card came from the index or the open web; engine names, latencies and
+// failure reasons live behind the "Sources" disclosure at the bottom, because that is
+// diagnostic information, not part of the answer.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { command } from "../api";
+import { merge, pageOf, type Merged, type Result, type Source } from "../search/aggregate";
 import type { Settings, Tab } from "../types";
 import "./search.css";
 
-const CLOUD_TIMEOUT_MS = 6000;
-const LOCAL_TIMEOUT_MS = 4000;
 const PER_PAGE = 10;
+const INDEX_TIMEOUT_MS = 7000;
+const WEB_TIMEOUT_MS = 5000;
+const WEB_FETCH = 25;
+const BREAKER_KEY = "xiro.search.breaker";
 
-interface Hit {
-  title: string;
-  url: string;
-  snippet: string;
-  description?: string;
-  host: string;
-  kind?: string;
-  published_at?: string | null;
-  source?: string;
-  relaxed?: boolean;
+type SearchSettings = Pick<
+  Settings,
+  "xiroBackend" | "xiroCloudUrl" | "xiroCloudKey" | "xiroCloudFallback" | "xiroSearchUrl"
+>;
+
+interface SourceReport {
+  source: Source;
+  ok: boolean;
+  ms: number;
+  count: number;
+  detail?: string;
 }
 
-interface Answer {
-  engine: "cloud" | "local";
-  hits: Hit[];
-  total: number;
-  tookMs: number;
-  corrected: string | null;
-  degraded: boolean;
-  note: string | null;
+/** Consecutive failures per source; after two, that source is skipped for a while. */
+function readBreaker(): Record<string, { fails: number; until: number }> {
+  try {
+    return JSON.parse(localStorage.getItem(BREAKER_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
 }
 
-type State =
-  | { kind: "loading" }
-  | { kind: "done"; answer: Answer }
-  | { kind: "failed"; reason: string };
+function trip(source: Source, failed: boolean) {
+  const state = readBreaker();
+  const now = Date.now();
+  const entry = state[source] ?? { fails: 0, until: 0 };
+  if (failed) {
+    entry.fails += 1;
+    // Two failures in a row: stop asking for two minutes. One success clears it.
+    if (entry.fails >= 2) entry.until = now + 120_000;
+  } else {
+    entry.fails = 0;
+    entry.until = 0;
+  }
+  state[source] = entry;
+  try {
+    localStorage.setItem(BREAKER_KEY, JSON.stringify(state));
+  } catch {
+    /* storage full or disabled: the breaker is an optimisation, not a requirement */
+  }
+}
+
+function open(source: Source): boolean {
+  return (readBreaker()[source]?.until ?? 0) < Date.now();
+}
 
 async function timedFetch(url: string, init: RequestInit, ms: number): Promise<Response> {
   const controller = new AbortController();
@@ -59,90 +79,143 @@ async function timedFetch(url: string, init: RequestInit, ms: number): Promise<R
   }
 }
 
-async function askCloud(
+interface Ask {
+  results: Result[];
+  corrected: string | null;
+  total: number;
+  report: SourceReport;
+}
+
+/** XIRO's own index, from the cloud or from this computer. */
+async function askIndex(
   settings: SearchSettings,
   query: string,
-  page: number,
-): Promise<Answer> {
-  const params = new URLSearchParams({
-    q: query,
-    page: String(page),
-    per_page: String(PER_PAGE),
-    // The index answer alone: the page shows index and web results separately,
-    // and a slow external provider must not delay the page.
-    web: "0",
-  });
-  const response = await timedFetch(
-    `${settings.xiroCloudUrl}?${params.toString()}`,
-    {
-      headers: {
-        apikey: settings.xiroCloudKey,
-        authorization: `Bearer ${settings.xiroCloudKey}`,
+  source: "index",
+  timeout: number,
+): Promise<Ask> {
+  const began = performance.now();
+  const mode = settings.xiroBackend;
+  const base = settings.xiroSearchUrl.replace(/\/$/, "");
+
+  const fromLocal = async (reason: string | null): Promise<Ask> => {
+    const params = new URLSearchParams({ q: query, page: "1", per_page: String(PER_PAGE * 3), web: "0" });
+    const response = await timedFetch(`${base}/api/search?${params}`, {}, timeout);
+    if (!response.ok) throw new Error(reason ?? `local HTTP ${response.status}`);
+    const payload = await response.json();
+    const results: Result[] = (payload.results ?? []).map((row: Record<string, unknown>, index: number) => ({
+      url: String(row.url ?? ""),
+      title: String(row.title ?? ""),
+      snippet: String(row.snippet ?? row.description ?? ""),
+      host: String(row.host ?? ""),
+      source: "index" as Source,
+      published: (row.published_at as string | null) ?? null,
+      rank: index + 1,
+      relaxed: Boolean(row.relaxed),
+    }));
+    return {
+      results,
+      corrected: payload.corrected ?? null,
+      total: Number(payload.total ?? results.length),
+      report: {
+        source,
+        ok: true,
+        ms: Math.round(performance.now() - began),
+        count: results.length,
+        detail: reason ? `${reason} — answered locally` : "answered by the local index",
       },
-    },
-    CLOUD_TIMEOUT_MS,
-  );
-  if (!response.ok) throw new Error(`cloud HTTP ${response.status}`);
-  const payload = await response.json();
-  const hits: Hit[] = (payload.results ?? []).map((row: Hit) => ({ ...row }));
-  return {
-    engine: "cloud",
-    hits,
-    total: Number(payload.total ?? hits.length),
-    tookMs: Number(payload.took_ms ?? 0),
-    corrected: payload.corrected ?? null,
-    degraded: (payload.results ?? []).some((row: Hit) => row.relaxed),
-    note: hits.length === 0 ? "XIRO Cloud has no page for this search." : null,
+    };
   };
+
+  if (mode === "local") return fromLocal(null);
+
+  try {
+    const params = new URLSearchParams({
+      q: query,
+      page: "1",
+      per_page: String(PER_PAGE * 3),
+      web: "0",
+    });
+    const response = await timedFetch(
+      `${settings.xiroCloudUrl}?${params}`,
+      { headers: { apikey: settings.xiroCloudKey, authorization: `Bearer ${settings.xiroCloudKey}` } },
+      timeout,
+    );
+    if (!response.ok) throw new Error(`cloud HTTP ${response.status}`);
+    const payload = await response.json();
+    const results: Result[] = (payload.results ?? []).map((row: Record<string, unknown>, index: number) => ({
+      url: String(row.url ?? ""),
+      title: String(row.title ?? ""),
+      snippet: String(row.snippet ?? ""),
+      host: String(row.host ?? ""),
+      source: "index" as Source,
+      published: (row.published_at as string | null) ?? null,
+      rank: index + 1,
+      relaxed: Boolean(row.relaxed),
+    }));
+    return {
+      results,
+      corrected: payload.corrected ?? null,
+      total: Number(payload.total ?? results.length),
+      report: {
+        source,
+        ok: true,
+        ms: Math.round(performance.now() - began),
+        count: results.length,
+        detail: "answered by XIRO Cloud",
+      },
+    };
+  } catch (error) {
+    if (!settings.xiroCloudFallback) throw error;
+    return fromLocal(`cloud unavailable (${(error as Error).message})`);
+  }
 }
 
-async function askLocal(
-  settings: SearchSettings,
-  query: string,
-  page: number,
-  reason: string | null,
-): Promise<Answer> {
-  const params = new URLSearchParams({
-    q: query,
-    page: String(page),
-    per_page: String(PER_PAGE),
-    web: "0",
-  });
-  const response = await timedFetch(
-    `${settings.xiroSearchUrl.replace(/\/$/, "")}/api/search?${params.toString()}`,
-    {},
-    LOCAL_TIMEOUT_MS,
-  );
-  if (!response.ok) throw new Error(`local HTTP ${response.status}`);
+/** Open-web results from whichever provider the local service has configured. */
+async function askWeb(settings: SearchSettings, query: string): Promise<Ask> {
+  const began = performance.now();
+  const base = settings.xiroSearchUrl.replace(/\/$/, "");
+  const params = new URLSearchParams({ q: query, limit: String(WEB_FETCH) });
+  const response = await timedFetch(`${base}/api/web?${params}`, {}, WEB_TIMEOUT_MS);
+  if (!response.ok) throw new Error(`provider HTTP ${response.status}`);
   const payload = await response.json();
-  const hits: Hit[] = (payload.results ?? []).map((row: Hit) => ({
-    title: row.title,
-    url: row.url,
-    snippet: row.snippet ?? row.description ?? "",
-    host: row.host,
-    kind: row.kind,
-    published_at: row.published_at ?? null,
-    source: row.source,
+  const results: Result[] = (payload.results ?? []).map((row: Record<string, unknown>, index: number) => ({
+    url: String(row.url ?? ""),
+    title: String(row.title ?? ""),
+    snippet: String(row.snippet ?? ""),
+    host: "",
+    source: "web" as Source,
+    engine: typeof row.engine === "string" ? row.engine : undefined,
+    rank: index + 1,
   }));
+  const engines = [...new Set(results.map((item) => item.engine).filter(Boolean))] as string[];
   return {
-    engine: "local",
-    hits,
-    total: Number(payload.total ?? hits.length),
-    tookMs: Number(payload.elapsed_ms ?? 0),
-    corrected: payload.corrected ?? null,
-    degraded: Boolean(payload.relaxed),
-    note: reason,
+    results,
+    corrected: null,
+    total: results.length,
+    report: {
+      source: "web",
+      ok: results.length > 0,
+      ms: Math.round(performance.now() - began),
+      count: results.length,
+      detail:
+        results.length === 0
+          ? String(payload.state ?? "no web results")
+          : `${results.length} results from ${engines.length || 1} upstream engine(s)`,
+    },
   };
 }
-
-/** Only the fields the page reads — the chrome holds UiSettings, which is a
- *  subset of Settings plus display-only values. */
-type SearchSettings = Pick<Settings, "xiroBackend" | "xiroCloudUrl" | "xiroCloudKey" | "xiroCloudFallback" | "xiroSearchUrl">;
 
 export function Search({ settings, tab }: { settings: SearchSettings; tab: Tab }) {
-  const query = useMemo(() => new URLSearchParams(tab.url.split("?")[1] ?? "").get("q") ?? "", [tab.url]);
+  const query = useMemo(
+    () => new URLSearchParams(tab.url.split("?")[1] ?? "").get("q") ?? "",
+    [tab.url],
+  );
   const [page, setPage] = useState(1);
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const [merged, setMerged] = useState<Merged[]>([]);
+  const [reports, setReports] = useState<SourceReport[]>([]);
+  const [corrected, setCorrected] = useState<string | null>(null);
+  const [phase, setPhase] = useState<"loading" | "done" | "failed">("loading");
+  const [reason, setReason] = useState("");
   const [attempt, setAttempt] = useState(0);
   const alive = useRef(true);
 
@@ -158,94 +231,102 @@ export function Search({ settings, tab }: { settings: SearchSettings; tab: Tab }
   }, []);
 
   const run = useCallback(async () => {
-    if (!query.trim()) {
-      setState({ kind: "done", answer: { engine: "cloud", hits: [], total: 0, tookMs: 0, corrected: null, degraded: false, note: "Type something to search." } });
+    const text = query.trim();
+    if (!text) {
+      setMerged([]);
+      setReports([]);
+      setPhase("done");
       return;
     }
-    setState({ kind: "loading" });
-    const mode = settings.xiroBackend;
-    let cloudError: string | null = null;
+    setPhase("loading");
+    const useWeb = open("web");
+    const useIndex = open("index");
 
-    if (mode !== "local") {
-      try {
-        const answer = await askCloud(settings, query, page);
-        if (alive.current) setState({ kind: "done", answer });
-        return;
-      } catch (error) {
-        cloudError = (error as Error).message;
+    const settled = await Promise.allSettled([
+      useIndex
+        ? askIndex(settings, text, "index", INDEX_TIMEOUT_MS)
+        : Promise.reject(new Error("skipped: too many recent failures")),
+      useWeb
+        ? askWeb(settings, text)
+        : Promise.reject(new Error("skipped: too many recent failures")),
+    ]);
+
+    const lists: { index?: Result[]; web?: Result[] } = {};
+    const nextReports: SourceReport[] = [];
+    let anyOk = false;
+
+    settled.forEach((outcome, position) => {
+      const source: Source = position === 0 ? "index" : "web";
+      if (outcome.status === "fulfilled") {
+        anyOk = true;
+        trip(source, false);
+        lists[source] = outcome.value.results;
+        if (outcome.value.corrected) setCorrected(outcome.value.corrected);
+        nextReports.push(outcome.value.report);
+      } else {
+        trip(source, true);
+        nextReports.push({
+          source,
+          ok: false,
+          ms: 0,
+          count: 0,
+          detail: String((outcome.reason as Error)?.message ?? outcome.reason),
+        });
       }
+    });
+
+    if (!alive.current) return;
+    setReports(nextReports);
+    if (!anyOk) {
+      setPhase("failed");
+      setReason(
+        "Neither XIRO's index nor the web provider answered. The query is unchanged — try again in a moment.",
+      );
+      return;
     }
-    // Fallback: only when the user allowed it, and never labelled as cloud.
-    if (settings.xiroCloudFallback || mode === "local") {
-      try {
-        const answer = await askLocal(
-          settings,
-          query,
-          page,
-          cloudError === null
-            ? null
-            : `Cloud search unavailable (${cloudError}) — showing results from the index on this computer.`,
-        );
-        if (alive.current) setState({ kind: "done", answer });
-        return;
-      } catch (error) {
-        if (alive.current) {
-          setState({
-            kind: "failed",
-            reason: cloudError
-              ? `Cloud search failed (${cloudError}) and the local index is not answering either.`
-              : `The local index is not answering (${(error as Error).message}).`,
-          });
-        }
-        return;
-      }
-    }
-    if (alive.current) {
-      setState({ kind: "failed", reason: `Cloud search failed (${cloudError}). Fallback is switched off in Settings.` });
-    }
-  }, [query, page, settings, attempt]);
+    setMerged(merge(text, lists));
+    setPhase("done");
+  }, [query, settings, attempt]);
 
   useEffect(() => {
     void run();
   }, [run]);
 
-  const open = (url: string) => {
+  const go = (url: string) => {
     command({ type: "open", url, disposition: "current" }).catch((error) =>
       console.error("open failed", error),
     );
   };
 
-  const answer = state.kind === "done" ? state.answer : null;
-  const pages = answer ? Math.max(1, Math.ceil(answer.total / PER_PAGE)) : 1;
+  const visible = pageOf(merged, page, PER_PAGE);
+  const pages = Math.max(1, Math.ceil(merged.length / PER_PAGE));
+  const bySource = (source: Source) => merged.filter((item) => item.source === source).length;
 
   return (
     <div className="search-page">
       <header className="search-head">
         <h1>{query || "Search"}</h1>
         <div className="search-meta">
-          {state.kind === "loading" && <span className="search-badge loading">Searching…</span>}
-          {answer && (
+          {phase === "loading" && <span className="search-badge loading">Searching…</span>}
+          {phase === "done" && merged.length > 0 && (
             <>
-              <span className={`search-badge ${answer.engine}`}>
-                {answer.engine === "cloud" ? "XIRO Cloud" : "Local index"}
-              </span>
-              <span className="search-stat">{answer.total} results</span>
-              <span className="search-stat">{answer.tookMs.toFixed(0)} ms</span>
-              {answer.corrected && (
+              <span className="search-stat">{merged.length} results</span>
+              {bySource("web") > 0 && (
+                <span className="search-stat">{bySource("web")} from the open web</span>
+              )}
+              {corrected && (
                 <span className="search-stat">
-                  searched for <strong>{answer.corrected}</strong>
+                  searched for <strong>{corrected}</strong>
                 </span>
               )}
-              {answer.degraded && <span className="search-stat warn">relaxed match</span>}
             </>
           )}
         </div>
-        {answer?.note && <p className="search-note">{answer.note}</p>}
       </header>
 
-      {state.kind === "failed" && (
+      {phase === "failed" && (
         <div className="search-error">
-          <p>{state.reason}</p>
+          <p>{reason}</p>
           <button type="button" onClick={() => setAttempt((n) => n + 1)}>
             Try again
           </button>
@@ -253,30 +334,41 @@ export function Search({ settings, tab }: { settings: SearchSettings; tab: Tab }
       )}
 
       <ol className="search-results">
-        {answer?.hits.map((hit, index) => (
+        {visible.map((hit, index) => (
           <li key={`${hit.url}-${index}`} className="search-result">
             <div className="search-result-top">
+              <img
+                className="search-favicon"
+                alt=""
+                src={`https://icons.duckduckgo.com/ip3/${hit.host}.ico`}
+                onError={(event) => {
+                  // No favicon is fine; the card must not shift when it is missing.
+                  (event.currentTarget as HTMLImageElement).style.visibility = "hidden";
+                }}
+              />
               <span className="search-host">{hit.host}</span>
-              {hit.source === "registry" && <span className="search-tag">Official site</span>}
-              {hit.source === "web" && <span className="search-tag web">Web</span>}
-              {hit.published_at && (
-                <span className="search-stat">{new Date(hit.published_at).toLocaleDateString()}</span>
+              {hit.source === "web" && <span className="search-tag">Web</span>}
+              {hit.published && (
+                <span className="search-stat">{new Date(hit.published).toLocaleDateString()}</span>
               )}
             </div>
-            <button type="button" className="search-title" onClick={() => open(hit.url)}>
+            <button type="button" className="search-title" onClick={() => go(hit.url)}>
               {hit.title || hit.url}
             </button>
-            <p className="search-snippet">{hit.snippet}</p>
+            {hit.snippet && <p className="search-snippet">{hit.snippet}</p>}
             <span className="search-url">{hit.url}</span>
           </li>
         ))}
       </ol>
 
-      {answer && answer.hits.length === 0 && state.kind === "done" && !answer.note && (
-        <p className="search-empty">Nothing matched. Try fewer words.</p>
+      {phase === "done" && merged.length === 0 && (
+        <p className="search-empty">
+          Nothing matched. Try fewer words, or a different spelling — XIRO will correct obvious typos
+          itself.
+        </p>
       )}
 
-      {answer && pages > 1 && (
+      {pages > 1 && (
         <nav className="search-pages">
           <button type="button" disabled={page <= 1} onClick={() => setPage((n) => Math.max(1, n - 1))}>
             Previous
@@ -288,6 +380,24 @@ export function Search({ settings, tab }: { settings: SearchSettings; tab: Tab }
             Next
           </button>
         </nav>
+      )}
+
+      {/* Diagnostics, folded away: which sources answered and how long they took.
+          Provider names live here and nowhere else in the interface. */}
+      {reports.length > 0 && (
+        <details className="search-sources">
+          <summary>Sources</summary>
+          <ul>
+            {reports.map((report) => (
+              <li key={report.source}>
+                <strong>{report.source === "index" ? "XIRO index" : report.source === "web" ? "Web provider" : "YaCy"}</strong>
+                {" — "}
+                {report.ok ? `${report.count} results in ${report.ms} ms` : `unavailable (${report.detail})`}
+                {report.ok && report.detail ? ` · ${report.detail}` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

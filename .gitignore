@@ -12,3 +12,4 @@ src-tauri/bin/
 cloud/.env*
 .env*
 __pycache__/
+.tmp/

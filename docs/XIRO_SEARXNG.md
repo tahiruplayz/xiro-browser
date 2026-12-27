@@ -182,3 +182,41 @@ Tests that pin this behaviour (no network needed) live beside the code:
 ```bash
 cd search && cargo test          # 63 tests, includes the provider failure matrix
 ```
+
+## Round 11 — re-probed, still not usable as a programmatic upstream
+
+Re-tested from the build sandbox on 2026-12-26, because a stale "it is blocked" note is
+as bad as a stale "it works" note:
+
+| endpoint | response | what it means |
+|---|---|---|
+| `searx.be/search?q=rust&format=json` | `200`, `content-type: text/html`, 11 354 bytes of HTML | the instance answers, but its JSON API is **disabled**; `format=json` is silently ignored and you get the HTML page |
+| `searx.tiekoetter.com/search?q=rust&format=json` | `429` | rate limited before authentication even matters |
+| `localhost:8090/yacysearch.json` | connection refused | no YaCy instance runs in this environment |
+
+So the conclusion from round 7 holds and is now re-measured: **a public SearXNG instance
+cannot be used as XIRO's programmatic upstream**, and nothing in the browser depends on
+one being reachable. The integration points stay where they are — the local service's
+provider stack behind `/api/web`, and the Edge Function's `XIRO_GATEWAY_URL` — so that a
+self-hosted instance can be dropped in without touching the browser:
+
+```bash
+# on a machine you control (2 GB RAM is enough for a personal instance)
+docker run -d --name searxng -p 8080:8080 \
+  -v "$PWD/searxng:/etc/searxng" -e "BASE_URL=http://localhost:8080/" searxng/searxng
+# then set in searxng/settings.yml:  search: { formats: [html, json] }
+```
+
+`formats: [json]` is the part people forget; without it the instance is HTML-only and
+every JSON client silently gets a web page, exactly as measured above. Until such an
+instance exists, XIRO's generator (`/api/web`) reports `not_configured` and the results
+page simply has no "Web" cards — it does not fake them, and it does not break.
+
+## YaCy — not deployed, and why
+
+Java 21 is present in the sandbox, so YaCy *could* start, but it wants several hundred
+MB of heap on a machine with 1 GB total and no way to survive alongside the browser and
+the search service. Starting it would have produced a number nobody could trust and a
+service that dies. So: investigated, not enabled. When it is enabled it goes behind the
+same `/api/web` boundary — the aggregator already treats an external source as one list
+among several and does not care which one it is.
